@@ -50,7 +50,9 @@ import se.dykstrom.jcc.basic.ast.expression.ImpExpression
 import se.dykstrom.jcc.basic.ast.statement.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.symbols.Scope.GLOBAL
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.NamedType
 import se.dykstrom.jcc.common.utils.FormatUtils.EOL
@@ -90,6 +92,12 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun testGotoLabel() {
         val expected = LabelledStatement("loop", GotoStatement(0, 0, "loop"))
         parseAndAssert("loop: goto loop", expected)
+    }
+
+    @Test
+    fun testGotoLabelWithTypeSuffix() {
+        parseAndAssert("done!: goto done!", LabelledStatement("done!", GotoStatement(0, 0, "done!")))
+        parseAndAssert("done&: goto done&", LabelledStatement("done&", GotoStatement(0, 0, "done&")))
     }
 
     @Test
@@ -222,6 +230,30 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     }
 
     @Test
+    fun testDefLng() {
+        val expectedStatements = listOf(DefLngStatement(0, 0, setOf('a', 'b', 'c', 'n')))
+        parseAndAssert("deflng a-c,n", expectedStatements)
+    }
+
+    @Test
+    fun testDefSng() {
+        val expectedStatements = listOf(DefSngStatement(0, 0, setOf('a', 'b', 'c', 's')))
+        parseAndAssert("DEFSNG s,a-c", expectedStatements)
+    }
+
+    @Test
+    fun shouldTypeVariablesCoveredByDefLngAndDefSng() {
+        val ineN = IdentifierNameExpression(0, 0, Identifier("n", I32.INSTANCE))
+        val ineS = IdentifierNameExpression(0, 0, Identifier("s", F32.INSTANCE))
+        parseAndAssert("deflng n : defsng s : n = 1 : s = 1", listOf(
+            DefLngStatement(0, 0, setOf('n')),
+            DefSngStatement(0, 0, setOf('s')),
+            AssignStatement(0, 0, ineN, IL_1),
+            AssignStatement(0, 0, ineS, IL_1)
+        ))
+    }
+
+    @Test
     fun testDefStr() {
         val expectedStatements = listOf(DefIntStatement(0, 0, setOf('a', 'b', 'c', 'f')))
         parseAndAssert("defint a-b,c,f", expectedStatements)
@@ -279,6 +311,12 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         val declarations = listOf(declaration)
         val expectedStatement = ConstDeclarationStatement(0, 0, declarations)
         parseAndAssert("CONST foo# = 0.3", expectedStatement)
+    }
+
+    @Test
+    fun shouldParseConstStatementWithSingleAndLongTypeSpecifiers() {
+        parseAndAssert("CONST foo! = 0.3", ConstDeclarationStatement(0, 0, listOf(DeclarationAssignment(0, 0, "foo!", null, FL_0_3))))
+        parseAndAssert("CONST bar& = 3", ConstDeclarationStatement(0, 0, listOf(DeclarationAssignment(0, 0, "bar&", null, IL_3))))
     }
 
     @Test
@@ -411,6 +449,26 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     }
 
     @Test
+    fun testSingleAssignment() {
+        val ine = IdentifierNameExpression(0, 0, Identifier("x!", F32.INSTANCE))
+        val expectedStatements = listOf(AssignStatement(0, 0, ine, FL_0_3))
+
+        parseAndAssert("let x! = 0.3", expectedStatements)
+        parseAndAssert("x!=0.3", expectedStatements) // Glued, as QuickBASIC reads it
+        parseAndAssert("x ! = 0.3", expectedStatements) // With a space before the suffix
+    }
+
+    @Test
+    fun testLongAssignment() {
+        val ine = IdentifierNameExpression(0, 0, Identifier("n&", I32.INSTANCE))
+        val expectedStatements = listOf(AssignStatement(0, 0, ine, IL_3))
+
+        parseAndAssert("let n& = 3", expectedStatements)
+        parseAndAssert("n&=3", expectedStatements) // Glued
+        parseAndAssert("n& = &H3", expectedStatements) // With hexadecimal
+    }
+
+    @Test
     fun testTwoAssignments() {
         val as1 = AssignStatement(0, 0, INE_I64_A, IL_3)
         val as2 = AssignStatement(0, 0, INE_I64_B, IL_5)
@@ -512,6 +570,13 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         val expectedStatements = listOf(swapStatement)
 
         parseAndAssert("swap a%, b%", expectedStatements)
+    }
+
+    @Test
+    fun testSwapSingleAndLong() {
+        val ineX = IdentifierNameExpression(0, 0, Identifier("x!", F32.INSTANCE))
+        val ineN = IdentifierNameExpression(0, 0, Identifier("n&", I32.INSTANCE))
+        parseAndAssert("swap x!, n&", SwapStatement(0, 0, ineX, ineN))
     }
 
     @Test

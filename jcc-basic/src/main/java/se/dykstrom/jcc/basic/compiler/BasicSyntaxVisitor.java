@@ -80,15 +80,6 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
             BasicParser.PIPE_PIPE, "BASIC uses 'OR', not '||'"
     );
 
-    /**
-     * The QuickBASIC type suffixes JCC does not have, keyed by token. The type is the one the
-     * message asks for, so a reported identifier carries on with a usable type.
-     */
-    private static final Map<Integer, UnsupportedSuffix> UNSUPPORTED_SUFFIXES = Map.of(
-            BasicParser.BANG, new UnsupportedSuffix("single precision", "'#' for double precision", F64.INSTANCE),
-            BasicParser.AMPERSAND, new UnsupportedSuffix("long", "'%' for integer", I64.INSTANCE)
-    );
-
     /** What each radix is called, and what its digits are, keyed by its letter. */
     private static final Map<Character, Radix> RADIX_NAMES = Map.of(
             'H', new Radix("hexadecimal", "hexadecimal digit (0-9, A-F)"),
@@ -127,9 +118,6 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
 
     /** A keyword inside a block another keyword opens, and whether it ends that block. */
     private record BlockPart(int opener, boolean ends) { }
-
-    /** What a QuickBASIC type suffix JCC lacks is called, what to write instead, and its type. */
-    private record UnsupportedSuffix(String name, String replacement, Type type) { }
 
     /** What a radix is called, and what a digit of it is. */
     private record Radix(String name, String digits) { }
@@ -325,7 +313,7 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         final int column = ctx.getStart().getCharPositionInLine();
         final String name = ctx.ident().getText();
         reportFnName(ctx.ident());
-        reportUnsupportedSuffix(ctx.ident());
+        reportDoubleSuffix(ctx.ident());
         final Expression expression = (Expression) ctx.expr().accept(this);
         return new DeclarationAssignment(line, column, name, null, expression);
     }
@@ -407,6 +395,12 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         } else if (isValid(ctx.DEFINT())) {
             typeManager.defineTypeByName(letters, I64.INSTANCE);
             return new DefIntStatement(line, column, letters);
+        } else if (isValid(ctx.DEFLNG())) {
+            typeManager.defineTypeByName(letters, I32.INSTANCE);
+            return new DefLngStatement(line, column, letters);
+        } else if (isValid(ctx.DEFSNG())) {
+            typeManager.defineTypeByName(letters, F32.INSTANCE);
+            return new DefSngStatement(line, column, letters);
         } else {
             typeManager.defineTypeByName(letters, Str.INSTANCE);
             return new DefStrStatement(line, column, letters);
@@ -478,7 +472,7 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
     }
 
-    /** Returns the DEFDBL, DEFINT or DEFSTR keyword that introduced the given context, as written. */
+    /** Returns the DEFtype keyword that introduced the given context, as written. */
     private static String defTypeKeyword(final ParserRuleContext ctx) {
         ParserRuleContext parent = ctx;
         while (parent != null && !(parent instanceof DefTypeStmtContext)) {
@@ -1246,11 +1240,8 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
      * that this can be said; the expression the programmer meant is returned anyway, so that the
      * rest of the program is analysed and its errors reported in the same compilation.
      *
-     * <p>A {@code !=} written with nothing in front of it is ambiguous: QuickBASIC reads it as the
-     * single-precision type suffix {@code !} followed by {@code =}, while a programmer arriving
-     * from another language means inequality. JCC supports neither, so the glued form names both
-     * readings rather than guessing. A space rules the suffix out, since a suffix binds to its
-     * name.
+     * <p>A {@code !=} glued to a name never gets here: the lexer takes the {@code !} as the name's
+     * type suffix, so {@code a!=1} reads as {@code a! = 1}, as in QuickBASIC.
      */
     private void reportCStyleOperator(final ParserRuleContext ctx, final Token operator) {
         final var msg = cStyleOperatorMessage(ctx, operator);
@@ -1261,14 +1252,6 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         final var rule = C_STYLE_RULES.get(operator.getType());
         final boolean oneLine = ctx.getStart().getLine() == ctx.getStop().getLine();
 
-        if (operator.getType() == BasicParser.BANG_EQ && isGlued(operator)) {
-            if (!oneLine) {
-                return "'!=' is either inequality or the type suffix '!' followed by '='; " + rule;
-            }
-            return "'!=' is either inequality or the type suffix '!' followed by '=': write '"
-                    + rewrite(ctx, operator, " <> ") + "' for inequality, or '"
-                    + rewrite(ctx, operator, "! = ") + "' for the suffix";
-        }
         // The suggestion is only worth printing when it is a single line of the user's own text
         if (!oneLine) {
             return rule;
@@ -1283,15 +1266,6 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         final var source = operator.getInputStream().getText(Interval.of(start, stop));
         final int offset = operator.getStartIndex() - start;
         return source.substring(0, offset) + replacement + source.substring(offset + operator.getText().length());
-    }
-
-    /** Returns {@code true} if there is no space in front of the given token. */
-    private static boolean isGlued(final Token operator) {
-        final int index = operator.getStartIndex() - 1;
-        if (index < 0) {
-            return false;
-        }
-        return !operator.getInputStream().getText(Interval.of(index, index)).isBlank();
     }
 
     @Override
@@ -1529,32 +1503,26 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         final int line = ctx.getStart().getLine();
         final int column = ctx.getStart().getCharPositionInLine();
         final String name = ctx.getText();
-        final Type type = reportUnsupportedSuffix(ctx)
-                .or(() -> typeManager.getTypeByTypeSpecifier(name))
+        reportDoubleSuffix(ctx);
+        final Type type = typeManager.getTypeByTypeSpecifier(name)
                 .or(() -> typeManager.getTypeByName(name))
                 .orElse(F64.INSTANCE);
         return new IdentifierExpression(line, column, new Identifier(name, type));
     }
 
     /**
-     * Reports the QuickBASIC type suffix of the given identifier if it is one JCC does not have,
-     * and returns the type to carry on with: the type the message asks for, so that the rest of
-     * the program is analysed. Returns an empty optional when there is nothing to report.
-     *
-     * <p>The grammar parses these suffixes only so that they can be named here. Before that,
-     * '!' did not lex at all, which stopped the compile before anything else was reported, and
-     * '&' lexed as the ampersand of a radix literal and derailed the parse.
+     * Reports an identifier with two type suffixes, such as {@code a%!}. The name keeps both, and
+     * its type is the one the last suffix gives, so that the rest of the program is analysed.
      */
-    private Optional<Type> reportUnsupportedSuffix(final IdentContext ctx) {
-        if (!isValid(ctx.unsupportedSuffix())) {
-            return Optional.empty();
+    private void reportDoubleSuffix(final IdentContext ctx) {
+        if (!isValid(ctx.typeSuffix())) {
+            return;
         }
-        final var token = ctx.unsupportedSuffix().getStart();
-        final var suffix = UNSUPPORTED_SUFFIXES.get(token.getType());
-        final var msg = "type suffix '" + token.getText() + "' (" + suffix.name()
-                + ") is not supported by JCC; use " + suffix.replacement();
-        reportInvalidName(token, msg, ctx.getText());
-        return Optional.of(suffix.type());
+        final var name = (isValid(ctx.ID()) ? ctx.ID() : ctx.UNDERSCORE_ID()).getText();
+        if (typeManager.getTypeByTypeSpecifier(name).isPresent()) {
+            final var msg = "'" + ctx.getText() + "' has two type suffixes; a name takes at most one of '%', '&', '!', '#' and '$'";
+            reportInvalidName(ctx.typeSuffix().getStart(), msg, ctx.getText());
+        }
     }
 
     /**
@@ -1573,7 +1541,7 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         if (isValid(labelCtx.NUMBER())) {
             return labelCtx.NUMBER().getText();
         } else if (isValid(labelCtx.ident())) {
-            reportUnsupportedSuffix(labelCtx.ident());
+            reportDoubleSuffix(labelCtx.ident());
             return labelCtx.ident().getText();
         }
         return null;
@@ -1586,7 +1554,7 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         if (isValid(labelCtx.NUMBER())) {
             return labelCtx.NUMBER().getText();
         } else if (isValid(labelCtx.ident())) {
-            reportUnsupportedSuffix(labelCtx.ident());
+            reportDoubleSuffix(labelCtx.ident());
             return labelCtx.ident().getText();
         }
         return null;

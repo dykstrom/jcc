@@ -50,12 +50,12 @@ The table below lists the BASIC constructs implemented so far.
 
 | Category | Implemented |
 |----------|-------------|
-| Data Types | `DOUBLE` (64-bit), `INTEGER` (64-bit), `STRING`, and static arrays of those. Dynamic arrays are not supported. |
+| Data Types | `DOUBLE` (64-bit), `INTEGER` (64-bit), `LONG` (32-bit), `SINGLE` (32-bit), `STRING`, and static arrays of those. Dynamic arrays are not supported. |
 | Arithmetic Operators | `^` `+` `-` `*` `/` `\` `MOD` |
 | Relational Operators | `=` `<>` `>` `>=` `<` `<=` |
 | Bitwise Operators | `AND`, `EQV`, `IMP`, `NOT`, `OR`, `XOR` |
 | Control Structures | `GOSUB`-`RETURN`, `GOTO`, `IF`-`GOTO`, `IF`-`THEN`-`ELSE` (including `ELSEIF`), `FOR`-`NEXT` (including `EXIT FOR`), `ON`-`GOSUB`-`RETURN`, `ON`-`GOTO`, `WHILE`-`WEND` |
-| Statements | `CLS`, `CONST`, `DEFDBL`, `DEFINT`, `DEFSTR`, `DIM`, `END`, `LET`, `LINE INPUT`, `OPTION BASE`, `PRINT`, `RANDOMIZE`, `REM`, `SLEEP`, `SWAP`, `SYSTEM` |
+| Statements | `CLS`, `CONST`, `DEFDBL`, `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `END`, `LET`, `LINE INPUT`, `OPTION BASE`, `PRINT`, `RANDOMIZE`, `REM`, `SLEEP`, `SWAP`, `SYSTEM` |
 | Functions | `abs`, `asc`, `atn`, `cdbl`, `chr$`, `cint`, `command$`, `cos`, `csrlin`, `cvd`, `cvi`, `date$`, `exp`, `fix`, `hex$`, `inkey$`, `instr`, `int`, `lbound`, `lcase$`, `left$`, `len`, `log`, `ltrim$`, `mid$`, `mkd$`, `mki$`, `oct$`, `pos`, `right$`, `rnd`, `rtrim$`, `sgn`, `sin`, `space$`, `sqr`, `str$`, `string$`, `tan`, `time$`, `timer`, `ubound`, `ucase$`, `val` |
 | User-defined Functions | `DEF FN` expression functions |
 
@@ -125,7 +125,7 @@ prog.bas:1:1 error: 'print' is a reserved word and cannot be used as a variable 
 ```
 
 The reserved words are `AND`, `AS`, `BASE`, `CLS`, `CONST`, `DEF`, `DEFDBL`, `DEFINT`,
-`DEFSTR`, `DIM`, `ELSE`, `ELSEIF`, `END`, `EQV`, `EXIT`, `FOR`, `GOSUB`, `GOTO`, `IF`, `IMP`,
+`DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `ELSE`, `ELSEIF`, `END`, `EQV`, `EXIT`, `FOR`, `GOSUB`, `GOTO`, `IF`, `IMP`,
 `INPUT`, `LET`, `LINE`, `MOD`, `NEXT`, `NOT`, `ON`, `OPTION`, `OR`, `PRINT`, `RANDOMIZE`,
 `REM`, `RETURN`, `SLEEP`, `STEP`, `SWAP`, `SYSTEM`, `THEN`, `TO`, `WEND`, `WHILE` and `XOR`.
 
@@ -142,10 +142,33 @@ keywords, listed in the section above, and stay available as variable names.
 ## Variable and array types
 
 A variable gets its type from the first of these that applies: the type suffix at
-the end of its name (`%` for integer, `$` for string, `#` for double), the `AS` clause
-of a `DIM` statement, a `DEFINT`/`DEFSTR`/`DEFDBL` statement covering its first letter,
-or the default type, which is `DOUBLE`. (QuickBASIC's default type is `SINGLE`, which
-JCC does not have.)
+the end of its name, the `AS` clause of a `DIM` statement, a `DEFtype` statement covering
+its first letter, or the default type, which is `DOUBLE`. (QuickBASIC's default type is
+`SINGLE`.)
+
+| Type | Suffix | `DEFtype` | Size |
+|------|--------|-----------|------|
+| `INTEGER` | `%` | `DEFINT` | 64-bit integer |
+| `LONG` | `&` | `DEFLNG` | 32-bit integer |
+| `SINGLE` | `!` | `DEFSNG` | 32-bit float |
+| `DOUBLE` | `#` | `DEFDBL` | 64-bit float |
+| `STRING` | `$` | `DEFSTR` | |
+
+QuickBASIC's `INTEGER` is 16-bit, but JCC's is 64-bit, so a `LONG` is narrower than an
+`INTEGER` in JCC.
+
+An assignment converts the value to the type of the variable. A float becomes a `LONG` or
+an `INTEGER` by rounding to the nearest integer, and a tie rounds to the even one, so
+`n& = 2.5` stores 2. An `INTEGER` too large for a `LONG` wraps silently, as it does in a
+QuickBASIC program compiled without overflow checks. `PRINT` writes a `SINGLE` like a
+`DOUBLE`, with six decimals.
+
+Support for `SINGLE` and `LONG` is not complete yet. A variable of either type can be
+declared, assigned, printed, swapped and used in an array or as a subscript. Expressions that
+use them, `FOR` loops and `DEF FN` functions with them, and built-in functions that take them
+are not supported yet.
+
+A name takes one suffix. A second one, as in `a%!`, is refused by name.
 
 The `AS` clause of a `DIM` statement is therefore optional, as in QuickBASIC:
 
@@ -156,21 +179,7 @@ DEFINT i-n : DIM i(10)  ' Array of integer
 DIM value(10)           ' Array of double, the default type
 ```
 
-QuickBASIC's other two suffixes are refused by name, since JCC does not have the types they
-stand for:
-
-```
-prog.bas:1:2 error: type suffix '!' (single precision) is not supported by JCC; use '#' for double precision
-    1 | a! = 1.5
-      |  ^
-```
-
-| Suffix | QuickBASIC type | Write instead |
-|--------|-----------------|---------------|
-| `!` | single precision | `#` |
-| `&` | long | `%` |
-
-A `DEFINT`, `DEFSTR` or `DEFDBL` statement takes single letters and letter ranges, separated
+A `DEFtype` statement takes single letters and letter ranges, separated
 by commas, and a range must run in alphabetical order:
 
 ```BASIC
@@ -188,12 +197,12 @@ prog.bas:2:8 error: 'n-a' is a reversed letter range; DEFINT takes ranges in alp
       |        ^
 ```
 
-JCC has three types: `DOUBLE`, `INTEGER` and `STRING`. The type name in an `AS` clause is
-case-insensitive like every other keyword, and it is not a reserved word &ndash; `double`,
-`integer` and `string` are ordinary variable names outside an `AS` clause.
+JCC has five types: `DOUBLE`, `INTEGER`, `LONG`, `SINGLE` and `STRING`. The type name in an
+`AS` clause is case-insensitive like every other keyword, and it is not a reserved word
+&ndash; `double`, `integer`, `long`, `single` and `string` are ordinary variable names
+outside an `AS` clause.
 
-A name that is not one of the three is refused by name, and a QuickBASIC type JCC does not
-have is refused with the type to use instead:
+A name that is not one of the five is refused by name:
 
 ```
 prog.bas:1:10 error: unknown type 'DOBLE'; did you mean 'DOUBLE'?
@@ -201,14 +210,9 @@ prog.bas:1:10 error: unknown type 'DOBLE'; did you mean 'DOUBLE'?
       |          ^
 ```
 
-| Type | Write instead |
-|------|---------------|
-| `SINGLE` | `DOUBLE` |
-| `LONG` | `INTEGER` |
-
 Any other unknown name &ndash; including the name of a user-defined `TYPE`, which JCC does
-not have either &ndash; gives `unknown type '<name>'`, with a suggestion when the name is
-close to one of the three.
+not have &ndash; gives `unknown type '<name>'`, with a suggestion when the name is
+close to one of the five.
 
 An array that is used without having been declared is created implicitly, again as in
 QuickBASIC. It gets as many dimensions as its first use has subscripts, and the
@@ -505,9 +509,9 @@ prog.bas:1:7 error: BASIC uses '=' for equality, not '==': write 'a% = 1'
 Note that `AND` and `OR` are bitwise operators taking integer operands, so replacing `&&` with
 `AND` may need a `%` or a `cint` as well.
 
-With no space in front of it, `!=` is ambiguous: QuickBASIC reads `a!=1` as the single-precision
-type suffix `!` followed by `=`, which JCC does not support either. That form names both readings
-and leaves the choice to you.
+With no space in front of it, `!=` after a name is not an operator: `a!=1` reads as `a! = 1`,
+the `SINGLE` variable `a!` followed by `=`, as in QuickBASIC. It is an assignment as a
+statement, and a comparison in an expression.
 
 ## Command line and random numbers
 

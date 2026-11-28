@@ -51,8 +51,8 @@ docs/
 |------|---------|
 | Build all modules | `mvn clean install` |
 | All unit tests | `mvn test` (no Clang needed) |
-| Single unit test class | `mvn -Dtest=BasicTypeManagerTest test` |
-| Single unit test method | `mvn -Dtest=BasicTypeManagerTest#testGetType test` |
+| Single unit test class | `mvn -Dtest=BasicTypeManagerTests test` |
+| Single unit test method | `mvn -Dtest=BasicTypeManagerTests#shouldGetTypeBySpecifier test` |
 | All integration tests | `mvn install` (requires Clang 20+, except 22) |
 | Single integration test | `mvn -Dit.test=BasicCompileAndRunIT install` — this still runs every module's unit tests first, several hundred of them, even when the IT has only a handful of cases. Add `-Dtest=NoUnitTests -Dsurefire.failIfNoSpecifiedTests=false` to skip them. The `-Dtest` name must match no class. Surefire runs any class that `-Dtest` names, an IT class too, so `-Dtest=BasicCompileAndRunIT` runs the IT twice: once in surefire and once in failsafe. `-Dsurefire.failIfNoSpecifiedTests=false` stops surefire failing on the empty match. Do not narrow with `-pl` — the enforcer rejects it, see `docs/system/build.md` |
 | Run compiler | `java -jar jcc-compiler/target/jcc-compiler-*.jar --library-path jcc-compiler/target program.bas` — `--library-path` points at the directory holding `libjccbas.a`/`libjcccol.a`. Needs its dependency jars as siblings; on `NoClassDefFoundError`, run `mvn -q -pl jcc-compiler dependency:copy-dependencies -DoutputDirectory='${project.build.directory}' -DincludeScope=runtime`. The optimization flags are `-O0` (the default), `-O` (same as `-O1`), `-O2` and `-O3`. The level is passed on to Clang, and the AST optimizer runs from `-O1` up. With several flags the highest level wins, so `-O2 -O0` is `-O2` |

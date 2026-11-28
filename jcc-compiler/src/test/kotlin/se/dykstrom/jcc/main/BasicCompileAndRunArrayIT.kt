@@ -322,6 +322,26 @@ class BasicCompileAndRunArrayIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldDefineSingleAndLongArrays() {
+        compileAndRun(
+            BASIC,
+            listOf(
+                "dim a!(3)",
+                "dim b(3) as long",
+                "a!(1) = 1.5",
+                "b(2) = 70000",
+                "c!(2) = 2.25",        // implicitly defined
+                "d&(3) = -9",          // implicitly defined
+                "k& = 2",
+                "x! = 1.5",            // rounds to 2
+                "print a!(1); \" \"; b(k&); \" \"; c!(x!); \" \"; d&(3)",
+                "print lbound(a!); \" \"; ubound(a!); \" \"; lbound(b); \" \"; ubound(b); \" \"; ubound(c!); \" \"; ubound(d&)",
+            ),
+            listOf("1.500000 70000 2.250000 -9", "0 3 0 3 10 10")
+        )
+    }
+
+    @Test
     fun arraySubscriptsCanBeArrayExpressions() {
         compileAndRun(
             BASIC,

@@ -155,6 +155,14 @@ class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldOptimizeSingleAndLongAssignments() {
+        // The casts of literals to SINGLE and LONG fold at -O1, and must print what -O0 prints
+        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_ASSIGNMENTS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_OUTPUT)
+    }
+
+    @Test
     fun shouldNotReplaceParameterThatShadowsConstant() {
         val source = listOf(
             "CONST X = 5",

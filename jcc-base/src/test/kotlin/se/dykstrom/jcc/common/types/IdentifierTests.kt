@@ -27,6 +27,8 @@ class IdentifierTests {
         assertEquals("_i.pe", Identifier("i%", I64.INSTANCE).mappedName)
         assertEquals("_f.ha", Identifier("f#", F64.INSTANCE).mappedName)
         assertEquals("_s.do", Identifier("s$", Str.INSTANCE).mappedName)
+        assertEquals("_x.ex", Identifier("x!", F32.INSTANCE).mappedName)
+        assertEquals("_n.am", Identifier("n&", I32.INSTANCE).mappedName)
         assertEquals("_i.pe_arr", Identifier("i%", Arr.INSTANCE).mappedName)
     }
 

@@ -18,13 +18,11 @@
 package se.dykstrom.jcc.basic.code.statement;
 
 import se.dykstrom.jcc.basic.ast.statement.SwapStatement;
+import se.dykstrom.jcc.basic.type.BasicTypeManager;
 import se.dykstrom.jcc.common.ast.ArrayAccessExpression;
-import se.dykstrom.jcc.common.ast.CastToFloatExpression;
-import se.dykstrom.jcc.common.ast.CastToIntExpression;
 import se.dykstrom.jcc.common.ast.Expression;
 import se.dykstrom.jcc.common.ast.IdentifierDerefExpression;
 import se.dykstrom.jcc.common.ast.IdentifierExpression;
-import se.dykstrom.jcc.common.ast.RoundExpression;
 import se.dykstrom.jcc.llvm.code.Line;
 import se.dykstrom.jcc.common.symbols.SymbolTable;
 import se.dykstrom.jcc.common.types.Type;
@@ -38,8 +36,6 @@ import se.dykstrom.jcc.llvm.operation.StoreOperation;
 
 import java.util.List;
 
-import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64;
-
 public record SwapCodeGenerator(LlvmCodeGenerator cg) implements LlvmStatementCodeGenerator<SwapStatement> {
 
     @Override
@@ -52,21 +48,9 @@ public record SwapCodeGenerator(LlvmCodeGenerator cg) implements LlvmStatementCo
         final var ft = cg.typeManager().getType(first);
         final var st = cg.typeManager().getType(second);
 
-        Expression exprFirst = readExpression(first);
-        Expression exprSecond = readExpression(second);
-        if (!ft.equals(st)) {
-            // float->int rounds half-to-even, matching QuickBASIC 4.5 (issue #52)
-            if (ft.isInteger()) {
-                exprSecond = new CastToIntExpression(new RoundExpression(exprSecond, LF_ROUNDEVEN_F64), ft);
-            } else {
-                exprSecond = new CastToFloatExpression(exprSecond, ft);
-            }
-            if (st.isInteger()) {
-                exprFirst = new CastToIntExpression(new RoundExpression(exprFirst, LF_ROUNDEVEN_F64), st);
-            } else {
-                exprFirst = new CastToFloatExpression(exprFirst, st);
-            }
-        }
+        // float->int rounds half-to-even, matching QuickBASIC 4.5 (issue #52)
+        final Expression exprFirst = BasicTypeManager.castTo(readExpression(first), ft, st);
+        final Expression exprSecond = BasicTypeManager.castTo(readExpression(second), st, ft);
 
         // Read both values before writing either, so an element can be swapped with itself.
         final var opLoadFirst = cg.expression(exprFirst, lines, symbolTable);

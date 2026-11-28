@@ -54,13 +54,8 @@ class BasicSemanticsParserRejectedNameTests : AbstractBasicSemanticsParserTests(
     }
 
     @Test
-    fun shouldNotWarnAboutSingleSuffix() {
-        parseAndExpectOnlyError("a! = 3\n", "type suffix '!' (single precision) is not supported by JCC")
-    }
-
-    @Test
-    fun shouldNotWarnAboutLongSuffix() {
-        parseAndExpectOnlyError("b& = 3\n", "type suffix '&' (long) is not supported by JCC")
+    fun shouldNotWarnAboutNameWithTwoSuffixes() {
+        parseAndExpectOnlyError("a%! = 3\n", "'a%!' has two type suffixes")
     }
 
     @Test

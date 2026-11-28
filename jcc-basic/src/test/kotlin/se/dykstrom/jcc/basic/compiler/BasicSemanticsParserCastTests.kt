@@ -29,6 +29,7 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.INE_F64_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.castToFloat
 import se.dykstrom.jcc.basic.BasicTests.Companion.castToInt
+import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.basic.ast.statement.SleepStatement
 import se.dykstrom.jcc.basic.ast.statement.SwapStatement
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_CDBL_F64
@@ -36,8 +37,13 @@ import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_CINT_F64
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_FIX_F64
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_INT_F64
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
+import se.dykstrom.jcc.common.types.Identifier
+import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F32
+import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64
 
 /**
  * Verifies that [BasicSemanticsParser] makes implicit numeric casts explicit in the AST at every
@@ -76,6 +82,44 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
         // LET a% = f#  : double -> integer, rounded half-to-even
         val rhs = rhsOf("DIM a% AS INTEGER : DIM f# AS DOUBLE : LET a% = f#")
         assertEquals(castToInt(IDE_F64_F), rhs)
+    }
+
+    @Test
+    fun assignmentToSingleInsertsCast() {
+        // double -> single, and integer -> single
+        assertEquals(CastToFloatExpression(0, 0, IDE_F64_F, F32.INSTANCE), rhsOf("DIM f# AS DOUBLE : DIM x! AS SINGLE : LET x! = f#"))
+        assertEquals(CastToFloatExpression(0, 0, IDE_I64_A, F32.INSTANCE), rhsOf("DIM a% AS INTEGER : DIM y! AS SINGLE : LET y! = a%"))
+    }
+
+    @Test
+    fun assignmentFromSingleInsertsCast() {
+        // single -> double
+        assertEquals(CastToFloatExpression(0, 0, IDE_F32_X, F64.INSTANCE), rhsOf("DIM x! AS SINGLE : DIM f# AS DOUBLE : LET f# = x!"))
+    }
+
+    @Test
+    fun assignmentToLongInsertsCast() {
+        // integer -> long wraps, and double -> long rounds half-to-even
+        assertEquals(CastToIntExpression(0, 0, IDE_I64_A, I32.INSTANCE), rhsOf("DIM a% AS INTEGER : DIM n& AS LONG : LET n& = a%"))
+        assertEquals(
+            CastToIntExpression(0, 0, RoundExpression(IDE_F64_F, LF_ROUNDEVEN_F64), I32.INSTANCE),
+            rhsOf("DIM f# AS DOUBLE : DIM m& AS LONG : LET m& = f#")
+        )
+    }
+
+    @Test
+    fun assignmentFromLongInsertsCast() {
+        // long -> integer
+        assertEquals(CastToIntExpression(0, 0, IDE_I32_N, I64.INSTANCE), rhsOf("DIM n& AS LONG : DIM a% AS INTEGER : LET a% = n&"))
+    }
+
+    @Test
+    fun assignmentSingleToLongRoundsInSinglePrecision() {
+        // single -> long, rounded half-to-even with the single precision intrinsic
+        assertEquals(
+            CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, LF_ROUNDEVEN_F32), I32.INSTANCE),
+            rhsOf("DIM x! AS SINGLE : DIM n& AS LONG : LET n& = x!")
+        )
     }
 
     @Test
@@ -127,11 +171,31 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun arraySubscriptSingleToIntInsertsRoundingCast() {
+        val rhs = rhsOf("DIM foo(10) AS INTEGER : DIM x! AS SINGLE : DIM h% AS INTEGER : LET h% = foo(x!)") as ArrayAccessExpression
+        assertEquals(CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, LF_ROUNDEVEN_F32), I64.INSTANCE), rhs.subscripts[0])
+    }
+
+    @Test
+    fun arraySubscriptLongInsertsCast() {
+        val rhs = rhsOf("DIM foo(10) AS INTEGER : DIM n& AS LONG : DIM h% AS INTEGER : LET h% = foo(n&)") as ArrayAccessExpression
+        assertEquals(CastToIntExpression(0, 0, IDE_I32_N, I64.INSTANCE), rhs.subscripts[0])
+    }
+
+    @Test
     fun sleepIntArgumentInsertsCast() {
         // SLEEP a% : SLEEP takes a double, so the integer argument is coerced to double
         val program = parse("DIM a% AS INTEGER : SLEEP a%")
         val sleep = program.statements.filterIsInstance<SleepStatement>().single()
         assertEquals(castToFloat(IDE_I64_A), sleep.expression)
+    }
+
+    @Test
+    fun printSingleWidensToDouble() {
+        // PRINT x! : printf takes a double, so the single is widened; other types are left alone
+        val program = parse("DIM x! AS SINGLE : DIM n& AS LONG : PRINT x!; n&")
+        val print = program.statements.filterIsInstance<PrintStatement>().single()
+        assertEquals(listOf(CastToFloatExpression(0, 0, IDE_F32_X, F64.INSTANCE), IDE_I32_N), print.expressions)
     }
 
     @Test
@@ -183,6 +247,11 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
     // ------------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------------
+
+    private companion object {
+        val IDE_F32_X = IdentifierDerefExpression(0, 0, Identifier("x!", F32.INSTANCE))
+        val IDE_I32_N = IdentifierDerefExpression(0, 0, Identifier("n&", I32.INSTANCE))
+    }
 
     /** Parses a single program and returns the right-hand side of its (last) assignment statement. */
     private fun rhsOf(text: String): Expression {
