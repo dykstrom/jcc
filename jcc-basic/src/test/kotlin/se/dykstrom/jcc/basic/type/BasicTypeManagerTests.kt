@@ -2,6 +2,7 @@ package se.dykstrom.jcc.basic.type
 
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -140,7 +141,7 @@ class BasicTypeManagerTests {
         assertEquals(F32.INSTANCE, typeManager.getTypeByTypeSpecifier("foo!").get())
         assertEquals(I32.INSTANCE, typeManager.getTypeByTypeSpecifier("foo&").get())
 
-        Assertions.assertFalse(typeManager.getTypeByTypeSpecifier("foo").isPresent)
+        assertFalse(typeManager.getTypeByTypeSpecifier("foo").isPresent)
     }
 
     // Casts:
