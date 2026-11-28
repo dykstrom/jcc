@@ -31,6 +31,9 @@ import se.dykstrom.jcc.basic.compiler.BasicSymbols.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.functions.UserDefinedFunction
 import se.dykstrom.jcc.common.symbols.Scope.GLOBAL
+import se.dykstrom.jcc.common.types.F32
+import se.dykstrom.jcc.common.types.I32
+import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.Str
 
 internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
@@ -440,6 +443,59 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             "%14 = fptosi double %13 to i64",
             "store i64 %14, ptr @_a.pe",
             "store double %11, ptr @_f.ha",
+        ))
+    }
+
+    @Test
+    fun swapSingleAndLongVariables() {
+        val identX = Identifier("x!", F32.INSTANCE)
+        val identY = Identifier("y!", F32.INSTANCE)
+        val identM = Identifier("m&", I32.INSTANCE)
+        val identN = Identifier("n&", I32.INSTANCE)
+        val result = assembleProgram(cg, listOf(
+            VariableDeclarationStatement(listOf(identX, identY, identM, identN).map { Declaration(it.name(), it.type()) }, GLOBAL),
+            SwapStatement(IdentifierNameExpression(0, 0, identX), IdentifierNameExpression(0, 0, identY)),
+            SwapStatement(IdentifierNameExpression(0, 0, identM), IdentifierNameExpression(0, 0, identN))
+        ))
+        assertContains(result, listOf(
+            "@_x.ex = private global float 0.0",
+            "@_m.am = private global i32 0",
+            "%4 = load float, ptr @_x.ex",
+            "%5 = load float, ptr @_y.ex",
+            "store float %5, ptr @_x.ex",
+            "store float %4, ptr @_y.ex",
+            "%6 = load i32, ptr @_m.am",
+            "%7 = load i32, ptr @_n.am",
+            "store i32 %7, ptr @_m.am",
+            "store i32 %6, ptr @_n.am",
+        ))
+    }
+
+    @Test
+    fun swapSingleAndLongWithOtherTypes() {
+        val identX = Identifier("x!", F32.INSTANCE)
+        val identN = Identifier("n&", I32.INSTANCE)
+        val result = assembleProgram(cg, listOf(
+            VariableDeclarationStatement(listOf(identX, identN, IDENT_I64_A, IDENT_F64_F).map { Declaration(it.name(), it.type()) }, GLOBAL),
+            SwapStatement(IdentifierNameExpression(0, 0, identX), IdentifierNameExpression(0, 0, identN)),
+            SwapStatement(IdentifierNameExpression(0, 0, identN), INE_I64_A),
+            SwapStatement(IdentifierNameExpression(0, 0, identX), INE_F64_F)
+        ))
+        assertContains(result, listOf(
+            // SINGLE <-> LONG: the single rounds in single precision
+            "%4 = load float, ptr @_x.ex",
+            "%5 = call float @llvm.roundeven.f32(float %4)",
+            "%6 = fptosi float %5 to i32",
+            "%7 = load i32, ptr @_n.am",
+            "%8 = sitofp i32 %7 to float",
+            "store float %8, ptr @_x.ex",
+            "store i32 %6, ptr @_n.am",
+            // LONG <-> INTEGER: sign extend and truncate, no rounding
+            "%10 = sext i32 %9 to i64",
+            "%12 = trunc i64 %11 to i32",
+            // SINGLE <-> DOUBLE: extend and truncate
+            "%14 = fpext float %13 to double",
+            "%16 = fptrunc double %15 to float",
         ))
     }
 

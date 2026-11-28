@@ -221,6 +221,8 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
         map.put(ClsStatement.class, new ClsCodeGenerator());
         map.put(DefDblStatement.class, new DefTypeCodeGenerator());
         map.put(DefIntStatement.class, new DefTypeCodeGenerator());
+        map.put(DefLngStatement.class, new DefTypeCodeGenerator());
+        map.put(DefSngStatement.class, new DefTypeCodeGenerator());
         map.put(DefStrStatement.class, new DefTypeCodeGenerator());
         map.put(EndStatement.class, new EndCodeGenerator());
         map.put(ForStatement.class, new ForCodeGenerator(this, loopStack(), GLOBAL));

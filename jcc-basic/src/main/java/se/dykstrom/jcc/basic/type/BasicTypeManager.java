@@ -17,8 +17,11 @@
 
 package se.dykstrom.jcc.basic.type;
 
+import se.dykstrom.jcc.common.ast.CastToFloatExpression;
+import se.dykstrom.jcc.common.ast.CastToIntExpression;
 import se.dykstrom.jcc.common.ast.Expression;
 import se.dykstrom.jcc.common.ast.RelationalExpression;
+import se.dykstrom.jcc.common.ast.RoundExpression;
 import se.dykstrom.jcc.common.compiler.AbstractTypeManager;
 import se.dykstrom.jcc.common.types.*;
 
@@ -26,6 +29,8 @@ import java.util.*;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.joining;
+import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F32;
+import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64;
 
 /**
  * Manages the types in the Basic language.
@@ -37,7 +42,9 @@ public class BasicTypeManager extends AbstractTypeManager {
     private final Map<Character, Type> identifierTypes = new HashMap<>();
 
     public BasicTypeManager() {
+        typeToName.put(F32.INSTANCE, "single");
         typeToName.put(F64.INSTANCE, "double");
+        typeToName.put(I32.INSTANCE, "long");
         typeToName.put(I64.INSTANCE, "integer");
         typeToName.put(Str.INSTANCE, "string");
         typeToName.forEach((key, value) -> nameToType.put(value, key));
@@ -97,6 +104,28 @@ public class BasicTypeManager extends AbstractTypeManager {
     }
 
     /**
+     * Returns {@code expression} converted from {@code sourceType} to {@code destinationType}, by an
+     * explicit cast node, so that code generation only has to lower the cast it sees (issue #52).
+     * A float becomes an integer by rounding to nearest, ties to even, as in QuickBASIC 4.5. A
+     * narrower integer type wraps. Returns {@code expression} unchanged when no conversion is needed.
+     */
+    public static Expression castTo(final Expression expression, final Type sourceType, final Type destinationType) {
+        if (sourceType.equals(destinationType) || !sourceType.isNumber() || !destinationType.isNumber()) {
+            return expression;
+        }
+        final int line = expression.line();
+        final int column = expression.column();
+        if (destinationType.isFloat()) {
+            return new CastToFloatExpression(line, column, expression, destinationType);
+        }
+        if (sourceType.isFloat()) {
+            final var roundEven = (sourceType instanceof F32) ? LF_ROUNDEVEN_F32 : LF_ROUNDEVEN_F64;
+            return new CastToIntExpression(line, column, new RoundExpression(expression, roundEven), destinationType);
+        }
+        return new CastToIntExpression(line, column, expression, destinationType);
+    }
+
+    /**
      * Defines identifiers starting with one of {@code letters} to be of the given type.
      *
      * @param letters A set of letters that start identifiers of the given type.
@@ -129,6 +158,10 @@ public class BasicTypeManager extends AbstractTypeManager {
             return Optional.of(Str.INSTANCE);
         } else if (name.endsWith("#")) {
             return Optional.of(F64.INSTANCE);
+        } else if (name.endsWith("!")) {
+            return Optional.of(F32.INSTANCE);
+        } else if (name.endsWith("&")) {
+            return Optional.of(I32.INSTANCE);
         } else {
             return Optional.empty();
         }

@@ -52,8 +52,6 @@ import se.dykstrom.jcc.common.ast.AssignStatement;
 import se.dykstrom.jcc.common.ast.AstProgram;
 import se.dykstrom.jcc.common.ast.BinaryExpression;
 import se.dykstrom.jcc.common.ast.BlockStatement;
-import se.dykstrom.jcc.common.ast.CastToFloatExpression;
-import se.dykstrom.jcc.common.ast.CastToIntExpression;
 import se.dykstrom.jcc.common.ast.ConstDeclarationStatement;
 import se.dykstrom.jcc.common.ast.Declaration;
 import se.dykstrom.jcc.common.ast.DeclarationAssignment;
@@ -75,7 +73,6 @@ import se.dykstrom.jcc.common.ast.LiteralExpression;
 import se.dykstrom.jcc.common.ast.LoopExitStatement;
 import se.dykstrom.jcc.common.ast.ModExpression;
 import se.dykstrom.jcc.common.ast.NegateExpression;
-import se.dykstrom.jcc.common.ast.RoundExpression;
 import se.dykstrom.jcc.common.ast.Statement;
 import se.dykstrom.jcc.common.ast.StringLiteral;
 import se.dykstrom.jcc.common.ast.UnaryExpression;
@@ -100,6 +97,7 @@ import se.dykstrom.jcc.common.semantics.expression.OperandTypeRule;
 import se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.Operands;
 import se.dykstrom.jcc.common.symbols.SymbolTable;
 import se.dykstrom.jcc.common.types.Arr;
+import se.dykstrom.jcc.common.types.F32;
 import se.dykstrom.jcc.common.types.F64;
 import se.dykstrom.jcc.common.types.Fun;
 import se.dykstrom.jcc.common.types.I64;
@@ -135,7 +133,6 @@ import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.INTEGE
 import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.NUMBERS_OR_STRINGS;
 import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.NUMERIC;
 import static se.dykstrom.jcc.common.symbols.Scope.GLOBAL;
-import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64;
 
 /**
  * The semantics parser for the Basic language. This parser enforces the semantic rules of the
@@ -163,12 +160,6 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
 
     /** Inclusive upper bound given to each dimension of an implicitly defined array, as in QuickBASIC. */
     private static final long IMPLICIT_ARRAY_UPPER_BOUND = 10;
-
-    /** QuickBASIC types JCC does not have, and the type to use instead. */
-    private static final Map<String, Type> UNSUPPORTED_TYPES = Map.of(
-            "single", F64.INSTANCE,
-            "long", I64.INSTANCE
-    );
 
     /** Evaluates constant expressions. A BASIC comparison gives -1 for true and 0 for false. */
     private static final ConstantEvaluator EVALUATOR = new ConstantEvaluator(CallEvaluator.NONE, ConstantEvaluator::integerBoolean);
@@ -458,9 +449,9 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     }
 
     /**
-     * Returns the given declaration with the type name in its AS clause resolved. An unknown or
-     * unsupported type name is reported here, and replaced by a real type, so that the checks
-     * that follow have a type to work with.
+     * Returns the given declaration with the type name in its AS clause resolved. An unknown type
+     * name is reported here, and replaced by the type the variable name implies, so that the
+     * checks that follow have a type to work with.
      */
     private Declaration resolveDeclaredType(final Declaration declaration) {
         if (declaration.type() instanceof Arr array && array.getElementType() instanceof NamedType namedType) {
@@ -476,7 +467,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
 
     /**
      * Returns the type with the given name, reporting an error and returning a replacement type
-     * if the name is not a type JCC supports. The error points at the type name itself.
+     * if the name is not a type. The error points at the type name itself.
      */
     private Type resolveTypeName(final Declaration declaration, final NamedType namedType) {
         final var typeName = namedType.name();
@@ -485,15 +476,6 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         final var optionalType = types.getTypeFromName(name);
         if (optionalType.isPresent()) {
             return optionalType.get();
-        }
-
-        // A type QuickBASIC has and JCC does not: name the type to use instead, and carry on with it
-        final var replacementType = UNSUPPORTED_TYPES.get(name);
-        if (replacementType != null) {
-            final var msg = "type '" + typeName + "' is not supported by JCC; use '"
-                    + types.getTypeName(replacementType).toUpperCase(Locale.ROOT) + "'";
-            reportError(namedType.line(), namedType.column(), msg, new UndefinedException(msg, typeName));
-            return replacementType;
         }
 
         final var msg = StringUtils.findSimilar(name, types.getTypeNames())
@@ -724,8 +706,19 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     }
 
     private PrintStatement printStatement(PrintStatement statement) {
-        List<Expression> expressions = statement.getExpressions().stream().map(this::expression).toList();
+        final var expressions = statement.getExpressions().stream().map(this::printExpression).toList();
         return statement.withExpressions(expressions);
+    }
+
+    /** Returns the analysed expression, with a SINGLE widened to DOUBLE, since printf takes a double. */
+    private Expression printExpression(final Expression expression) {
+        // A null expression is a trailing separator
+        if (expression == null) {
+            return null;
+        }
+        final var analysed = expression(expression);
+        final var type = getType(analysed);
+        return (type instanceof F32) ? makeCastExplicit(analysed, type, F64.INSTANCE) : analysed;
     }
 
     private SleepStatement sleepStatement(final SleepStatement statement) {
@@ -1318,20 +1311,12 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     }
 
     /**
-     * Makes an implicit numeric conversion explicit by wrapping {@code expression} in a cast node,
-     * so that code generation only has to lower the cast it sees (issue #52). Integer to float
-     * becomes a {@link CastToFloatExpression}; float to integer becomes a truncating
-     * {@link CastToIntExpression} composed with a {@link RoundExpression} that rounds half-to-even
-     * (QuickBASIC 4.5 semantics). Returns {@code expression} unchanged when no conversion is needed.
+     * Makes an implicit numeric conversion explicit by wrapping {@code expression} in a cast node.
+     *
+     * @see BasicTypeManager#castTo(Expression, Type, Type)
      */
-    private Expression makeCastExplicit(final Expression expression, final Type sourceType, final Type destType) {
-        if (destType.isFloat() && sourceType.isInteger()) {
-            return new CastToFloatExpression(expression.line(), expression.column(), expression, destType);
-        }
-        if (destType.isInteger() && sourceType.isFloat()) {
-            return new CastToIntExpression(expression.line(), expression.column(), new RoundExpression(expression, LF_ROUNDEVEN_F64), destType);
-        }
-        return expression;
+    private static Expression makeCastExplicit(final Expression expression, final Type sourceType, final Type destType) {
+        return BasicTypeManager.castTo(expression, sourceType, destType);
     }
 
     /**

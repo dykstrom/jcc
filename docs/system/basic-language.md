@@ -64,14 +64,14 @@ so a mixed-case `DaTa` lexes as an identifier and is not named. That is #68, not
 
 `varDecl` and `paramDecl` take `AS typeName`, and `typeName` is any `ident`. The grammar
 has no type tokens at all: `TYPE_DOUBLE`, `TYPE_INTEGER` and `TYPE_STRING` are gone, so
-`double`, `integer` and `string` are ordinary identifiers everywhere else, and any name may
-be written after `AS`.
+`double`, `integer`, `long`, `single` and `string` are ordinary identifiers everywhere else, and
+any name may be written after `AS`.
 
 `BasicSyntaxVisitor.declaredType` carries the name into the AST as a `NamedType` rather
-than resolving it, and `BasicSemanticsParser.resolveDeclaredType` resolves it, reporting an
-unknown name (`unknown type 'DOBLE'; did you mean 'DOUBLE'?`) or one of the QuickBASIC
-types JCC lacks (`type 'SINGLE' is not supported by JCC; use 'DOUBLE'`, from
-`UNSUPPORTED_TYPES`). This is issue #86's parse-liberally-verify-later pattern, reported in
+than resolving it, and `BasicSemanticsParser.resolveDeclaredType` resolves it through the type
+names `BasicTypeManager` registers, reporting an unknown name
+(`unknown type 'DOBLE'; did you mean 'DOUBLE'?`). This is issue #86's
+parse-liberally-verify-later pattern, reported in
 semantics rather than in the visitor because the check is name resolution, the same place
 COL resolves its type names.
 
@@ -79,8 +79,7 @@ Four consequences:
 
 - **A reported declaration keeps a usable type**, so the checks after it — type specifier,
   duplicate name, subscripts — run normally, one bad type name does not hide the rest of the
-  program, and several are reported in one compile. Which type depends on what is known: the
-  replacement type for a QuickBASIC type JCC lacks, and for an unknown name the type the *name*
+  program, and several are reported in one compile. The type is the one the variable *name*
   implies — its type specifier, or the letter a `DEFtype` covers. A name that implies nothing
   gets `Unknown` rather than the default type: the programmer wrote an `AS` clause to say the
   default is not what they meant, so checking against it names mistakes the program does not
@@ -101,44 +100,32 @@ Four consequences:
 `BasicSyntaxVisitorTests` pins that the visitor leaves the name unresolved;
 `BasicSemanticsParserTypeNameTests` pins the messages and the multi-error case.
 
-## `!` is a token of its own, not part of `ID`
+## `!` is part of `ID`, and `&` is a token of its own
 
-QuickBASIC's type suffixes for the two types JCC does not have &ndash; `!` for single precision
-and `&` for long &ndash; are parsed and named rather than refused by the lexer. `!` did not lex
-at all before, and a lexer error stops the compile before anything else is reported; `&` lexed as
-the ampersand of a radix literal and derailed the parse.
+The two type suffixes are lexed differently, and each choice is what keeps another spelling
+working:
 
-Issue #86's item 7 asks for both characters in `ID`'s suffix position, next to `%`, `$` and `#`.
-They are separate tokens instead, gathered by an `unsupportedSuffix` rule that `ident` takes
-after `ID`. Inside `ID` the lexer's longest match would take `a!` out of `a!=3`, since both start
-at the `a`, and `relExpr`'s `!=` alternative from item 3 would never be reached. As a token the
-competition happens at the `!`, where `!=` wins on length &ndash; and `&&` and `&H10` likewise
-win over `&`. The three readings of `!` stay separate, which is what item 3's wrinkle asks for:
+- **`!` is in `ID`'s suffix position**, next to `%`, `$` and `#`, and in `UNDERSCORE_ID`'s. The
+  lexer's longest match then takes `a!` out of `a!=3`, which reads as `a! = 3`, as in
+  QuickBASIC: an assignment as a statement, a comparison in an expression. A spaced `a != 3` still
+  lexes `!=` as `BANG_EQ`, and gets the C-style message. A `!=` glued to anything that is not a
+  name, such as `(a)!=3`, gets that message too.
+- **`&` is the token `AMPERSAND`**, which `ident` takes after `ID` through the `typeSuffix`
+  rule. Inside `ID`, `&` would take `a&` out of `a&&b` and `a&H10`. As a token the competition
+  happens at the `&`, where `&&`, `&H10` and the other radix literals win on length. `a&=3` needs
+  nothing more, since there is no `&=` token.
 
-| Written | Message |
-|---------|---------|
-| `a != 3` | `BASIC uses '<>' for inequality, not '!='` |
-| `a!=3` | both readings, as item 3 decided |
-| `a! = 3` | the type suffix |
+`typeSuffix` also takes `BANG`. That keeps `a ! = 3`, with a space, reading as `a!`, and lets a
+second suffix reach the visitor: `a%!` lexes as `ID` `a%` and `BANG`. `BasicSyntaxVisitor.reportDoubleSuffix`
+names it, and the name carries on with the type of its last suffix. It is called from `visitIdent`,
+`visitConstDecl` and both `getLabel` overloads, because the last three read `ident().getText()`
+directly. `visitLetterInterval` is left out: `DEFINT a!` already gets the letter check's message.
 
-`AMPERSAND` needed no new token; it existed for `HEXNUMBER` and friends and was a parser orphan
-until now.
+The visitor reads the name with `ctx.getText()`, which joins the tokens without the space, and
+takes the type from `BasicTypeManager.getTypeByTypeSpecifier`. `FormatUtils.normalizeName` maps
+`!` to `.ex` and `&` to `.am` in LLVM names, as it maps `%` to `.pe`.
 
-Three details:
-
-- **`BasicSyntaxVisitor.reportUnsupportedSuffix` returns the type the message asks for**, `F64`
-  for `!` and `I64` for `&`, and the name keeps the suffix as written. The rest of the program is
-  then analysed, and every occurrence of the name agrees on one variable.
-- **It reports once per occurrence**, not once per name. Each occurrence is a place the user has
-  to edit, and it is the same choice items 2 and 3 make.
-- **Three call sites, because not every `ident` is visited.** `visitIdent` covers expressions and
-  declarations; `visitConstDecl` and both `getLabel` overloads read `ident().getText()` directly,
-  so `CONST c! = 1` and `GOTO done!` would otherwise pass silently. `visitLetterInterval` is
-  deliberately left out: `DEFINT a!` already gets one message from the letter check, and two
-  would be noise.
-
-Not done here: `!` as a prefix `NOT`. Item 3 parked it on item 7 providing the token, but it is
-a different mistake from a type suffix, and `PRINT !a` still reaches the catch-all.
+Not done here: `!` as a prefix `NOT`. `PRINT !a` still reaches the catch-all.
 
 ## A name with `_` is a token of its own, reported from the parse tree
 
@@ -157,7 +144,7 @@ errors of their own, some on the next line.
 - **The tokens are collected in `visitProgram`**, with `Trees.findAllTokenNodes`, not where
   each `ident` is visited. The visitor visits a line's label before the statements that jump to
   it, so a per-site report would point at the label, not at the first use. A single scan also
-  covers the `ident` sites that read `getText()` directly, which `reportUnsupportedSuffix` has to
+  covers the `ident` sites that read `getText()` directly, which `reportDoubleSuffix` has to
   list one by one. `DEFINT a_b` therefore gets this message as well as the letter check's.
 
 ## Malformed literals are tokens, so the parser can hand them to the visitor
@@ -230,7 +217,8 @@ Three things the visitor has to do that the predicates did not:
   spelled it, so the message and the suggested rewrite match the source line printed under them.
 
 `BasicSemanticsParser` no longer has a `deftypeStatement`, and `DefDblStatement`,
-`DefIntStatement` and `DefStrStatement` are no longer in `statementParsers` &ndash; the registry
+`DefIntStatement`, `DefLngStatement`, `DefSngStatement` and `DefStrStatement` are not in
+`statementParsers` &ndash; the registry
 falls back to identity. Its only check was `letters.isEmpty()`, which reported *invalid letter
 interval in defint* against the statement. That was the only diagnosis a reversed range ever got;
 it is now a cascade behind a better message, since the letters are empty exactly when the visitor
@@ -694,19 +682,16 @@ Three details:
   equality, not '=='`). The source text of a continued expression contains the `_` and the line
   break, and neither belongs in a message; collapsing the whitespace is not an option because a
   string literal in the expression would be collapsed too.
-- **A glued `!=` names both readings.** `a!=b` is genuinely ambiguous: QuickBASIC reads it as the
-  single-precision type suffix `!` followed by `=`, a programmer arriving from C means inequality,
-  and JCC supports neither. `isGlued` looks at the character before the token in the `CharStream`
-  — a suffix binds to its name, so a space rules it out — and the glued form offers both rewrites
-  rather than guessing. When item 7 adds `!` as a suffix the parser will lex `a! = b`, and this
-  message is what points the user at it.
+- **A `!=` glued to a name never reaches `relExpr`.** The lexer takes the `!` into `ID`, so
+  `a!=b` is `a! = b`, as QuickBASIC reads it. A `!=` glued to anything else, as in `(a)!=b`, gets
+  the ordinary message. The rewrite keeps the user's spacing, so it suggests `(a)<>b`. The same
+  rule gives `aANDb` for `a&&b`, which is not valid BASIC.
 
 Reported from the visitor rather than from `BasicSemanticsParser` for the same reason as `ELSE IF`
 above: the mistake is an operator, so semantics has nothing to add.
 
 A C-style `!` for `NOT` is left out. `!=` is a two-character token, so none of this needs a `!`
-token of its own; a prefix `!` would need one, and that token is item 7's business — it is the
-single-precision type suffix. How one `BANG` token behaves in both positions is decided there.
+token of its own. A prefix `!` would need the `BANG` token, which `typeSuffix` now uses.
 
 ## A trailing `;` or `,` does not continue a statement
 

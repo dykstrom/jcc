@@ -2,6 +2,7 @@ package se.dykstrom.jcc.basic.type
 
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -12,6 +13,8 @@ import se.dykstrom.jcc.common.functions.ExternalFunction
 import se.dykstrom.jcc.common.functions.LibraryFunction
 import se.dykstrom.jcc.common.symbols.SymbolTable
 import se.dykstrom.jcc.common.types.*
+import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F32
+import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64
 import java.util.*
 
 class BasicTypeManagerTests {
@@ -81,7 +84,18 @@ class BasicTypeManagerTests {
     fun shouldGetTypeNameOfScalarTypes() {
         assertEquals("double", typeManager.getTypeName(F64.INSTANCE))
         assertEquals("integer", typeManager.getTypeName(I64.INSTANCE))
+        assertEquals("long", typeManager.getTypeName(I32.INSTANCE))
+        assertEquals("single", typeManager.getTypeName(F32.INSTANCE))
         assertEquals("string", typeManager.getTypeName(Str.INSTANCE))
+    }
+
+    @Test
+    fun shouldGetTypeFromTypeName() {
+        assertEquals(F64.INSTANCE, typeManager.getTypeFromName("double").get())
+        assertEquals(I64.INSTANCE, typeManager.getTypeFromName("integer").get())
+        assertEquals(I32.INSTANCE, typeManager.getTypeFromName("long").get())
+        assertEquals(F32.INSTANCE, typeManager.getTypeFromName("single").get())
+        assertEquals(Str.INSTANCE, typeManager.getTypeFromName("string").get())
     }
 
     @Test
@@ -124,8 +138,50 @@ class BasicTypeManagerTests {
         assertEquals(F64.INSTANCE, typeManager.getTypeByTypeSpecifier("foo#").get())
         assertEquals(I64.INSTANCE, typeManager.getTypeByTypeSpecifier("foo%").get())
         assertEquals(Str.INSTANCE, typeManager.getTypeByTypeSpecifier("foo$").get())
+        assertEquals(F32.INSTANCE, typeManager.getTypeByTypeSpecifier("foo!").get())
+        assertEquals(I32.INSTANCE, typeManager.getTypeByTypeSpecifier("foo&").get())
 
-        Assertions.assertFalse(typeManager.getTypeByTypeSpecifier("foo&").isPresent)
+        assertFalse(typeManager.getTypeByTypeSpecifier("foo").isPresent)
+    }
+
+    // Casts:
+
+    @Test
+    fun shouldCastIntegerToFloat() {
+        assertEquals(CastToFloatExpression(0, 0, I64_IDE, F32.INSTANCE), BasicTypeManager.castTo(I64_IDE, I64.INSTANCE, F32.INSTANCE))
+        assertEquals(CastToFloatExpression(0, 0, I32_IDE, F64.INSTANCE), BasicTypeManager.castTo(I32_IDE, I32.INSTANCE, F64.INSTANCE))
+    }
+
+    @Test
+    fun shouldCastFloatToIntegerWithRoundingOfSourceWidth() {
+        assertEquals(
+            CastToIntExpression(0, 0, RoundExpression(F64_IDE, LF_ROUNDEVEN_F64), I32.INSTANCE),
+            BasicTypeManager.castTo(F64_IDE, F64.INSTANCE, I32.INSTANCE)
+        )
+        assertEquals(
+            CastToIntExpression(0, 0, RoundExpression(F32_IDE, LF_ROUNDEVEN_F32), I64.INSTANCE),
+            BasicTypeManager.castTo(F32_IDE, F32.INSTANCE, I64.INSTANCE)
+        )
+    }
+
+    @Test
+    fun shouldCastBetweenFloatWidths() {
+        assertEquals(CastToFloatExpression(0, 0, F64_IDE, F32.INSTANCE), BasicTypeManager.castTo(F64_IDE, F64.INSTANCE, F32.INSTANCE))
+        assertEquals(CastToFloatExpression(0, 0, F32_IDE, F64.INSTANCE), BasicTypeManager.castTo(F32_IDE, F32.INSTANCE, F64.INSTANCE))
+    }
+
+    @Test
+    fun shouldCastBetweenIntegerWidths() {
+        assertEquals(CastToIntExpression(0, 0, I64_IDE, I32.INSTANCE), BasicTypeManager.castTo(I64_IDE, I64.INSTANCE, I32.INSTANCE))
+        assertEquals(CastToIntExpression(0, 0, I32_IDE, I64.INSTANCE), BasicTypeManager.castTo(I32_IDE, I32.INSTANCE, I64.INSTANCE))
+    }
+
+    @Test
+    fun shouldNotCastWhenNoConversionIsNeeded() {
+        assertEquals(F32_IDE, BasicTypeManager.castTo(F32_IDE, F32.INSTANCE, F32.INSTANCE))
+        assertEquals(I32_IDE, BasicTypeManager.castTo(I32_IDE, I32.INSTANCE, I32.INSTANCE))
+        assertEquals(STRING_IDE, BasicTypeManager.castTo(STRING_IDE, Str.INSTANCE, F64.INSTANCE))
+        assertEquals(F64_IDE, BasicTypeManager.castTo(F64_IDE, F64.INSTANCE, Unknown.INSTANCE))
     }
 
     // Literals:
@@ -417,6 +473,11 @@ class BasicTypeManagerTests {
 
         private val FLOAT_IDE = IdentifierDerefExpression(0, 0, ID_FLOAT)
         private val INTEGER_IDE = IdentifierDerefExpression(0, 0, ID_INTEGER)
+        private val F32_IDE = IdentifierDerefExpression(0, 0, Identifier("x!", F32.INSTANCE))
+        private val F64_IDE = IdentifierDerefExpression(0, 0, Identifier("x#", F64.INSTANCE))
+        private val I32_IDE = IdentifierDerefExpression(0, 0, Identifier("n&", I32.INSTANCE))
+        private val I64_IDE = IdentifierDerefExpression(0, 0, Identifier("n%", I64.INSTANCE))
+
         private val STRING_IDE = IdentifierDerefExpression(0, 0, ID_STRING)
 
         private val FLOAT_FCE = FunctionCallExpression(0, 0, ID_FUN_FLOAT, Collections.emptyList())

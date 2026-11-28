@@ -121,6 +121,8 @@ reservedWord
    | DEF
    | DEFDBL
    | DEFINT
+   | DEFLNG
+   | DEFSNG
    | DEFSTR
    | DIM
    | EQV
@@ -185,6 +187,8 @@ paramDecl
 defTypeStmt
    : DEFDBL letterList
    | DEFINT letterList
+   | DEFLNG letterList
+   | DEFSNG letterList
    | DEFSTR letterList
    ;
 
@@ -220,8 +224,8 @@ subscriptBounds
 
 /*
  * Any identifier is accepted as a type name here, and the name is resolved during semantic
- * analysis. That way an unknown or unsupported type name is named in the error message, and
- * DOUBLE, INTEGER and STRING are not reserved words.
+ * analysis. That way an unknown type name is named in the error message, and the type names
+ * DOUBLE, INTEGER, LONG, SINGLE and STRING are not reserved words.
  */
 typeName
    : ident
@@ -564,21 +568,18 @@ integer
  * parsed only so that BasicSyntaxVisitor can name it.
  */
 ident
-   : ID unsupportedSuffix?
-   | UNDERSCORE_ID unsupportedSuffix?
+   : ID typeSuffix?
+   | UNDERSCORE_ID typeSuffix?
    | softKeyword
    ;
 
 /*
- * QuickBASIC's type suffixes for the two types JCC does not have: '!' for single precision and
- * '&' for long. They are as common in real QuickBASIC source as the '%', '$' and '#' that ID
- * accepts, so they are parsed here and named in the syntax visitor.
- *
- * They are tokens of their own rather than part of ID's suffix position: inside ID, the lexer's
- * longest match would take 'a!' out of 'a!=3' and the '!=' of relExpr would never be reached.
- * As a token, '!=' wins over '!' at the same position, and '&&' and '&H10' over '&'.
+ * The '&' suffix for long, and a suffix written after a space or after another suffix, which
+ * BasicSyntaxVisitor names. The '&' is a token of its own rather than part of ID, so that '&&'
+ * and '&H10' still win the longest match after a name. ID takes '!' itself, so that 'a!=3' reads
+ * as 'a! = 3', as in QuickBASIC.
  */
-unsupportedSuffix
+typeSuffix
    : BANG
    | AMPERSAND
    ;
@@ -667,6 +668,14 @@ DEFDBL
 
 DEFINT
    : 'DEFINT' | 'Defint' | 'defint'
+   ;
+
+DEFLNG
+   : 'DEFLNG' | 'Deflng' | 'deflng'
+   ;
+
+DEFSNG
+   : 'DEFSNG' | 'Defsng' | 'defsng'
    ;
 
 DEFSTR
@@ -860,7 +869,7 @@ XOR
 /* Literals */
 
 ID
-   : LETTERS (LETTERS | NUMBER | DOT)* (PERCENT | DOLLAR | HASH)?
+   : LETTERS (LETTERS | NUMBER | DOT)* (PERCENT | DOLLAR | HASH | BANG)?
    ;
 
 /*
@@ -870,7 +879,7 @@ ID
  * with, so 'do_it' is not lexed as DO.
  */
 UNDERSCORE_ID
-   : LETTERS (LETTERS | NUMBER | DOT)* ('_' (LETTERS | NUMBER | DOT)+)+ (PERCENT | DOLLAR | HASH)?
+   : LETTERS (LETTERS | NUMBER | DOT)* ('_' (LETTERS | NUMBER | DOT)+)+ (PERCENT | DOLLAR | HASH | BANG)?
    ;
 
 NUMBER

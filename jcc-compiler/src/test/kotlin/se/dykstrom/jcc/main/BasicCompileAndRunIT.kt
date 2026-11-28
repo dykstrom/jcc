@@ -291,6 +291,11 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldAssignAndPrintSingleAndLong() {
+        compileAndRun(BASIC, SINGLE_AND_LONG_ASSIGNMENTS, SINGLE_AND_LONG_OUTPUT)
+    }
+
+    @Test
     fun shouldPrintArithmeticStringExpressions() {
         val source = listOf(
             "PRINT \"ba\" + \"na\" + \"na\"",
@@ -731,6 +736,21 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
         )
     }
 
+    @Test
+    fun shouldSwapSingleAndLongVariables() {
+        val source = listOf(
+            "DIM x AS SINGLE, y AS SINGLE",
+            "DIM m AS LONG, n AS LONG",
+            "x = 1.5 : y = -2.25",
+            "m = 100000 : n = -3",
+            "SWAP x, y",
+            "SWAP m, n",
+            "PRINT x; \" \"; y",
+            "PRINT m; \" \"; n",
+        )
+        compileAndRun(BASIC, source, listOf("-2.250000 1.500000", "-3 100000"))
+    }
+
     /**
      * Pins QuickBASIC 4.5 round-half-to-even for the float→int direction of a mixed-type SWAP
      * (issue #52, phase 4). The .5 ties discriminate rounding from truncation: 3.5→4 and 2.5→2
@@ -757,6 +777,23 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldSwapSingleAndLongWithOtherTypes() {
+        val source = listOf(
+            "DIM x AS SINGLE, n AS LONG, i AS INTEGER, d AS DOUBLE",
+            "x = 2.5 : n = 7",
+            "SWAP x, n",           // n <- round(2.5) -> 2 (even)
+            "PRINT x; \" \"; n",
+            "n = -5 : i = 9",
+            "SWAP n, i",
+            "PRINT n; \" \"; i",
+            "x = 0.75 : d = 3.5",
+            "SWAP x, d",
+            "PRINT x; \" \"; d",
+        )
+        compileAndRun(BASIC, source, listOf("7.000000 2", "9 -5", "3.500000 0.750000"))
+    }
+
+    @Test
     fun defType() {
         val source = listOf(
             "DEFINT a-c",
@@ -776,6 +813,19 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
                 "  ",
             ),
         )
+    }
+
+    @Test
+    fun defTypeSingleAndLong() {
+        val source = listOf(
+            "DEFSNG s",
+            "DEFLNG l",
+            "PRINT s; \" \"; l",
+            "s = 0.1",
+            "l = 70000.5",         // rounds half-to-even
+            "PRINT s; \" \"; l",
+        )
+        compileAndRun(BASIC, source, listOf("0.000000 0", "0.100000 70000"))
     }
 
     @Test
@@ -1010,5 +1060,50 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
         )
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC)
+    }
+
+    companion object {
+        /** Assignments to SINGLE and LONG variables, run at -O0 here and at -O1 in [BasicCompileAndRunOptimizationIT]. */
+        val SINGLE_AND_LONG_ASSIGNMENTS = listOf(
+            "x! = 16777217",       // 2^24 + 1 is not a single
+            "PRINT x!",
+            "y! = 1.25",
+            "PRINT y!",
+            "n& = 2.5",            // float to long rounds half-to-even
+            "PRINT n&",
+            "n& = 3.5",
+            "PRINT n&",
+            "n& = -2.5",
+            "PRINT n&",
+            "z! = 2.5",
+            "m& = z!",
+            "PRINT m&",
+            "big& = 2147483648",   // integer to long wraps
+            "PRINT big&",
+            "h! = 0.5",
+            "d# = h!",
+            "PRINT d#",
+            "k& = -7",
+            "i% = k&",
+            "PRINT i%",
+            "a!=1.5",              // read as a! = 1.5, as in QuickBASIC
+            "PRINT a!",
+            "b&=-3",
+            "PRINT b&",
+        )
+
+        val SINGLE_AND_LONG_OUTPUT = listOf(
+            "16777216.000000",
+            "1.250000",
+            "2",
+            "4",
+            "-2",
+            "2",
+            "-2147483648",
+            "0.500000",
+            "-7",
+            "1.500000",
+            "-3",
+        )
     }
 }

@@ -14,7 +14,20 @@ In COL the call must follow the `become` tail-position check. A `become` must re
 
 There is one cast node per category, `CastToIntExpression` and `CastToFloatExpression`, each taking the destination type as a constructor argument. That type is part of node equality, so casts to `i32` and to `i64` over the same subexpression are different nodes. A typed AST node has to override `equals` and `hashCode` to get that: `UnaryExpression.equals` compares the concrete class and the subexpression only, so a subclass that adds a destination type inherits an equality that ignores it, and two nodes differing only in width compare equal. Nothing in the build catches the omission.
 
-`BasicSemanticsParser` makes every implicit numeric conversion explicit, not just widening — at assignment, function arguments and return, array subscripts, mixed binary/relational operands, and SLEEP/RANDOMIZE. int→float becomes a `CastToFloatExpression`; float→int becomes a `CastToIntExpression` wrapping a `RoundExpression`, so it rounds (half-to-even) rather than truncating like the bare cast COL uses. Code generation only lowers the cast it sees.
+`BasicSemanticsParser` makes every implicit numeric conversion explicit, not just widening — at assignment, function arguments and return, array subscripts, mixed binary/relational operands, and SLEEP/RANDOMIZE. The cast comes from `BasicTypeManager.castTo`, which `SwapCodeGenerator` also calls for a `SWAP` of two types:
+
+| From | To | Cast |
+|------|----|------|
+| integer | float | `CastToFloatExpression` (`sitofp`) |
+| float | integer | `CastToIntExpression` over a `RoundExpression` (round half-to-even, then `fptosi`) |
+| `F64` / `F32` | `F32` / `F64` | `CastToFloatExpression` (`fptrunc` / `fpext`) |
+| `I64` / `I32` | `I32` / `I64` | `CastToIntExpression` (`trunc`, which wraps / `sext`) |
+
+The `RoundExpression` calls `LF_ROUNDEVEN_F32` for an `F32` source and `LF_ROUNDEVEN_F64` for an `F64` source, because a `RoundExpression` has the type of its operand. BASIC rounds where COL's bare cast truncates. Code generation only lowers the cast it sees.
+
+`BasicSemanticsParser.printStatement` widens an `F32` expression to `F64`, because `printf` is variadic and takes a `double`. An `I32` needs nothing, since its format is `%d`.
+
+BASIC's `INTEGER` is `I64` and its `LONG` is `I32`, so a `LONG` is narrower than an `INTEGER`. `SINGLE` is `F32` and `DOUBLE` is `F64`.
 
 Binary-expression result type (`AbstractTypeManager.binaryExpression`): int op int → the larger integer type; float op float → the larger float type; mixed int/float → `F64`; `Str + Str` → `Str`. Division (`/`) follows the same rules, so `f32 / f32` is `F32`, and the type manager types `i64 / i64` as `I64`. Neither language leaves two integer operands under a `/`. BASIC's `/` is floating point division, so `BasicSemanticsParser.promoteBinaryOperands` widens both integer operands to `F64`. COL accepts only float operands for `/`.
 

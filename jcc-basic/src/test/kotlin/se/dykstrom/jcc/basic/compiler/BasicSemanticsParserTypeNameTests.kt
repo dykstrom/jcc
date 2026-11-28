@@ -21,9 +21,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.common.ast.Declaration
+import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
 import se.dykstrom.jcc.common.ast.VariableDeclarationStatement
 import se.dykstrom.jcc.common.error.SemanticsException
+import se.dykstrom.jcc.common.types.Arr
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Str
 
@@ -39,13 +43,15 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun shouldResolveTypeNames() {
-        val program = parse("dim a as double, b as integer, c as string")
+        val program = parse("dim a as double, b as integer, c as string, d as single, e as long")
         val statement = program.statements[0] as VariableDeclarationStatement
         assertEquals(
             listOf(
                 Declaration("a", F64.INSTANCE),
                 Declaration("b", I64.INSTANCE),
-                Declaration("c", Str.INSTANCE)
+                Declaration("c", Str.INSTANCE),
+                Declaration("d", F32.INSTANCE),
+                Declaration("e", I32.INSTANCE)
             ),
             statement.declarations
         )
@@ -73,6 +79,8 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
         parseAndExpectException("dim a as DOBLE", "unknown type 'DOBLE'; did you mean 'DOUBLE'?")
         parseAndExpectException("dim a as INTEGR", "unknown type 'INTEGR'; did you mean 'INTEGER'?")
         parseAndExpectException("dim a as strng", "unknown type 'strng'; did you mean 'STRING'?")
+        parseAndExpectException("dim a as SINGL", "unknown type 'SINGL'; did you mean 'SINGLE'?")
+        parseAndExpectException("dim a as LONNG", "unknown type 'LONNG'; did you mean 'LONG'?")
     }
 
     @Test
@@ -82,20 +90,29 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
-    fun shouldNotParseUnsupportedTypeName() {
-        parseAndExpectException("dim a as SINGLE", "type 'SINGLE' is not supported by JCC; use 'DOUBLE'")
-        parseAndExpectException("dim a as LONG", "type 'LONG' is not supported by JCC; use 'INTEGER'")
+    fun shouldResolveSingleAndLongArrayElementTypes() {
+        val program = parse("dim arr(5) as SINGLE, brr(5) as LONG")
+        val statement = program.statements[0] as VariableDeclarationStatement
+        assertEquals(
+            listOf(Arr.from(1, F32.INSTANCE), Arr.from(1, I32.INSTANCE)),
+            statement.declarations.map { it.type() }
+        )
     }
 
     @Test
-    fun shouldNotParseUnsupportedArrayElementType() {
-        parseAndExpectException("dim arr(5) as SINGLE", "type 'SINGLE' is not supported by JCC; use 'DOUBLE'")
+    fun shouldNotParseUnknownArrayElementType() {
         parseAndExpectException("dim arr(5) as DOBLE", "unknown type 'DOBLE'; did you mean 'DOUBLE'?")
     }
 
     @Test
-    fun shouldNotParseUnsupportedParameterType() {
-        parseAndExpectException("def FNfoo(x as SINGLE) = x", "type 'SINGLE' is not supported by JCC; use 'DOUBLE'")
+    fun shouldResolveSingleAndLongParameterTypes() {
+        val program = parse("def FNfoo(x as SINGLE, n as Long) = 1")
+        val statement = program.statements[0] as FunctionDefinitionStatement
+        assertEquals(listOf(F32.INSTANCE, I32.INSTANCE), statement.declarations().map { it.type() })
+    }
+
+    @Test
+    fun shouldNotParseUnknownParameterType() {
         parseAndExpectException("def FNfoo(x as DOBLE) = x", "unknown type 'DOBLE'; did you mean 'DOUBLE'?")
     }
 
@@ -104,12 +121,12 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
      */
     @Test
     fun shouldReportAllBadTypeNames() {
-        assertThrows(SemanticsException::class.java) { parse("dim a as SINGLE, b as DOBLE, c as LONG") }
+        assertThrows(SemanticsException::class.java) { parse("dim a as SINGL, b as DOBLE, c as LONNG") }
         assertEquals(
             listOf(
-                "type 'SINGLE' is not supported by JCC; use 'DOUBLE'",
+                "unknown type 'SINGL'; did you mean 'SINGLE'?",
                 "unknown type 'DOBLE'; did you mean 'DOUBLE'?",
-                "type 'LONG' is not supported by JCC; use 'INTEGER'"
+                "unknown type 'LONNG'; did you mean 'LONG'?"
             ),
             errorListener.errors.map { it.msg }
         )
