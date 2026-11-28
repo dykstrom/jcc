@@ -69,7 +69,7 @@ Confirm the symbol and signature:
    and look in `include/` (COL: `jcccol.h`, `jcccol/core.h`, `jcccol/strings.h`,
    `jcccol/jcc_gc.h`) or `inc/` (BASIC: per-function headers, e.g. `chr.h`, `mid.h`):
    ```
-   tar xzf ~/.m2/repository/se/dykstrom/jcc/libjcccol/0.3.0/libjcccol-0.3.0-macos-arm64.tar.gz
+   tar xzf ~/.m2/repository/se/dykstrom/jcc/libjcccol/0.4.0/libjcccol-0.4.0-macos-arm64.tar.gz
    ```
 2. Confirm the exact exported symbol with `nm libjcc….a` (e.g. `_col_millis`). The GitHub
    source repos `dykstrom/libjccbas` / `dykstrom/libjcccol` hold the same headers and
@@ -105,6 +105,13 @@ for the narrower type too, and map it with `addToInlineMap` to a call of the wid
 overload with an explicit cast (`BF_STRING_I32` in `ColFunctions`). `addToLibraryMap`
 does not work for it: `FunctionCallCodeGenerator` passes the arguments to a library
 function as they are, without widening them.
+
+**A COL built-in cannot map to a library function that returns nothing.** COL has no
+void type, and `addToLibraryMap` does not work for a `void` function:
+`FunctionCallCodeGenerator` names a result register for every call, and a `void` call
+defines none, so the register numbering would skip one. libjcccol 0.4.0 made
+`col_randomize_i64` and `col_sleep_i64` return a value for this reason. A new libjcccol
+function that a COL built-in calls should return one too.
 
 **A test fixture must not be a constant's only reference.** A `JF_*`/`CF_*` constant used
 only by a test is dead in the product, and an audit that greps for references without

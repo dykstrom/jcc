@@ -24,8 +24,10 @@ import se.dykstrom.jcc.col.ColTests.Companion.IL_17_I32
 import se.dykstrom.jcc.col.ColTests.Companion.verify
 import se.dykstrom.jcc.col.compiler.ColSymbols.*
 import se.dykstrom.jcc.common.ast.CastToFloatExpression
+import se.dykstrom.jcc.common.ast.CastToIntExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
 import se.dykstrom.jcc.common.ast.IntegerLiteral
+import se.dykstrom.jcc.common.ast.StringLiteral
 import se.dykstrom.jcc.common.types.Bool
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I128
@@ -46,6 +48,32 @@ class ColSemanticsParserStringBuiltInTests : AbstractColSemanticsParserTests() {
         assertEquals(Str.INSTANCE, bodyType("""fun c() -> string := substr("hello", 0, 2)"""))
         assertEquals(Str.INSTANCE, bodyType("fun d() -> string := readln()"))
         assertEquals(Bool.INSTANCE, bodyType("fun e() -> bool := eof()"))
+        assertEquals(Str.INSTANCE, bodyType("""fun f() -> string := strip(" hello ")"""))
+        assertEquals(Str.INSTANCE, bodyType("""fun g() -> string := repeat("ab", 3)"""))
+        assertEquals(Str.INSTANCE, bodyType("""fun h() -> string := replace("hello", "l", "L")"""))
+    }
+
+    @Test
+    fun shouldResolveParsingOverloads() {
+        verify(
+            parse("""call println(i64("17"))"""),
+            funCall(BF_PRINTLN_I64, funCallExpr(BF_I64_STR, StringLiteral(0, 0, "17")))
+        )
+        verify(
+            parse("""call println(f64("1.5"))"""),
+            funCall(BF_PRINTLN_F64, funCallExpr(BF_F64_STR, StringLiteral(0, 0, "1.5")))
+        )
+    }
+
+    @Test
+    fun shouldWidenRepeatCount() {
+        verify(
+            parse("""call println(repeat("ab", 17i32))"""),
+            funCall(
+                BF_PRINTLN_STR,
+                funCallExpr(BF_REPEAT_STR_I64, StringLiteral(0, 0, "ab"), CastToIntExpression(IL_17_I32, I64.INSTANCE))
+            )
+        )
     }
 
     @Test
@@ -102,6 +130,9 @@ class ColSemanticsParserStringBuiltInTests : AbstractColSemanticsParserTests() {
         parseAndExpectError("""call println(substr(1, 0, 1))""", "found no match for function call: substr(i64, i64, i64)")
         parseAndExpectError("""call println(indexof("a", 1))""", "found no match for function call: indexof(string, i64)")
         parseAndExpectError("""call println(substr("a", "b", 1))""", "found no match for function call: substr(string, string, i64)")
+        parseAndExpectError("call println(strip(1))", "found no match for function call: strip(i64)")
+        parseAndExpectError("""call println(repeat("a", "b"))""", "found no match for function call: repeat(string, string)")
+        parseAndExpectError("""call println(replace("a", "b", 1))""", "found no match for function call: replace(string, string, i64)")
     }
 
     @Test

@@ -89,8 +89,11 @@ public final class ColFunctions implements LlvmFunctions {
         addToLibraryMap(BF_MIN_I64_I64, LF_MIN_I64_I64);
         addToLibraryMap(BF_MIN_I128_I128, LF_MIN_I128_I128);
         addToLibraryMap(BF_MILLIS, JF_MILLIS);
+        addToLibraryMap(BF_RANDOMIZE_I64, JF_RANDOMIZE_I64);
+        addToLibraryMap(BF_RND, JF_RND);
         addToLibraryMap(BF_ROUND_F32, LF_ROUND_F32);
         addToLibraryMap(BF_ROUND_F64, LF_ROUND_F64);
+        addToLibraryMap(BF_SLEEP_I64, JF_SLEEP_I64);
         addToLibraryMap(BF_SQRT_F32, LF_SQRT_F32);
         addToLibraryMap(BF_SQRT_F64, LF_SQRT_F64);
         addToLibraryMap(BF_TRUNC_F32, LF_TRUNC_F32);
@@ -126,18 +129,20 @@ public final class ColFunctions implements LlvmFunctions {
         addToLibraryMap(BF_CBRT_F32, CF_CBRT_F32);
         addToLibraryMap(BF_CBRT_F64, CF_CBRT_F64);
 
-        // Strings. Every string-returning call is handed to the collector by
-        // FunctionCallCodeGenerator, which registers any Str result of a built-in; len and indexof
-        // return integers and register nothing. len goes straight to libc, like cbrt, so it needs
-        // no libjcccol symbol and allocates nothing.
+        // Strings
         addToLibraryMap(BF_EOF, JF_EOF);
+        addToLibraryMap(BF_F64_STR, JF_F64_STR);
+        addToLibraryMap(BF_I64_STR, JF_I64_STR);
         addToLibraryMap(BF_INDEXOF_STR_STR, JF_INDEXOF_STR_STR);
         addToLibraryMap(BF_LEN_STR, CF_STRLEN_STR);
         addToLibraryMap(BF_READLN, JF_READLN);
+        addToLibraryMap(BF_REPEAT_STR_I64, JF_REPEAT_STR_I64);
+        addToLibraryMap(BF_REPLACE_STR_STR_STR, JF_REPLACE_STR_STR_STR);
         addToLibraryMap(BF_STRING_BOOL, JF_STRING_BOOL);
         addToLibraryMap(BF_STRING_F64, JF_STRING_F64);
         addToLibraryMap(BF_STRING_I64, JF_STRING_I64);
         addToLibraryMap(BF_STRING_I128, JF_STRING_I128);
+        addToLibraryMap(BF_STRIP_STR, JF_STRIP_STR);
         addToLibraryMap(BF_SUBSTR_STR_I64_I64, JF_SUBSTR_STR_I64_I64);
 
         addToInlineMap(BF_ABS_I32, args -> new AbsExpression(args.getFirst(), LF_ABS_I32));

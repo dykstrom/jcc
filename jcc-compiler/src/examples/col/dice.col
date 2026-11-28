@@ -1,0 +1,47 @@
+// Roll a die 600 times, and draw a histogram of the faces.
+//
+// rnd() returns a random f64 that is at least 0.0 and less than 1.0.
+// randomize(seed) seeds it, and the same seed gives the same sequence on every
+// platform. Without a call to randomize, the first rnd() seeds the generator
+// from the clock, and every run is different.
+//
+// COL has no arrays and no mutable variables, so there is nowhere to keep six
+// counters while rolling. This program uses the seed instead: each row of the
+// histogram seeds the generator again, replays the same 600 rolls, and counts
+// one face.
+
+const ROLLS := 600
+const SEED := 2026
+
+// A random face, 1 to 6. The cast truncates, so rnd() * 6.0 becomes 0 to 5.
+fun roll() -> i64 := i64(rnd() * 6.0) + 1
+
+fun hit(rolled as i64, face as i64) -> i64 :=
+    if rolled == face then 1 else 0
+
+// The number of times face comes up. randomize returns the seed it was given.
+// replay ignores it, but the argument is evaluated before the call, so the
+// sequence restarts before the first roll.
+fun count(face as i64) -> i64 :=
+    replay(face, randomize(SEED))
+
+fun replay(face as i64, seed as i64) -> i64 :=
+    count(face, ROLLS, 0)
+
+fun count(face as i64, left as i64, acc as i64) -> i64 :=
+    if left == 0 then
+        acc
+    else
+        become count(face, left - 1, acc + hit(roll(), face))
+
+// One row, e.g. "3: ********** 104", with one star per ten rolls
+fun print_row(face as i64, n as i64) -> i32 :=
+    println(string(face) + ": " + repeat("*", n div 10) + " " + string(n))
+
+fun print_rows(face as i64) -> i32 :=
+    if face > 6 then
+        0i32
+    else
+        print_row(face, count(face)) + print_rows(face + 1)
+
+call print_rows(1)

@@ -88,6 +88,31 @@ class ColExamplesIT : AbstractIntegrationTests() {
         runAndAssertSuccess(listOf(), I128_FACTORIALS_OUTPUT)
     }
 
+    @Test
+    fun shouldDemonstrateStrings() = forEachLevel { level ->
+        compileExample(STRINGS, level)
+        runAndAssertSuccess(listOf(), STRINGS_OUTPUT)
+    }
+
+    @Test
+    fun shouldRollDice() = forEachLevel { level ->
+        // The example seeds the generator, so the histogram is the same on every platform
+        compileExample(DICE, level)
+        runAndAssertSuccess(listOf(), DICE_OUTPUT)
+    }
+
+    @Test
+    fun shouldSumNumbers() = forEachLevel { level ->
+        compileExample(SUM, level)
+        runAndAssertSuccess(listOf(" 1.5 ", "2", "12 apples", "", "40"), listOf("43.500000"))
+    }
+
+    @Test
+    fun shouldCountDown() = forEachLevel { level ->
+        compileExample(COUNTDOWN, level)
+        runAndAssertSuccess(listOf(), listOf("3", "2", "1", "Liftoff!"))
+    }
+
     companion object {
         private val LETTER_FREQUENCY = Path.of("src", "examples", "col", "letter_frequency.col")
         private val UNITS = Path.of("src", "examples", "col", "units.col")
@@ -95,6 +120,10 @@ class ColExamplesIT : AbstractIntegrationTests() {
         private val OTHER_UNITS = Path.of("src", "examples", "col", "other_units.col")
         private val BIGINT = Path.of("src", "examples", "col", "bigint.col")
         private val I128_FACTORIALS = Path.of("src", "examples", "col", "i128_factorials.col")
+        private val STRINGS = Path.of("src", "examples", "col", "strings.col")
+        private val DICE = Path.of("src", "examples", "col", "dice.col")
+        private val SUM = Path.of("src", "examples", "col", "sum.col")
+        private val COUNTDOWN = Path.of("src", "examples", "col", "countdown.col")
 
         private val SAMPLE_INPUT = listOf(
             "Hello, World!",
@@ -159,6 +188,38 @@ class ColExamplesIT : AbstractIntegrationTests() {
             "32! = 263130836933693530167218012160000000",
             "33! = 8683317618811886495518194401280000000",
             "170141183460469231731687303715884105727",
+        )
+
+        private val STRINGS_OUTPUT = listOf(
+            "Hello, world",
+            "true",
+            "höstlöv",
+            "9",
+            "3",
+            "-1",
+            "key",
+            "value",
+            "true",
+            "bytes=9",
+            "-42 3.140000 true",
+            "[two words]",
+            "=-=-=-=-=-=-=-=-=-=-=",
+            "true",
+            "Hello, COL",
+            "20261116",
+            "43",
+            "5.000000",
+            "0",
+            "0",
+        )
+
+        private val DICE_OUTPUT = listOf(
+            "1: ******** 88",
+            "2: *********** 112",
+            "3: ********** 105",
+            "4: ********** 103",
+            "5: ********** 100",
+            "6: ********* 92",
         )
 
         private val EMPTY_REPORT = listOf("Letters: 0") + ('a'..'z').map { "$it:     0  (  0.0%)" }

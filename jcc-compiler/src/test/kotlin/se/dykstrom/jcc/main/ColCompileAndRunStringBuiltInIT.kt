@@ -130,6 +130,48 @@ class ColCompileAndRunStringBuiltInIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldStripRepeatAndReplace() {
+        val source = listOf(
+            """call println("[" + strip(" \t a b \n") + "]")""",
+            """call println("[" + strip("   ") + "]")""",
+            """call println(repeat("ab", 3))""",
+            """call println(repeat("ab", i32(2)))""",
+            """call println("[" + repeat("ab", 0) + repeat("ab", -1) + "]")""",
+            """call println(replace("a-b-c", "-", "+"))""",
+            """call println(replace("a-b-c", "-", ""))""",
+            // Occurrences do not overlap, and an empty needle matches nothing
+            """call println(replace("aaa", "aa", "b"))""",
+            """call println(replace("abc", "", "x"))""",
+        )
+        val sourcePath = createSourceFile(source, COL)
+        compileAndAssertSuccess(sourcePath, language = COL)
+        runAndAssertSuccess(listOf(), listOf("[a b]", "[]", "ababab", "abab", "[]", "a+b+c", "abc", "ba", "abc"))
+    }
+
+    @Test
+    fun shouldParseNumbersStrictly() {
+        val source = listOf(
+            """call println(i64("42") + 1)""",
+            """call println(i64(" -42 "))""",
+            // Anything but one integer is 0
+            """call println(i64("42abc"))""",
+            """call println(i64("1.5"))""",
+            """call println(i64(""))""",
+            """call println(f64("2.5") * 2.0)""",
+            """call println(f64(" -2.5e3 "))""",
+            """call println(f64("3.5x"))""",
+            // The parsed line comes from stdin
+            """call println(i64(readln()) + i64(strip(readln())))""",
+        )
+        val sourcePath = createSourceFile(source, COL)
+        compileAndAssertSuccess(sourcePath, language = COL)
+        runAndAssertSuccess(
+            listOf("40", "  2  "),
+            listOf("43", "-42", "0", "0", "0", "5.000000", "-2500.000000", "0.000000", "42")
+        )
+    }
+
+    @Test
     fun shouldConvertNumbersAndBooleansToStrings() {
         // string(f32) resolves through the f64 overload by implicit widening - the case the float
         // branch of ColTypeManager.isAssignableFrom exists for. The last two lines pin that

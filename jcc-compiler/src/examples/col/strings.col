@@ -37,3 +37,22 @@ call println(substr(pair, indexof(pair, "?"), 3) == "")
 // string() converts a number or a boolean to text
 call println("bytes=" + string(len(pair)))
 call println(string(-42) + " " + string(3.14) + " " + string(true))
+
+// strip removes whitespace from both ends, and keeps it inside the string
+call println("[" + strip("  two words \t") + "]")
+
+// repeat joins copies of a string. A count of zero or less yields the empty string.
+call println(repeat("=-", 10) + "=")
+call println(repeat("x", 0) == "")
+
+// replace changes every occurrence, left to right. An empty replacement deletes.
+call println(replace(greeting, "world", "COL"))
+call println(replace("2026-11-16", "-", ""))
+
+// i64() and f64() parse a number out of a string. They are strict: apart from
+// surrounding whitespace, the whole string must be one number, or the result
+// is 0. So a 0 does not tell "0" apart from text that is not a number.
+call println(i64(" 42 ") + 1)
+call println(f64("2.5") * 2.0)
+call println(i64("42abc"))
+call println(i64("2.5"))

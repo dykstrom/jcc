@@ -59,6 +59,10 @@ public class ColSymbols extends SymbolTable {
     public static final Function BF_I128_I64 = new BuiltInFunction("i128", List.of(I64.INSTANCE), I128.INSTANCE);
     public static final Function BF_I128_I128 = new BuiltInFunction("i128", List.of(I128.INSTANCE), I128.INSTANCE);
 
+    // The string overloads parse text, so unlike the numeric casts they call libjcccol
+    public static final Function BF_F64_STR = new BuiltInFunction("f64", List.of(Str.INSTANCE), F64.INSTANCE);
+    public static final Function BF_I64_STR = new BuiltInFunction("i64", List.of(Str.INSTANCE), I64.INSTANCE);
+
     public static final Function BF_CEIL_F32 = new BuiltInFunction("ceil", List.of(F32.INSTANCE), F32.INSTANCE);
     public static final Function BF_CEIL_F64 = new BuiltInFunction("ceil", List.of(F64.INSTANCE), F64.INSTANCE);
     public static final Function BF_FLOOR_F32 = new BuiltInFunction("floor", List.of(F32.INSTANCE), F32.INSTANCE);
@@ -116,6 +120,9 @@ public class ColSymbols extends SymbolTable {
     public static final Function BF_TAN_F64 = new BuiltInFunction("tan", List.of(F64.INSTANCE), F64.INSTANCE);
 
     public static final Function BF_MILLIS = new BuiltInFunction("millis", List.of(), I64.INSTANCE);
+    public static final Function BF_RANDOMIZE_I64 = new BuiltInFunction("randomize", List.of(I64.INSTANCE), I64.INSTANCE);
+    public static final Function BF_RND = new BuiltInFunction("rnd", List.of(), F64.INSTANCE);
+    public static final Function BF_SLEEP_I64 = new BuiltInFunction("sleep", List.of(I64.INSTANCE), I64.INSTANCE);
 
     // Strings. Everything here is byte oriented - there are no codepoint semantics anywhere: len
     // counts bytes, and substr and indexof work on byte offsets. The source string is the first
@@ -125,6 +132,8 @@ public class ColSymbols extends SymbolTable {
     public static final Function BF_INDEXOF_STR_STR = new BuiltInFunction("indexof", List.of(Str.INSTANCE, Str.INSTANCE), I64.INSTANCE);
     public static final Function BF_LEN_STR = new BuiltInFunction("len", List.of(Str.INSTANCE), I64.INSTANCE);
     public static final Function BF_READLN = new BuiltInFunction("readln", List.of(), Str.INSTANCE);
+    public static final Function BF_REPEAT_STR_I64 = new BuiltInFunction("repeat", List.of(Str.INSTANCE, I64.INSTANCE), Str.INSTANCE);
+    public static final Function BF_REPLACE_STR_STR_STR = new BuiltInFunction("replace", List.of(Str.INSTANCE, Str.INSTANCE, Str.INSTANCE), Str.INSTANCE);
     // 'string' reuses the type's own name, as the numeric casts do - but it converts *to* text and
     // is not a numeric cast, so string is never assignable from a number in the type manager
     public static final Function BF_STRING_BOOL = new BuiltInFunction("string", List.of(Bool.INSTANCE), Str.INSTANCE);
@@ -132,6 +141,7 @@ public class ColSymbols extends SymbolTable {
     public static final Function BF_STRING_I32 = new BuiltInFunction("string", List.of(I32.INSTANCE), Str.INSTANCE);
     public static final Function BF_STRING_I64 = new BuiltInFunction("string", List.of(I64.INSTANCE), Str.INSTANCE);
     public static final Function BF_STRING_I128 = new BuiltInFunction("string", List.of(I128.INSTANCE), Str.INSTANCE);
+    public static final Function BF_STRIP_STR = new BuiltInFunction("strip", List.of(Str.INSTANCE), Str.INSTANCE);
     public static final Function BF_SUBSTR_STR_I64_I64 = new BuiltInFunction("substr", List.of(Str.INSTANCE, I64.INSTANCE, I64.INSTANCE), Str.INSTANCE);
 
     public static final Function BF_PRINTLN_BOOL = new BuiltInFunction("println", List.of(Bool.INSTANCE), I32.INSTANCE);
@@ -170,6 +180,8 @@ public class ColSymbols extends SymbolTable {
         addFunction(BF_I128_I32);
         addFunction(BF_I128_I64);
         addFunction(BF_I128_I128);
+        addFunction(BF_F64_STR);
+        addFunction(BF_I64_STR);
 
         // Rounding
         addFunction(BF_CEIL_F32);
@@ -228,19 +240,25 @@ public class ColSymbols extends SymbolTable {
         addFunction(BF_TAN_F32);
         addFunction(BF_TAN_F64);
 
-        // Time
+        // Time and random numbers
         addFunction(BF_MILLIS);
+        addFunction(BF_RANDOMIZE_I64);
+        addFunction(BF_RND);
+        addFunction(BF_SLEEP_I64);
 
         // Strings
         addFunction(BF_EOF);
         addFunction(BF_INDEXOF_STR_STR);
         addFunction(BF_LEN_STR);
         addFunction(BF_READLN);
+        addFunction(BF_REPEAT_STR_I64);
+        addFunction(BF_REPLACE_STR_STR_STR);
         addFunction(BF_STRING_BOOL);
         addFunction(BF_STRING_F64);
         addFunction(BF_STRING_I32);
         addFunction(BF_STRING_I64);
         addFunction(BF_STRING_I128);
+        addFunction(BF_STRIP_STR);
         addFunction(BF_SUBSTR_STR_I64_I64);
 
         // Temporary?

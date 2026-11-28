@@ -1,0 +1,16 @@
+// Count down from three, half a second at a time.
+//
+// sleep(ms) pauses the program for the given number of milliseconds, and
+// returns the milliseconds it actually slept. Because it returns a value, a
+// function body can call it: adding its result to another call runs the two in
+// order, left to right.
+
+const DELAY := 500
+
+fun countdown(n as i64) -> i64 :=
+    if n == 0 then
+        i64(println("Liftoff!"))
+    else
+        i64(println(n)) + sleep(DELAY) + countdown(n - 1)
+
+call countdown(3)

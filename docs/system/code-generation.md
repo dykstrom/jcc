@@ -229,7 +229,7 @@ GC emission is gated by composition, not inheritance: a `GcCodeGenerator` strate
 
 A language whose own code generators construct shared components must thread `gc()` into them, or those components silently keep the no-op default. `ColFunDefCodeGenerator` builds its own `FunctionCallCodeGenerator` for the `become` path and takes the strategy as a constructor argument for exactly this reason; wiring `RuntimeGcCodeGenerator` into `ColCodeGenerator` alone would not have reached it.
 
-`AbstractLlvmCodeGenerator.generateDeclares` emits an ordinary `declare` for every called GC function, like any other library function; the symbols resolve at link time against the language's standard library, where the runtime ships (linked via the single `-l<stdlib>` — there is no separate `libjccgc` library). `libjccbas` holds the canonical copy and `libjcccol` vendors an identical one, so BASIC resolves them from `-ljccbas` and COL from `-ljcccol`. The runtime versions are `libjccbas.version` 2.2.0 and `libjcccol.version` 0.2.0 in the root `pom.xml`.
+`AbstractLlvmCodeGenerator.generateDeclares` emits an ordinary `declare` for every called GC function, like any other library function; the symbols resolve at link time against the language's standard library, where the runtime ships (linked via the single `-l<stdlib>` — there is no separate `libjccgc` library). `libjccbas` holds the canonical copy and `libjcccol` vendors an identical one, so BASIC resolves them from `-ljccbas` and COL from `-ljcccol`. The runtime versions are `libjccbas.version` 2.2.0 and `libjcccol.version` 0.4.0 in the root `pom.xml`.
 
 ## PRINT newline encoding
 

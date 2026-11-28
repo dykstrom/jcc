@@ -83,7 +83,7 @@ class ColSemanticsParserCastTests : AbstractColSemanticsParserTests() {
 
     @Test
     fun shouldNotCastToUnrelatedType() {
-        parseAndExpectError("""call println(i64("17"))""", "found no match for function call: i64(string)")
+        parseAndExpectError("""call println(i32("17"))""", "found no match for function call: i32(string)")
         parseAndExpectError("call println(f64(true))", "found no match for function call: f64(bool)")
     }
 

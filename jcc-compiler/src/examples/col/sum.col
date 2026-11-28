@@ -1,0 +1,17 @@
+// Add up the numbers on standard input, one number per line.
+//
+// Run it with input piped in, since eof() blocks on an interactive terminal:
+//
+//     sum < numbers.txt
+//
+// f64() parses a number out of a string. It ignores whitespace around the
+// number, and it is strict about the rest: a line that is not one number, such
+// as "12 apples" or an empty line, counts as 0.0.
+
+fun sum(acc as f64) -> f64 :=
+    if eof() then
+        acc
+    else
+        become sum(acc + f64(readln()))
+
+call println(sum(0.0))

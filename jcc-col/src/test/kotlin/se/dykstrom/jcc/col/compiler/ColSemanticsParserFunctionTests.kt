@@ -116,6 +116,29 @@ class ColSemanticsParserFunctionTests : AbstractColSemanticsParserTests() {
     }
 
     @Test
+    fun shouldResolveRndRandomizeAndSleep() {
+        // randomize returns its seed and sleep the milliseconds slept, so a function body can call them
+        listOf(
+            "rnd()" to BF_RND,
+            "randomize(1)" to BF_RANDOMIZE_I64,
+            "randomize(i32(1))" to BF_RANDOMIZE_I64,
+            "sleep(1)" to BF_SLEEP_I64,
+        ).forEach { (call, function) ->
+            val statement = parse("val x := $call").statements[0] as ValDeclarationStatement
+            val expression = statement.declaration().expression() as FunctionCallExpression
+            assertEquals(function.identifier, expression.identifier)
+            assertEquals(function.returnType, statement.declaration().type())
+        }
+        parse("fun pause(ms as i64) -> i64 := sleep(ms) + randomize(ms)")
+    }
+
+    @Test
+    fun shouldNotCallRandomizeOrSleepWithFloat() {
+        parseAndExpectError("call randomize(1.0)", "found no match for function call: randomize(f64)")
+        parseAndExpectError("call sleep(1.0)", "found no match for function call: sleep(f64)")
+    }
+
+    @Test
     fun shouldResolveAbsMinAndMaxForEachNumericType() {
         listOf(
             "i32(1)" to listOf(BF_ABS_I32, BF_MIN_I32_I32, BF_MAX_I32_I32),

@@ -251,6 +251,12 @@ class ColSemanticsParserConstTests : AbstractColSemanticsParserTests() {
     }
 
     @Test
+    fun shouldNotParseConstParsingString() {
+        parseAndExpectError("""const X := i64("17")""", "constant 'X' is defined with non-constant expression")
+        parseAndExpectError("""const X := f64("1.5")""", "constant 'X' is defined with non-constant expression")
+    }
+
+    @Test
     fun shouldNotParseConstCallingAbs() {
         parseAndExpectError("const X := abs(-17)", "constant 'X' is defined with non-constant expression")
     }

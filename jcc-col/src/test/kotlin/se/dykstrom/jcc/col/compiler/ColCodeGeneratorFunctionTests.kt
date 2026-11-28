@@ -138,6 +138,31 @@ internal class ColCodeGeneratorFunctionTests : AbstractColCodeGeneratorTests() {
         ))
     }
 
+    @Test
+    fun callRndFunction() {
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, FunctionCallExpression(BF_RND.identifier, listOf(), BF_RND))))
+        assertContains(result, listOf(
+            "declare double @col_rnd()",
+            "%0 = call double @col_rnd()"
+        ))
+    }
+
+    @Test
+    fun callRandomizeAndSleepFunctions() {
+        val result = assembleProgram(cg, listOf(
+            funCall(BF_PRINTLN_I64, FunctionCallExpression(BF_RANDOMIZE_I64.identifier, listOf(IL_5), BF_RANDOMIZE_I64)),
+            funCall(BF_PRINTLN_I64, FunctionCallExpression(BF_SLEEP_I64.identifier, listOf(IL_5), BF_SLEEP_I64)),
+        ))
+        assertInOrder(result, listOf(
+            "declare i64 @col_randomize_i64(i64)",
+            "declare i64 @col_sleep_i64(i64)",
+            "%0 = call i64 @col_randomize_i64(i64 5)",
+            "%1 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 %0)",
+            "%2 = call i64 @col_sleep_i64(i64 5)",
+            "%3 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 %2)",
+        ))
+    }
+
     companion object {
         private val IL_5_I128 = IntegerLiteral(0, 0, "5", I128.INSTANCE)
     }

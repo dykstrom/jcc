@@ -700,6 +700,54 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldSleep() {
+        // sleep returns the milliseconds slept, so a function body can call it, and an i32
+        // argument widens. Windows can wake a sleeper a fraction of a timer tick early.
+        val source = listOf(
+            "fun pause(ms as i64) -> i64 := sleep(ms) + sleep(-1)",
+            "val start := millis()",
+            "val slept := pause(50)",
+            "call println(slept >= 30 and slept < 1000)",
+            "call println(sleep(0))",
+            "call println(sleep(-1))",
+            "call sleep(i32(50))",
+            "call println(millis() - start >= 100)",
+        )
+        val sourcePath = createSourceFile(source, COL)
+        compileAndAssertSuccess(sourcePath, language = COL)
+        runAndAssertSuccess(listOf(), listOf("true", "0", "0", "true"))
+    }
+
+    @Test
+    fun shouldRepeatRandomSequenceForSameSeed() {
+        // libjcccol has its own generator, so a seed gives the same numbers on every platform
+        val source = listOf(
+            "call println(randomize(42))",
+            "call println(rnd())",
+            "call println(rnd())",
+            "call println(rnd())",
+            "call randomize(i32(42))",
+            "call println(rnd())",
+            "call randomize(43)",
+            "call println(rnd() == 0.08386297105988216)",
+        )
+        val sourcePath = createSourceFile(source, COL)
+        compileAndAssertSuccess(sourcePath, language = COL)
+        runAndAssertSuccess(listOf(), listOf("42", "0.083863", "0.378980", "0.680043", "0.083863", "false"))
+    }
+
+    @Test
+    fun shouldKeepUnseededRandomNumbersInRange() {
+        val source = listOf(
+            "fun in_range(x as f64) -> bool := x >= 0.0 and x < 1.0",
+            "call println(in_range(rnd()) and in_range(rnd()))",
+        )
+        val sourcePath = createSourceFile(source, COL)
+        compileAndAssertSuccess(sourcePath, language = COL)
+        runAndAssertSuccess(listOf(), listOf("true"))
+    }
+
+    @Test
     fun shouldRunDeepTailRecursionAtDefaultOptimization() {
         // Without become this overflows the stack at the default -O0; become guarantees the tail
         // call (musttail), turning the recursion into a loop that runs in constant stack

@@ -64,10 +64,18 @@ call println(fac_iter(5))
   is the empty string. `+` concatenates, `==` and `!=` compare content; `<` and `>`
   are deliberately not defined for strings. Memory is reclaimed automatically.
 - **Built-ins** — casts (`i32`, `i64`, `i128`, `f32`, `f64`), math (`abs`, `sqrt`, `pow`,
-  `sin`, `log`, ...), strings (`len`, `substr`, `indexof`, `string`), input
-  (`readln`, `eof`), `millis()`, and `println(x)`. `println` and `string` take
-  every numeric type, so an `i128` result prints in full:
+  `sin`, `log`, ...), strings (`len`, `substr`, `indexof`, `strip`, `repeat`,
+  `replace`, `string`), input (`readln`, `eof`), time (`millis()`, `sleep(ms)`),
+  random numbers (`rnd()`, `randomize(seed)`), and `println(x)`. `println` and
+  `string` take every numeric type, so an `i128` result prints in full:
   `println(170141183460469231731687303715884105727i128)`.
+- **Parsing numbers** — `i64(s)` and `f64(s)` parse a string, ignoring whitespace
+  around the number. Text that is not one number gives 0, so `i64("42abc")` is 0.
+- **Random numbers** — `rnd()` returns an `f64` that is at least 0.0 and less
+  than 1.0. `randomize(seed)` makes a run repeatable: the same seed gives the
+  same numbers on every platform. `randomize` returns the seed, and `sleep`
+  returns the milliseconds it actually slept, so that a function can call them.
+  See `dice.col` and `countdown.col` in the examples.
 
 ## Opaque types
 

@@ -154,8 +154,10 @@ class ColSemanticsParserStringTests : AbstractColSemanticsParserTests() {
 
     @Test
     fun shouldNotCastStringToNumber() {
-        parseAndExpectError("""fun f(s as string) -> i64 := i64(s)""", "found no match for function call: i64(string)")
-        parseAndExpectError("""fun f(s as string) -> f64 := f64(s)""", "found no match for function call: f64(string)")
+        // i64 and f64 parse a string; the other casts have no overload that takes one
+        parseAndExpectError("""fun f(s as string) -> i32 := i32(s)""", "found no match for function call: i32(string)")
+        parseAndExpectError("""fun f(s as string) -> i128 := i128(s)""", "found no match for function call: i128(string)")
+        parseAndExpectError("""fun f(s as string) -> f32 := f32(s)""", "found no match for function call: f32(string)")
     }
 
     @Test

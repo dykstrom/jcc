@@ -6,13 +6,12 @@
 //
 //     letter_frequency < input.txt
 //
-// COL has no arrays, no mutable variables, no for-loop, and no way to parse a
-// number out of a string. This program is what those four gaps look like when
-// you work around all of them at once:
+// COL has no arrays, no mutable variables, and no for-loop. This program is
+// what those three gaps look like when you work around all of them at once:
 //
 //   * The 26 counters live in ONE string, as fixed-width decimal fields: letter
 //     i occupies the six bytes [i*6, i*6+6). Reading a counter parses those six
-//     digits, writing one splices a freshly formatted field back in. The
+//     digits with i64(), writing one splices a freshly formatted field back in. The
 //     string has its own opaque type, Counts, so the compiler rejects a call
 //     that swaps it with an input line or character.
 //
@@ -24,8 +23,7 @@
 //     or per line are prefixed with become, which makes the tail call a
 //     guarantee - without it a long input overflows the stack at -O0.
 //
-//   * indexof does the work a character class or an atoi would do elsewhere.
-//     indexof("0123456789", d) IS the value of digit d, and
+//   * indexof does the work a character class would do elsewhere.
 //     indexof("abcdefghijklmnopqrstuvwxyz", c) IS the array index of letter c,
 //     with -1 meaning "not a letter" instead of "not found".
 //
@@ -39,7 +37,6 @@
 
 const LOWER := "abcdefghijklmnopqrstuvwxyz"
 const UPPER := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-const DIGITS := "0123456789"
 
 // The size of the alphabet, and so the number of counter fields. Derived from
 // the alphabet itself, so that 26 is never written down anywhere. A function,
@@ -49,7 +46,7 @@ fun num_letters() -> i64 := len(LOWER)
 // The width of one counter field, in digits
 const WIDTH := 6
 
-// --- Numbers out of strings ---------------------------------------------------
+// --- Letters to indexes -------------------------------------------------------
 
 // The index of ch in the alphabet, folding case, or -1 if ch is not a letter.
 // At most one of the two lookups can succeed and the other is -1, so max picks
@@ -57,28 +54,14 @@ const WIDTH := 6
 fun letter_index(ch as string) -> i64 :=
     max(indexof(LOWER, ch), indexof(UPPER, ch))
 
-// Parse a string of decimal digits. This is COL's atol: no sign, no whitespace,
-// no overflow check - just what a counter field needs.
-fun atol(s as string) -> i64 :=
-    atol(s, 0, 0)
-
-// Consume one digit per call, carrying the value so far in acc
-fun atol(s as string, i as i64, acc as i64) -> i64 :=
-    if i >= len(s) then
-        acc
-    else
-        become atol(s, i + 1, acc * 10 + indexof(DIGITS, substr(s, i, 1)))
-
 // --- Strings out of numbers ---------------------------------------------------
 
 // Left-pad s with fill until it is w bytes wide. Used two ways: with "0" to
 // format a counter field, and with " " to right-align a column in the report.
-// pad("", WIDTH, "0") is also how an empty field is built.
+// repeat yields "" for a count of zero or less, so a string that is already
+// wide enough comes back unchanged.
 fun pad(s as string, w as i64, fill as string) -> string :=
-    if len(s) >= w then
-        s
-    else
-        become pad(fill + s, w, fill)
+    repeat(fill, w - len(s)) + s
 
 // --- The array that is really a string ----------------------------------------
 
@@ -87,17 +70,11 @@ type Counts as string
 
 // A counter string with every letter at zero
 fun new_counts() -> Counts :=
-    new_counts("")
+    Counts(repeat("0", num_letters() * WIDTH))
 
-fun new_counts(acc as string) -> Counts :=
-    if len(acc) >= num_letters() * WIDTH then
-        Counts(acc)
-    else
-        become new_counts(acc + pad("", WIDTH, "0"))
-
-// The count for letter i
+// The count for letter i. i64() parses the field, leading zeros and all.
 fun count_of(counts as Counts, i as i64) -> i64 :=
-    atol(substr(string(counts), i * WIDTH, WIDTH))
+    i64(substr(string(counts), i * WIDTH, WIDTH))
 
 // A copy of counts with letter i set to n. substr clamps rather than failing,
 // so the tail slice can ask for more bytes than are left.

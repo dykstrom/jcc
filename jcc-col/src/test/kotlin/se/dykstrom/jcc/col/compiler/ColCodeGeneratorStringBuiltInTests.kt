@@ -27,18 +27,24 @@ import se.dykstrom.jcc.col.ColTests.Companion.SL_BAR
 import se.dykstrom.jcc.col.ColTests.Companion.SL_FOO
 import se.dykstrom.jcc.col.ast.statement.ValDeclarationStatement
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_EOF
+import se.dykstrom.jcc.col.compiler.ColSymbols.BF_F64_STR
+import se.dykstrom.jcc.col.compiler.ColSymbols.BF_I64_STR
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_INDEXOF_STR_STR
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_LEN_STR
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_BOOL
+import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_F64
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_I128
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_I64
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_STR
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_READLN
+import se.dykstrom.jcc.col.compiler.ColSymbols.BF_REPEAT_STR_I64
+import se.dykstrom.jcc.col.compiler.ColSymbols.BF_REPLACE_STR_STR_STR
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_STRING_BOOL
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_STRING_F64
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_STRING_I128
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_STRING_I32
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_STRING_I64
+import se.dykstrom.jcc.col.compiler.ColSymbols.BF_STRIP_STR
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_SUBSTR_STR_I64_I64
 import se.dykstrom.jcc.common.ast.AddExpression
 import se.dykstrom.jcc.common.ast.BooleanLiteral
@@ -104,6 +110,44 @@ internal class ColCodeGeneratorStringBuiltInTests : AbstractColCodeGeneratorTest
             "%1 = call ptr @jcc_gc_register(ptr %0)",
             "store ptr %1, ptr %_.gc.slot.0",
         ))
+    }
+
+    @Test
+    fun shouldRegisterStripRepeatAndReplaceResults() {
+        val statements = listOf(
+            funCall(BF_PRINTLN_STR, funCallExpr(BF_STRIP_STR, SL_FOO)),
+            funCall(BF_PRINTLN_STR, funCallExpr(BF_REPEAT_STR_I64, SL_FOO, IL_17)),
+            funCall(BF_PRINTLN_STR, funCallExpr(BF_REPLACE_STR_STR_STR, SL_FOO, SL_BAR, SL_FOO)),
+        )
+        val result = assembleProgram(cg, statements)
+        assertContains(result, listOf(
+            "declare ptr @col_strip_str(ptr)",
+            "declare ptr @col_repeat_str_i64(ptr, i64)",
+            "declare ptr @col_replace_str_str_str(ptr, ptr, ptr)",
+            "%0 = call ptr @col_strip_str(ptr @_.str.0)",
+            "%1 = call ptr @jcc_gc_register(ptr %0)",
+            "call ptr @col_repeat_str_i64(ptr @_.str.0, i64 17)",
+            "call ptr @col_replace_str_str_str(ptr @_.str.0, ptr @_.str.1, ptr @_.str.0)",
+        ))
+        // One registration and one rooted slot per call
+        assertContains(result, listOf("%_.gc.slot.0", "%_.gc.slot.1", "%_.gc.slot.2"))
+    }
+
+    @Test
+    fun shouldParseNumbersWithoutRegistering() {
+        val statements = listOf(
+            funCall(BF_PRINTLN_I64, funCallExpr(BF_I64_STR, SL_FOO)),
+            funCall(BF_PRINTLN_F64, funCallExpr(BF_F64_STR, SL_FOO)),
+        )
+        val result = assembleProgram(cg, statements)
+        assertContains(result, listOf(
+            "declare i64 @col_i64_str(ptr)",
+            "declare double @col_f64_str(ptr)",
+            "%0 = call i64 @col_i64_str(ptr @_.str.0)",
+            "call double @col_f64_str(ptr @_.str.0)",
+        ))
+        // A number owns no memory
+        assertNotContains(result, listOf("jcc_gc_register"))
     }
 
     @Test

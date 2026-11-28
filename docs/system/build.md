@@ -379,13 +379,13 @@ string written with `Files.writeString`.
 `jcc-compiler/pom.xml` copies `src/examples` into the distribution as a resource
 (`<directory>src/examples</directory>`, target path `../examples`). Almost nothing compiles them:
 `./regression_test` is broken until it is rewritten to diff `.ll` files, and `ColExamplesIT` runs
-only six COL examples: `letter_frequency.col`, `units.col`, `other_units.col`, `constants.col`,
-`bigint.col` and `i128_factorials.col`. It compiles and runs each at the default `-O0` and again at `-O1`, because the AST
+only ten COL examples: `letter_frequency.col`, `units.col`, `other_units.col`, `constants.col`,
+`bigint.col`, `i128_factorials.col`, `strings.col`, `dice.col`, `sum.col` and `countdown.col`. It compiles and runs each at the default `-O0` and again at `-O1`, because the AST
 optimizer runs only at `-O1` and above. So `docs/system/col-language.md`'s
 claim that every example "must compile" is a convention, not something enforced — an example can rot
 without any build failing. Verify a changed or added example by hand with the `Run compiler` command
-in `AGENTS.md`. The COL examples `strings.col` and `echo.col` are the most exposed, being the
-uncovered examples that depend on libjcccol's string functions.
+in `AGENTS.md`. The COL example `echo.col` is the most exposed, being the
+uncovered example that depends on libjcccol's string functions.
 
 `ColExamplesIT` is the pattern to follow when adding coverage for another example: it reads the
 shipped file and hands the lines to `createSourceFile`, so the compiler writes its `.ll` into
