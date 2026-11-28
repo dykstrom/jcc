@@ -23,6 +23,7 @@ import java.util.Objects;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
+import static se.dykstrom.jcc.common.utils.FormatUtils.normalizeName;
 
 /**
  * Represents a basic block label in the target code.
@@ -69,10 +70,13 @@ public class Label implements Line {
      * 10. And labels jcc generates itself are {@link FixedLabel}s, which are not prefixed, so a
      * source label called {@code L0} or {@code entry} would collide with one of those.
      * <p>
-     * Prefixing is injective, so two distinct source labels never map to the same name.
+     * Prefixing is injective, so two distinct source labels never map to the same name. A type
+     * suffix such as {@code %} is not valid in an LLVM name, so the name is also normalized, as a
+     * variable name is. That makes {@code done%} and {@code done.pe} the same label, as {@code a%}
+     * and {@code a.pe} are the same variable.
      */
     public String getMappedName() {
-        return PREFIX + name;
+        return normalizeName(PREFIX + name);
     }
 
     @Override

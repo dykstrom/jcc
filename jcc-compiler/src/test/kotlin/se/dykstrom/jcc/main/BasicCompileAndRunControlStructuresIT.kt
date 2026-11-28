@@ -557,6 +557,22 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldGotoAndGosubLabelsWithTypeSuffix() {
+        val source = listOf(
+            "GOSUB sub$",
+            "GOTO done%",
+            "PRINT \"skipped\"",
+            "done%: PRINT \"done\"",
+            "END",
+            "sub$: PRINT \"in sub\"",
+            "RETURN",
+        )
+        val sourcePath = createSourceFile(source, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(listOf(), listOf("in sub", "done"))
+    }
+
+    @Test
     fun shouldOnGoto() {
         val source = listOf(
             "10 DIM a AS INTEGER",
