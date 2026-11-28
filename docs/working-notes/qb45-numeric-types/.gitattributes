@@ -1,0 +1,3 @@
+# DOS files: keep their CRLF line endings.
+TYPES.BAS -text
+OUT.TXT -text
