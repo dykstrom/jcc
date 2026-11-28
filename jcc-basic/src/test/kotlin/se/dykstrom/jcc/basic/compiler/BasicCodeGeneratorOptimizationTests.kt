@@ -53,6 +53,6 @@ internal class BasicCodeGeneratorOptimizationTests : AbstractBasicCodeGeneratorT
 
         val result = assembleProgram(cg, listOf(assignStatement), optimizer)
 
-        assertContains(result, listOf("%1 = shl i64 %0, 2", "store i64 %1"))
+        assertContains(result, listOf("%5 = shl i64 %4, 2", "store i64 %5"))
     }
 }

@@ -49,7 +49,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         // registered in BasicSymbols. SLEEP is compiled but never run by the ITs, because
         // sleep_F64 does not return without a console - see BasicCompileAndRunIT.
         val result = assembleProgram(cg, listOf(SleepStatement(0, 0, FL_0_5)))
-        assertContains(result, listOf("call void @sleep_F64(double 0.5)"))
+        assertContains(result, listOf("call void @bas_sleep_f64(double 0.5)"))
     }
 
     @Test
@@ -63,7 +63,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(IL_5))))
         assertContains(result, listOf(
             "@_.printf.fmt.I64.nl = private constant [6 x i8] c\"%lld\\0A\\00\"", // With EOL
-            "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 5)"),
+            "%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 5)"),
         )
     }
 
@@ -72,7 +72,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(IL_5, null))))
         assertContains(result, listOf(
             "@_.printf.fmt.I64 = private constant [5 x i8] c\"%lld\\00\"", // Without EOL
-            "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64, i64 5)",
+            "%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64, i64 5)",
         ))
     }
 
@@ -82,14 +82,14 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf())))
         assertContains(result, listOf(
             "@_.printf.fmt..nl = private constant [2 x i8] c\"\\0A\\00\"", // Newline only
-            "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt..nl)"),
+            "%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt..nl)"),
         )
     }
 
     @Test
     fun printTwoLiterals() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(IL_5, FL_2_0))))
-        assertContains(result, listOf("%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.F64.nl, i64 5, double 2.0)"))
+        assertContains(result, listOf("%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.F64.nl, i64 5, double 2.0)"))
     }
 
     @Test
@@ -102,9 +102,9 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         assertContains(result, listOf(
             "@_.str.0 = private constant [4 x i8] c\"foo\\00\"",
             "@_.str.1 = private constant [4 x i8] c\"bar\\00\"",
-            "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr @_.str.0)",
-            "%1 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr @_.str.1)",
-            "%2 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr @_.str.0)",
+            "%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr @_.str.0)",
+            "%5 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr @_.str.1)",
+            "%6 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr @_.str.0)",
         ))
     }
 
@@ -119,13 +119,13 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             NegateExpression(ModExpression(IL_5, IL_3)),
         ))))
         assertContains(result, listOf(
-            "%0 = add i64 5, 3",
-            "%1 = sub i64 5, 3",
-            "%2 = mul i64 5, 3",
-            "%3 = sdiv i64 5, 3",
-            "%4 = srem i64 5, 3",
-            "%5 = srem i64 5, 3",
-            "%6 = sub i64 0, %5",
+            "%4 = add i64 5, 3",
+            "%5 = sub i64 5, 3",
+            "%6 = mul i64 5, 3",
+            "%7 = sdiv i64 5, 3",
+            "%8 = srem i64 5, 3",
+            "%9 = srem i64 5, 3",
+            "%10 = sub i64 0, %9",
         ))
     }
 
@@ -141,19 +141,19 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         ))))
         assertContains(result, listOf(
             // a AND b
-            "%0 = and i64 5, 3",
+            "%4 = and i64 5, 3",
             // a EQV b == NOT(a XOR b)
-            "%1 = xor i64 5, 3",
-            "%2 = xor i64 %1, -1",
+            "%5 = xor i64 5, 3",
+            "%6 = xor i64 %5, -1",
             // a IMP b == NOT(a) OR b
-            "%3 = xor i64 5, -1",
-            "%4 = or i64 %3, 3",
-            // a OR b
-            "%5 = or i64 5, 3",
-            // a XOR b
-            "%6 = xor i64 5, 3",
-            // NOT a
             "%7 = xor i64 5, -1",
+            "%8 = or i64 %7, 3",
+            // a OR b
+            "%9 = or i64 5, 3",
+            // a XOR b
+            "%10 = xor i64 5, 3",
+            // NOT a
+            "%11 = xor i64 5, -1",
         ))
     }
 
@@ -168,24 +168,24 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             GreaterOrEqualExpression(IL_5, IL_3),
         ))))
         assertContains(result, listOf(
-            "%0 = icmp eq i64 5, 3",
-            "%1 = zext i1 %0 to i64",
-            "%2 = sub i64 0, %1",
-            "%3 = icmp ne i64 5, 3",
-            "%4 = zext i1 %3 to i64",
-            "%5 = sub i64 0, %4",
-            "%6 = icmp slt i64 5, 3",
-            "%7 = zext i1 %6 to i64",
-            "%8 = sub i64 0, %7",
-            "%9 = icmp sle i64 5, 3",
-            "%10 = zext i1 %9 to i64",
-            "%11 = sub i64 0, %10",
-            "%12 = icmp sgt i64 5, 3",
-            "%13 = zext i1 %12 to i64",
-            "%14 = sub i64 0, %13",
-            "%15 = icmp sge i64 5, 3",
-            "%16 = zext i1 %15 to i64",
-            "%17 = sub i64 0, %16",
+            "%4 = icmp eq i64 5, 3",
+            "%5 = zext i1 %4 to i64",
+            "%6 = sub i64 0, %5",
+            "%7 = icmp ne i64 5, 3",
+            "%8 = zext i1 %7 to i64",
+            "%9 = sub i64 0, %8",
+            "%10 = icmp slt i64 5, 3",
+            "%11 = zext i1 %10 to i64",
+            "%12 = sub i64 0, %11",
+            "%13 = icmp sle i64 5, 3",
+            "%14 = zext i1 %13 to i64",
+            "%15 = sub i64 0, %14",
+            "%16 = icmp sgt i64 5, 3",
+            "%17 = zext i1 %16 to i64",
+            "%18 = sub i64 0, %17",
+            "%19 = icmp sge i64 5, 3",
+            "%20 = zext i1 %19 to i64",
+            "%21 = sub i64 0, %20",
         ))
     }
 
@@ -201,14 +201,14 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             NegateExpression(AddExpression(FL_0_5, FL_1_2)),
         ))))
         assertContains(result, listOf(
-            "%0 = fadd double 0.5, 1.2",
-            "%1 = fsub double 0.5, 1.2",
-            "%2 = fmul double 0.5, 1.2",
-            "%3 = fdiv double 0.5, 1.2",
-            "%4 = frem double 0.5, 1.2",
-            "%5 = call double @llvm.pow.f64(double 0.5, double 1.2)",
-            "%6 = fadd double 0.5, 1.2",
-            "%7 = fneg double %6",
+            "%4 = fadd double 0.5, 1.2",
+            "%5 = fsub double 0.5, 1.2",
+            "%6 = fmul double 0.5, 1.2",
+            "%7 = fdiv double 0.5, 1.2",
+            "%8 = frem double 0.5, 1.2",
+            "%9 = call double @llvm.pow.f64(double 0.5, double 1.2)",
+            "%10 = fadd double 0.5, 1.2",
+            "%11 = fneg double %10",
         ))
     }
 
@@ -218,11 +218,11 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             AddExpression(SL_FOO, SL_BAR),
         ))))
         assertContains(result, listOf(
-            "%0 = call ptr @add_Str_Str(ptr @_.str.0, ptr @_.str.1)",
+            "%4 = call ptr @bas_add_str_str(ptr @_.str.0, ptr @_.str.1)",
             // The concatenation result is registered with the GC and rooted in a synthetic slot,
             // not freed (issue #63 phase 4)
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr %_.gc.slot.0",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr %_.gc.slot.0",
         ))
         assertNotContains(result, listOf("@free"))
     }
@@ -234,8 +234,8 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         ))))
         assertContains(result, listOf(
             "declare i32 @strcmp(ptr, ptr)",
-            "%0 = call i32 @strcmp(ptr @_.str.0, ptr @_.str.1)",
-            "%1 = icmp eq i32 %0, 0",
+            "%4 = call i32 @strcmp(ptr @_.str.0, ptr @_.str.1)",
+            "%5 = icmp eq i32 %4, 0",
         ))
     }
 
@@ -246,8 +246,8 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         ))))
         assertContains(result, listOf(
             // CINT rounds half-to-even (QuickBASIC 4.5): llvm.roundeven, not llvm.round (issue #52)
-            "%0 = call double @llvm.roundeven.f64(double 0.5)",
-            "%1 = fptosi double %0 to i64",
+            "%4 = call double @llvm.roundeven.f64(double 0.5)",
+            "%5 = fptosi double %4 to i64",
         ))
     }
 
@@ -258,11 +258,11 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         ))))
         assertContains(result, listOf(
             // SGN is inlined to (x > 0) - (x < 0), with no call to libjccbas (issue #99)
-            "%0 = fcmp ogt double 0.5, 0.0",
-            "%1 = zext i1 %0 to i64",
-            "%2 = fcmp olt double 0.5, 0.0",
-            "%3 = zext i1 %2 to i64",
-            "%4 = sub i64 %1, %3",
+            "%4 = fcmp ogt double 0.5, 0.0",
+            "%5 = zext i1 %4 to i64",
+            "%6 = fcmp olt double 0.5, 0.0",
+            "%7 = zext i1 %6 to i64",
+            "%8 = sub i64 %5, %7",
         ))
     }
 
@@ -274,8 +274,8 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         ))))
         assertContains(result, listOf(
             // INT and FIX return a double, as in QuickBASIC 4.5, so no fptosi follows (issue #62)
-            "%0 = call double @llvm.floor.f64(double 0.5)",
-            "%1 = call double @llvm.trunc.f64(double 0.5)",
+            "%4 = call double @llvm.floor.f64(double 0.5)",
+            "%5 = call double @llvm.trunc.f64(double 0.5)",
         ))
     }
 
@@ -285,7 +285,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             FunctionCallExpression(BF_ASC_STR.identifier, listOf(SL_BAR), BF_ASC_STR),
         ))))
         assertContains(result, listOf(
-            "%0 = getelementptr i8, ptr @_.str.0, i64 0",
+            "%4 = getelementptr i8, ptr @_.str.0, i64 0",
         ))
     }
 
@@ -297,10 +297,10 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         assertContains(result, listOf(
             // The concatenated argument is registered and rooted, then LEN reads the registered
             // pointer; nothing is freed (issue #63 phase 4)
-            "%0 = call ptr @add_Str_Str(ptr @_.str.0, ptr @_.str.1)",
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr %_.gc.slot.0",
-            "%2 = call i64 @strlen(ptr %1)",
+            "%4 = call ptr @bas_add_str_str(ptr @_.str.0, ptr @_.str.1)",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr %_.gc.slot.0",
+            "%6 = call i64 @strlen(ptr %5)",
         ))
         assertNotContains(result, listOf("@free"))
     }
@@ -313,8 +313,8 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             FunctionCallExpression(BF_UCASE_STR.identifier, listOf(SL_FOO), BF_UCASE_STR),
         ))))
         assertContains(result, listOf(
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr %_.gc.slot.0",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr %_.gc.slot.0",
         ))
         assertNotContains(result, listOf("@free"))
     }
@@ -328,7 +328,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(
             FunctionCallExpression(function.identifier, listOf(SL_FOO), function),
         ))))
-        assertContains(result, listOf("store ptr %0, ptr %_.gc.slot.0"))
+        assertContains(result, listOf("store ptr %4, ptr %_.gc.slot.0"))
         assertNotContains(result, listOf("@free", "jcc_gc_register"))
     }
 
@@ -343,12 +343,12 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
             "@_a.pe = private global i64 0",
             "@_f.ha = private global double 0.0",
             "@_s.do = private global ptr @_.str.empty",
-            "%0 = load i64, ptr @_a.pe",
-            "%1 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 %0)",
-            "%2 = load double, ptr @_f.ha",
-            "%3 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.F64.nl, double %2)",
-            "%4 = load ptr, ptr @_s.do",
-            "%5 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr %4)",
+            "%4 = load i64, ptr @_a.pe",
+            "%5 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 %4)",
+            "%6 = load double, ptr @_f.ha",
+            "%7 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.F64.nl, double %6)",
+            "%8 = load ptr, ptr @_s.do",
+            "%9 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str.nl, ptr %8)",
         ))
     }
 
@@ -433,13 +433,13 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         // matching QuickBASIC 4.5 — see
         // BasicCodeGeneratorTests.shouldSwapIntegerAndFloat. The two backends are reconciled (issue #52).
         assertContains(result, listOf(
-            "%6 = load i64, ptr @_a.pe",
-            "%7 = sitofp i64 %6 to double",
-            "%8 = load double, ptr @_f.ha",
-            "%9 = call double @llvm.roundeven.f64(double %8)",
-            "%10 = fptosi double %9 to i64",
-            "store i64 %10, ptr @_a.pe",
-            "store double %7, ptr @_f.ha",
+            "%10 = load i64, ptr @_a.pe",
+            "%11 = sitofp i64 %10 to double",
+            "%12 = load double, ptr @_f.ha",
+            "%13 = call double @llvm.roundeven.f64(double %12)",
+            "%14 = fptosi double %13 to i64",
+            "store i64 %14, ptr @_a.pe",
+            "store double %11, ptr @_f.ha",
         ))
     }
 
@@ -455,10 +455,10 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     fun inputWithoutPrompt() {
         val result = assembleProgram(cg, listOf(LineInputStatement.builder(IDENT_STR_S).build()))
         assertContains(result, listOf(
-            "%0 = call ptr @read_line()",
+            "%4 = call ptr @bas_read_line()",
             // The line is registered with the GC, then stored into the (already rooted) variable
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr @_s.do"
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr @_s.do"
         ))
         // No newline is printed after input
         assertNotContains(result, listOf("@_.printf.fmt..nl"))
@@ -470,10 +470,10 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         assertContains(result, listOf(
             "@_.str.0 = private constant [7 x i8] c\"PROMPT\\00\"",
             // Prompt printed before reading the line
-            "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str, ptr @_.str.0)",
-            "%1 = call ptr @read_line()",
-            "%2 = call ptr @jcc_gc_register(ptr %1)",
-            "store ptr %2, ptr @_s.do"
+            "%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str, ptr @_.str.0)",
+            "%5 = call ptr @bas_read_line()",
+            "%6 = call ptr @jcc_gc_register(ptr %5)",
+            "store ptr %6, ptr @_s.do"
         ))
     }
 
@@ -482,9 +482,9 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         // The inhibitNewline flag has no effect: no newline is printed in either case
         val result = assembleProgram(cg, listOf(LineInputStatement.builder(IDENT_STR_S).inhibitNewline(true).build()))
         assertContains(result, listOf(
-            "%0 = call ptr @read_line()",
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr @_s.do"
+            "%4 = call ptr @bas_read_line()",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr @_s.do"
         ))
         assertNotContains(result, listOf("@_.printf.fmt..nl"))
     }
@@ -492,7 +492,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     @Test
     fun randomizeWithExpression() {
         val result = assembleProgram(cg, listOf(RandomizeStatement(0, 0, FL_2_0)))
-        assertContains(result, listOf("call void @randomize(double 2.0)"))
+        assertContains(result, listOf("call void @bas_randomize_f64(double 2.0)"))
     }
 
     @Test
@@ -501,12 +501,12 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         assertContains(result, listOf(
             "c\"Random Number Seed (-32768 to 32767)? \\00\"",
             // Prompt printed before reading the seed
-            "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str, ptr @_.str.0)",
-            "%1 = call ptr @read_line()",
+            "%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.Str, ptr @_.str.0)",
+            "%5 = call ptr @bas_read_line()",
             // The line is registered with the GC (not freed); atof reads the registered pointer
-            "%2 = call ptr @jcc_gc_register(ptr %1)",
-            "%3 = call double @atof(ptr %2)",
-            "call void @randomize(double %3)",
+            "%6 = call ptr @jcc_gc_register(ptr %5)",
+            "%7 = call double @atof(ptr %6)",
+            "call void @bas_randomize_f64(double %7)",
         ))
         assertNotContains(result, listOf("@free"))
     }

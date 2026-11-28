@@ -35,7 +35,7 @@ import static se.dykstrom.jcc.basic.compiler.LibJccBasBuiltIns.JF_INIT_COMMAND_L
 
 /**
  * Generates code that initializes the command line by calling the runtime function
- * init_command_line with the program arguments. The arguments argc and argv are the parameters of
+ * bas_init_command_line with the program arguments. The arguments argc and argv are the parameters of
  * the main function, allocated and stored by the function prologue, so they can be dereferenced as
  * ordinary variables here.
  *

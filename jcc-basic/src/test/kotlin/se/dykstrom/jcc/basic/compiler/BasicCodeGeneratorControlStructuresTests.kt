@@ -20,8 +20,8 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
         ))
         assertContains(result, listOf(
             "L0:",
-            "%0 = icmp ne i64 5, 0",
-            "br i1 %0, label %L1, label %L2",
+            "%4 = icmp ne i64 5, 0",
+            "br i1 %4, label %L1, label %L2",
             "L1:",
             "L2:",
         ))
@@ -33,7 +33,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             WhileStatement(FL_0_5, listOf(PrintStatement(listOf(IL_3))))
         ))
         assertContains(result, listOf(
-            "%0 = fcmp one double 0.5, 0.0",
+            "%4 = fcmp one double 0.5, 0.0",
         ))
     }
 
@@ -47,8 +47,8 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             ))
         ))
         assertContains(result, listOf(
-            "%0 = fcmp one double 0.5, 0.0",
-            "%1 = icmp ne i64 5, 0",
+            "%4 = fcmp one double 0.5, 0.0",
+            "%5 = icmp ne i64 5, 0",
         ))
     }
 
@@ -103,8 +103,8 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
                 .build(),
         ))
         assertContains(result, listOf(
-            "%0 = icmp ne i64 5, 0",
-            "br i1 %0, label %L1, label %L2",
+            "%4 = icmp ne i64 5, 0",
+            "br i1 %4, label %L1, label %L2",
         ))
     }
 
@@ -170,9 +170,9 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             LabelledStatement("30", EndStatement()),
         ))
         assertContains(result, listOf(
-            "%0 = add i64 3, 0",
-            "%1 = icmp eq i64 %0, 1",
-            "br i1 %1, label %.10, label %L0",
+            "%4 = add i64 3, 0",
+            "%5 = icmp eq i64 %4, 1",
+            "br i1 %5, label %.10, label %L0",
             "L0:",
         ))
     }
@@ -187,7 +187,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             LabelledStatement("20", EndStatement()),
         ))
         assertContains(result, listOf(
-            "br i1 %1, label %.L0, label %L0",
+            "br i1 %5, label %.L0, label %L0",
             "L0:",
             ".L0:",
         ))
@@ -201,12 +201,12 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             LabelledStatement("sub", ReturnFromGosubStatement()),
         ))
         assertContains(result, listOf(
-            "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
+            "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
             "br label %.sub",
             ".after.gosub.0:",
             ".sub:",
-            "%1 = call ptr @gosub_pop()",
-            "indirectbr ptr %1, [label %.after.gosub.0]",
+            "%5 = call ptr @bas_gosub_pop()",
+            "indirectbr ptr %5, [label %.after.gosub.0]",
         ))
     }
 
@@ -222,15 +222,15 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             )
         )
         assertContains(result, listOf(
-            "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
+            "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
             "br label %.sub",
             ".after.gosub.0:",
-            "call void @gosub_push(ptr blockaddress(@main, %.lab))",
+            "call void @bas_gosub_push(ptr blockaddress(@main, %.lab))",
             "br label %.sub",
             ".lab:",
             ".sub:",
-            "%2 = call ptr @gosub_pop()",
-            "indirectbr ptr %2, [label %.after.gosub.0, label %.lab]",
+            "%6 = call ptr @bas_gosub_pop()",
+            "indirectbr ptr %6, [label %.after.gosub.0, label %.lab]",
         ))
     }
 
@@ -243,12 +243,12 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             LabelledStatement("sub", ReturnFromGosubStatement()),
         ))
         assertContains(result, listOf(
-            "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
+            "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
             "br label %.sub",
             ".after.gosub.0:",
             ".sub:",
-            "%2 = call ptr @gosub_pop()",
-            "indirectbr ptr %2, [label %.after.gosub.0]",
+            "%6 = call ptr @bas_gosub_pop()",
+            "indirectbr ptr %6, [label %.after.gosub.0]",
         ))
     }
 
@@ -264,7 +264,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             LabelledStatement("sub", ReturnFromGosubStatement()),
         ))
         assertContains(result, listOf(
-            "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
+            "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
             "br label %.sub",
             ".after.gosub.0:",
             "[label %.after.gosub.0]",
@@ -284,12 +284,12 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
         )
         assertContains(
             result, listOf(
-                "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
+                "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
                 "br label %.sub",
                 ".after.gosub.0:",
                 ".sub:",
-                "%2 = call ptr @gosub_pop()",
-                "indirectbr ptr %2, [label %.after.gosub.0]",
+                "%6 = call ptr @bas_gosub_pop()",
+                "indirectbr ptr %6, [label %.after.gosub.0]",
             )
         )
     }
@@ -308,15 +308,15 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
         )
         assertContains(
             result, listOf(
-                "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
+                "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.0))",
                 "br label %.sub",
                 ".after.gosub.0:",
-                "call void @gosub_push(ptr blockaddress(@main, %.after.gosub.1))",
+                "call void @bas_gosub_push(ptr blockaddress(@main, %.after.gosub.1))",
                 "br label %.sub",
                 ".after.gosub.1:",
                 ".sub:",
-                "%2 = call ptr @gosub_pop()",
-                "indirectbr ptr %2, [label %.after.gosub.0, label %.after.gosub.1]",
+                "%6 = call ptr @bas_gosub_pop()",
+                "indirectbr ptr %6, [label %.after.gosub.0, label %.after.gosub.1]",
             )
         )
     }
@@ -342,14 +342,14 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
         )
         assertContains(
             result, listOf(
-                "call void @gosub_push(ptr blockaddress(@main, %.thenRet))",
+                "call void @bas_gosub_push(ptr blockaddress(@main, %.thenRet))",
                 "br label %.sub",
                 ".thenRet:",
-                "call void @gosub_push(ptr blockaddress(@main, %.elseRet))",
+                "call void @bas_gosub_push(ptr blockaddress(@main, %.elseRet))",
                 "br label %.sub",
                 ".elseRet:",
                 ".sub:",
-                "indirectbr ptr %4, [label %.thenRet, label %.elseRet]",
+                "indirectbr ptr %8, [label %.thenRet, label %.elseRet]",
             )
         )
     }
@@ -364,14 +364,14 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
             LabelledStatement("30", ReturnFromGosubStatement()),
         ))
         assertContains(result, listOf(
-            "%0 = add i64 3, 0",
-            "%1 = icmp eq i64 %0, 1",
-            "br i1 %1, label %L0, label %L1",
-            "call void @gosub_push(ptr blockaddress(@main, %.00))",
-            "%2 = icmp eq i64 %0, 2",
-            "br i1 %2, label %L2, label %L3",
-            "%5 = call ptr @gosub_pop()",
-            "indirectbr ptr %5, [label %.00]", // Return from GOSUB
+            "%4 = add i64 3, 0",
+            "%5 = icmp eq i64 %4, 1",
+            "br i1 %5, label %L0, label %L1",
+            "call void @bas_gosub_push(ptr blockaddress(@main, %.00))",
+            "%6 = icmp eq i64 %4, 2",
+            "br i1 %6, label %L2, label %L3",
+            "%9 = call ptr @bas_gosub_pop()",
+            "indirectbr ptr %9, [label %.00]", // Return from GOSUB
         ))
     }
 }

@@ -20,11 +20,12 @@ The functions jcc knows about are declared in code, not discovered from the libr
 
 Each entry is a `LibraryFunction(internalName, argTypes, returnType,
 new ExternalFunction(symbol))`. The `ExternalFunction` string is the **exact exported
-symbol** jcc emits — for BASIC it is often signature-mangled (`add_Str_Str`,
-`instr_I64_Str_Str`, `mid$_Str_I64`), for COL every symbol carries a `col_` prefix
+symbol** jcc emits — for BASIC every symbol carries a `bas_` prefix and one lower-cased
+type token per parameter (`bas_add_str_str`, `bas_instr_i64_str_str`, `bas_chr_i64`;
+support functions such as `bas_gosub_push` get the prefix only), for COL every symbol carries a `col_` prefix
 (`col_millis`) and overloadable functions add lower-cased type tokens
-(`col_indexof_str_str`, `col_substr_str_i64_i64`). The collector libjcccol vendors is the
-exception: it keeps its upstream `jcc_gc_*` names. A `LibraryFunction` does not name
+(`col_indexof_str_str`, `col_substr_str_i64_i64`). The collector is the
+exception in both libraries: it keeps its `jcc_gc_*` names. A `LibraryFunction` does not name
 its library; the LLVM backend links the language's single standard library.
 Because resolution is purely by symbol name, renaming or removing an exported symbol
 in a library breaks jcc — treat exported symbols as a stable ABI.
@@ -42,8 +43,12 @@ Then, in `jcc-compiler`:
 2. **generate-resources** — `maven-dependency-plugin:unpack` extracts both archives to
    `target/temp-extract`; antrun `unpack-native-libs` copies `libjccbas.*` /
    `libjcccol.*` into `target/`.
-3. **package** — the resources block copies `libjccbas.a`, `libjccbas.dll`, and
-   `libjcccol.a` into the distribution `bin/`.
+3. **package** — the resources block copies `libjccbas.a` and `libjcccol.a` into the distribution `bin/`.
+
+Step 2 copies a library only when `target/` does not already hold one. After you change
+`libjccbas.version` or `libjcccol.version`, you must run `mvn clean install`. Without
+`clean`, `target/` keeps the old library. The integration tests, which link with
+`--library-path target`, and the distribution then use it, and no step reports an error.
 
 ## Finding exported functions and their signatures
 
@@ -142,20 +147,20 @@ instruction beats both where one has the right semantics: `fmod` is inlined to
 the available intrinsic set depends on the LLVM version (the project requires
 Clang 20+).
 
-## read_line and console input (LINE INPUT)
+## bas_read_line and console input (LINE INPUT)
 
-`read_line` (BASIC, `JF_READ_LINE`) reads one line from stdin and returns it with the
+`bas_read_line` (BASIC, `JF_READ_LINE`) reads one line from stdin and returns it with the
 trailing newline stripped. Neither backend's `LINE INPUT` code generator prints a
 newline after the call: when stdin is an interactive terminal the terminal echoes the
 newline as the user types, so emitting one would produce a blank line. A consequence is
 that the `LINE INPUT;` form's `inhibitNewline` flag has no effect — the terminal's echo
-can't be suppressed from the generated program. Honoring it would require `read_line` in
+can't be suppressed from the generated program. Honoring it would require `bas_read_line` in
 libjccbas to take over echo via terminal raw mode (`termios` / console mode), which is
 not implemented.
 
-## sleep_F64 and SLEEP
+## bas_sleep_f64 and SLEEP
 
-`sleep_F64` (BASIC `SLEEP`, `JF_SLEEP_F64`) suspends for the given number of seconds or
+`bas_sleep_f64` (BASIC `SLEEP`, `JF_SLEEP_F64`) suspends for the given number of seconds or
 until a key is pressed. The keypress wait requires a real console: in the POSIX
 libjccbas build (observed with 2.1.0 and re-confirmed with 2.2.0 on macOS) the call hangs
 without one, regardless of what stdin is connected to — `< /dev/null` and `< /dev/zero`
@@ -165,6 +170,6 @@ one while this holds.
 
 What is covered instead: `BasicCompileAndRunIT.shouldCompileSleepWithoutRunningIt` compiles
 and links every SLEEP argument form without running the result, which checks that clang
-accepts the emitted IR and that the `sleep_F64` declaration matches the exported symbol. It
+accepts the emitted IR and that the `bas_sleep_f64` declaration matches the exported symbol. It
 is the one test in that suite with no `runAndAssertSuccess` call. The emitted call itself is
 asserted in `BasicCodeGeneratorTests`.

@@ -40,9 +40,8 @@ jobs:
       - uses: actions/checkout@v6
       # An MSVC-targeting clang cannot link jcc's output: -ljccbas resolves to
       # jccbas.lib, and scanf is a UCRT header inline rather than an exported
-      # symbol. Use a mingw-w64 clang that targets UCRT, matching libjccbas's
-      # README, which states that its Windows libjccbas.a is built with UCRT for
-      # LLVM/Clang while the msvcrt-linked DLL was for FASM. An msvcrt
+      # symbol. Use a mingw-w64 clang that targets UCRT, matching libjccbas,
+      # whose Windows libjccbas.a is built with UCRT. An msvcrt
       # environment prints inf as 1.#INF00 and has no roundeven.
       # llvm-mingw rather than msys2, because msys2 ships Clang 22, which drops
       # stack-passed arguments in musttail calls, and so miscompiles become.

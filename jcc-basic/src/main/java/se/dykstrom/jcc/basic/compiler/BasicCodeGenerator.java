@@ -36,7 +36,6 @@ import se.dykstrom.jcc.common.optimization.AstOptimizer;
 import se.dykstrom.jcc.common.symbols.SymbolTable;
 import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.Ptr;
-import se.dykstrom.jcc.common.utils.OsUtils;
 import se.dykstrom.jcc.llvm.code.AbstractLlvmCodeGenerator;
 import se.dykstrom.jcc.llvm.code.RuntimeGcCodeGenerator;
 import se.dykstrom.jcc.llvm.code.expression.BinaryCodeGenerator;
@@ -56,7 +55,7 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
 
     /**
      * A statement that initializes the command line from main's (argc, argv) parameters, for use as a
-     * leading statement in main. Only emitted on non-Windows targets when the program uses command$.
+     * leading statement in main.
      */
     protected static final Statement INIT_COMMAND_LINE = new InitCommandLineStatement(0, 0);
 
@@ -106,20 +105,13 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
         // Reset the array lower bound in case OPTION BASE was used in a previous compilation
         optionBase.set(0);
 
-        // Wrap all statements in a main function. When the program uses command$, and the target is
-        // not Windows, the main function takes the program arguments (argc, argv) and initializes the
-        // command line from them. On Windows, init_command_line does not exist (command$ reads the
-        // command line via GetCommandLineA), so a plain parameterless main is generated instead.
-        final Statement mainFunction;
-        if (!OsUtils.isWindows() && CommandReferenceDetector.referencesCommand(statements)) {
-            final var parameters = List.of(
-                    new Declaration(InitCommandLineCodeGenerator.ARGC, I32.INSTANCE),
-                    new Declaration(InitCommandLineCodeGenerator.ARGV, Ptr.INSTANCE)
-            );
-            mainFunction = generateMainFunction(statements, parameters, List.of(INIT_COMMAND_LINE), List.of(RETURN_I32_ZERO));
-        } else {
-            mainFunction = generateMainFunction(statements, List.of(), List.of(), List.of(RETURN_I32_ZERO));
-        }
+        // Wrap all statements in a main function that takes the program arguments and
+        // initializes the command line from them, so command$ can return them
+        final var parameters = List.of(
+                new Declaration(InitCommandLineCodeGenerator.ARGC, I32.INSTANCE),
+                new Declaration(InitCommandLineCodeGenerator.ARGV, Ptr.INSTANCE)
+        );
+        final var mainFunction = generateMainFunction(statements, parameters, List.of(INIT_COMMAND_LINE), List.of(RETURN_I32_ZERO));
         // Generate code for main function
         statement(mainFunction, lines, symbolTable());
 

@@ -207,9 +207,9 @@ unhelpfully: `lld-link: error: could not open 'jccbas.lib'` (under MSVC
 `lld-link: error: undefined symbol: scanf` (the UCRT provides `scanf` as a
 header inline, not an exported symbol, and jcc emits a bare `declare`).
 
-The mingw environment must also be UCRT-based, not msvcrt. libjccbas's README
-states that its Windows `libjccbas.a` is built with UCRT for LLVM/Clang, and
-that only the msvcrt-linked `.dll` was for FASM. On MSYS2 `MINGW64`, `printf`
+The mingw environment must also be UCRT-based, not msvcrt. Since 3.0.0,
+libjccbas ships only a UCRT-built `libjccbas.a` on Windows; the msvcrt-linked
+`.dll` that FASM used is gone. On MSYS2 `MINGW64`, `printf`
 writes `1.#INF00` where C99 says `inf`.
 
 CI downloads a pinned llvm-mingw ucrt release (`LLVM_MINGW_RELEASE` in
@@ -300,6 +300,27 @@ and start the binary with `arch -x86_64`, which runs it under Rosetta. Without
 `-isysroot`, the link fails with `library 'System' not found`. This only works for
 IR that needs neither runtime library, because the `libjccbas.a` and `libjcccol.a`
 that the build downloads on an arm64 Mac contain arm64 code only.
+
+## Running the build on Linux from a Mac
+
+The full build runs in a Linux container, for example under colima. On an arm64 Mac,
+this covers linux-arm64 only. Use the `maven:3-eclipse-temurin-25` image, and set up
+the container as follows:
+
+- Install Clang 20 with `apt-get install clang-20`, and link `/usr/bin/clang-20` as
+  `clang`. The package installs only the versioned name.
+- Mount the repo read-only, and copy it into the container without the `target`
+  folders. The container build then leaves the Mac's build output alone.
+- Give the container its own Maven repository, such as a named volume at `/root/.m2`.
+  Otherwise the container's `install` replaces the module jars in the Mac's `~/.m2`.
+
+```
+docker run --rm -i --entrypoint bash -v "$PWD":/src:ro -v jcc-linux-m2:/root/.m2 \
+    maven:3-eclipse-temurin-25 -s < linux-build.sh
+```
+
+Here `linux-build.sh` installs Clang, runs `rsync -a --exclude target /src/ /work/`,
+and runs `mvn -B clean install` in `/work`.
 
 ## Global options leak between tests in a shared JVM
 

@@ -198,9 +198,9 @@ internal class BasicCodeGeneratorGcTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(AddExpression(SL_FOO, SL_BAR)))))
 
         assertContains(result, listOf(
-            "%0 = call ptr @add_Str_Str(ptr @_.str.0, ptr @_.str.1)",
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr %_.gc.slot.0",
+            "%4 = call ptr @bas_add_str_str(ptr @_.str.0, ptr @_.str.1)",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr %_.gc.slot.0",
             // The synthetic slot is allocated, null-initialized, and rooted by the prologue.
             "%_.gc.slot.0 = alloca ptr",
             "store ptr null, ptr %_.gc.slot.0",
@@ -218,7 +218,7 @@ internal class BasicCodeGeneratorGcTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(call))))
 
         // The result is rooted in a synthetic slot...
-        assertContains(result, listOf("store ptr %0, ptr %_.gc.slot.0"))
+        assertContains(result, listOf("store ptr %4, ptr %_.gc.slot.0"))
         // ...but this identity function allocates nothing, so no jcc_gc_register is emitted at all.
         assertNotContains(result, listOf("jcc_gc_register"))
     }
@@ -230,9 +230,9 @@ internal class BasicCodeGeneratorGcTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(LineInputStatement.builder(IDENT_STR_S).build()))
 
         assertContains(result, listOf(
-            "%0 = call ptr @read_line()",
-            "%1 = call ptr @jcc_gc_register(ptr %0)",
-            "store ptr %1, ptr @_s.do",
+            "%4 = call ptr @bas_read_line()",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr @_s.do",
         ))
         // The register-into-rooted-destination variant creates no .gc.slot.
         assertNotContains(result, listOf(".gc.slot"))

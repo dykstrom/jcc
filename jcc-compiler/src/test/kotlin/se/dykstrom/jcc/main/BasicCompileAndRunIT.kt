@@ -487,25 +487,21 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
 
     @Test
     fun shouldPrintCommandLineArguments() {
-        // command$ returns the program arguments, so instr finds "foo bar" and the relational
-        // expression evaluates to -1. The check is robust to the program name currently being
-        // included in command$ (a libjccbas issue to be fixed separately), since it only asserts
-        // that the arguments are present.
-        val source = listOf("PRINT instr(command$(), \"foo bar\") > 0")
+        // As in QuickBASIC, command$ leaves out the program name and returns the arguments in upper case
+        val source = listOf("PRINT command$()")
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC)
         runAndAssertSuccess(
             listOf(),
-            listOf("-1"),
-            programArgs = listOf("foo", "bar"),
+            listOf("FOO BAR"),
+            programArgs = listOf("foo", "Bar"),
         )
     }
 
     @Test
     fun userVariablesMayBeNamedArgcAndArgv() {
-        // On non-Windows targets a program that uses command$ gets a main function with
-        // parameters argc and argv; those parameters must not shadow user variables
-        // (or arrays) with the same names.
+        // The main function has parameters argc and argv; those parameters must not
+        // shadow user variables (or arrays) with the same names.
         val source = listOf(
             "DIM argc AS INTEGER",
             "DIM argv(10) AS STRING",
@@ -549,13 +545,34 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldPrintQuickBasicRandomNumbers() {
+        // The expected numbers come from the QuickBASIC 4.5 generator
+        val source = listOf(
+            "PRINT rnd(1.0)",
+            "PRINT rnd(1.0)",
+            "x = rnd(-1.0)",
+            "RANDOMIZE 10",
+            "PRINT rnd(1.0)",
+            "PRINT rnd(1.0)",
+        )
+        val sourcePath = createSourceFile(source, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(listOf(), listOf("0.705548", "0.533424", "0.143695", "0.200305"))
+    }
+
+    @Test
     fun shouldRandomizeWithoutExpression() {
         val source = listOf(
-            "DEFDBL f, s, t",
+            // As in QuickBASIC, RANDOMIZE keeps part of the old seed, so rnd(-1.0)
+            // must restart the sequence before RANDOMIZE can repeat it
+            "DEFDBL f, s, t, x",
+            "x = rnd(-1.0)",
             "RANDOMIZE",
             "LET first = rnd(1.0)",
+            "x = rnd(-1.0)",
             "RANDOMIZE",
             "LET second = rnd(1.0)",
+            "x = rnd(-1.0)",
             "RANDOMIZE",
             "LET third = rnd(1.0)",
             "IF first = second THEN",

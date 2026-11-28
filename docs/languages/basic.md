@@ -509,6 +509,16 @@ With no space in front of it, `!=` is ambiguous: QuickBASIC reads `a!=1` as the 
 type suffix `!` followed by `=`, which JCC does not support either. That form names both readings
 and leaves the choice to you.
 
+## Command line and random numbers
+
+As in QuickBASIC 4.5, `command$` returns the program arguments without the program name,
+joined with single spaces and converted to upper case.
+
+`rnd` and `RANDOMIZE` use the QuickBASIC 4.5 generator, so a program prints the same random
+numbers as in QuickBASIC, on every platform. `RANDOMIZE n` keeps part of the old seed, so
+calling it twice with the same `n` does not restart the sequence. Call `rnd(-1)` before
+`RANDOMIZE n` to restart it.
+
 ## File extension and runtime
 
 BASIC source files use the `.bas` extension. BASIC executables require the BASIC
