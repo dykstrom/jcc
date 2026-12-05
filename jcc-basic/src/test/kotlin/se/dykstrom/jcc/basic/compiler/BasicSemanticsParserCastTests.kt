@@ -306,13 +306,14 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun singleAndLongArgumentsResolveToTheCheapestOverload() {
-        listOf(BF_ABS_F32, BF_ABS_F64, BF_ABS_I32, BF_ABS_I64, BF_STR_F64, BF_STR_I64, BF_SQR_F32, BF_SQR_F64)
+        listOf(BF_ABS_F32, BF_ABS_F64, BF_ABS_I32, BF_ABS_I64, BF_STR_F32, BF_STR_F64, BF_STR_I32, BF_STR_I64, BF_SQR_F32, BF_SQR_F64)
             .forEach { defineFunction(it) }
         assertEquals(BF_ABS_F32, functionOf("LET x! = abs(x!)"))
         assertEquals(BF_ABS_I32, functionOf("LET n& = abs(n&)"))
-        // STR$ has no SINGLE or LONG overload yet: each widens to its own kind
-        assertEquals(BF_STR_F64, functionOf("LET s$ = str$(1.5)"))
-        assertEquals(BF_STR_I64, functionOf("LET s$ = str$(n&)"))
+        assertEquals(BF_STR_F32, functionOf("LET s$ = str$(x!)"))
+        assertEquals(BF_STR_F64, functionOf("LET s$ = str$(f#)"))
+        assertEquals(BF_STR_I32, functionOf("LET s$ = str$(n&)"))
+        assertEquals(BF_STR_I64, functionOf("LET s$ = str$(a%)"))
         // An INTEGER converts to DOUBLE rather than to SINGLE
         assertEquals(BF_SQR_F64, functionOf("LET f# = sqr(4)"))
         assertEquals(BF_SQR_F32, functionOf("LET x! = sqr(x!)"))
@@ -324,6 +325,34 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
         defineFunction(BF_CSNG_I32)
         assertEquals(BF_CLNG_F32, functionOf("LET n& = clng(x!)"))
         assertEquals(BF_CSNG_I32, functionOf("LET x! = csng(n&)"))
+    }
+
+    @Test
+    fun libraryFunctionsTakeAndReturnSingleAndLong() {
+        listOf(BF_RND, BF_RND_F32, BF_TIMER, BF_MKS_F32, BF_CVS_STR, BF_MKL_I32, BF_CVL_STR, BF_HEX_I32, BF_HEX_I64, BF_OCT_I32, BF_OCT_I64)
+            .forEach { defineFunction(it) }
+        assertEquals(BF_RND, functionOf("LET x! = rnd()"))
+        assertEquals(BF_RND_F32, functionOf("LET x! = rnd(x!)"))
+        assertEquals(BF_TIMER, functionOf("LET x! = timer()"))
+        assertEquals(BF_MKS_F32, functionOf("LET s$ = mks$(x!)"))
+        assertEquals(BF_CVS_STR, functionOf("LET x! = cvs(s$)"))
+        assertEquals(BF_MKL_I32, functionOf("LET s$ = mkl$(n&)"))
+        assertEquals(BF_CVL_STR, functionOf("LET n& = cvl(s$)"))
+        assertEquals(BF_HEX_I32, functionOf("LET s$ = hex$(n&)"))
+        assertEquals(BF_OCT_I32, functionOf("LET s$ = oct$(n&)"))
+        // A float argument converts to INTEGER rather than to LONG
+        assertEquals(BF_HEX_I64, functionOf("LET s$ = hex$(x!)"))
+        assertEquals(BF_OCT_I64, functionOf("LET s$ = oct$(f#)"))
+    }
+
+    @Test
+    fun rndAndTimerReturnSingle() {
+        defineFunction(BF_RND)
+        defineFunction(BF_TIMER)
+        assertCastFunctionCall("LET x! = rnd()", "rnd", F32.INSTANCE)
+        assertCastFunctionCall("LET x! = timer()", "timer", F32.INSTANCE)
+        // Assigned to a DOUBLE, the SINGLE result is widened
+        assertEquals(castToFloat(FunctionCallExpression(BF_TIMER.identifier, listOf(), BF_TIMER)), rhsOf("LET f# = timer()"))
     }
 
     private fun functionOf(text: String) = (rhsOf(text) as FunctionCallExpression).function()

@@ -15,7 +15,7 @@ calls to library symbols by name, and the linker resolves them at link time:
 
 The functions jcc knows about are declared in code, not discovered from the library:
 
-- `jcc-basic/.../compiler/LibJccBasBuiltIns.java` (BASIC, ~40 functions)
+- `jcc-basic/.../compiler/LibJccBasBuiltIns.java` (BASIC, ~50 functions)
 - `jcc-col/.../compiler/LibJccColBuiltIns.java` (COL)
 
 Each entry is a `LibraryFunction(internalName, argTypes, returnType,
@@ -111,6 +111,11 @@ overload with an explicit cast (`BF_STRING_I32` in `ColFunctions`). `addToLibrar
 does not work for it: `FunctionCallCodeGenerator` passes the arguments to a library
 function as they are, without widening them.
 
+BASIC weighs each cast instead of counting it (`BasicTypeManager.castCost`), but a tie is
+still an error. A float argument to an integer parameter is the costliest cast, and it costs
+less for an `INTEGER` parameter than for a `LONG` one. Without that difference, the `LONG`
+overloads of `hex$` and `oct$` would make `hex$(x!)` a tie with the `INTEGER` overloads.
+
 **A COL built-in cannot map to a library function that returns nothing.** COL has no
 void type, and `addToLibraryMap` does not work for a `void` function:
 `FunctionCallCodeGenerator` names a result register for every call, and a `void` call
@@ -146,6 +151,21 @@ instruction beats both where one has the right semantics: `fmod` is inlined to
 `frem` rather than called (issue #99). These built-ins are LLVM-backend only, and
 the available intrinsic set depends on the LLVM version (the project requires
 Clang 20+).
+
+## SINGLE and LONG in libjccbas 4.0.0
+
+libjccbas 4.0.0 added the `SINGLE` (`float`) and `LONG` (`int32_t`) functions that BASIC calls:
+
+| BASIC | Symbol |
+|-------|--------|
+| `str$` | `bas_str_f32`, `bas_str_i32` |
+| `hex$`, `oct$` | `bas_hex_i32`, `bas_oct_i32` |
+| `mks$`, `cvs` | `bas_mks_f32`, `bas_cvs_str` |
+| `mkl$`, `cvl` | `bas_mkl_i32`, `bas_cvl_str` |
+
+4.0.0 also changed three signatures in place. `bas_rnd` and `bas_timer` return `float`, and
+`bas_rnd_f64(double)` became `bas_rnd_f32(float)`. So `rnd` and `timer` return `SINGLE`, as
+in QuickBASIC. `bas_randomize_f64` and `bas_sleep_f64` still take a `double`.
 
 ## bas_read_line and console input (LINE INPUT)
 

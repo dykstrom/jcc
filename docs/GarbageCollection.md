@@ -468,7 +468,7 @@ tail leaf now pops exactly once — including the *non*-`become` leaf of a tail 
 which COL's own function-definition generator used to return from without popping (see
 `working-notes/become-strings-and-gc.md`; BASIC was never affected, having no `become`). The
 `jcc_gc.h` header below is the API of record in this repository; the canonical copy lives in the
-`libjccbas` runtime (3.0.0).
+`libjccbas` runtime (4.0.0).
 
 COL is now the second language on the collector, as its strings are heap-allocated. It vendors
 `jcc_gc.[ch]` in `libjcccol` 0.2.0 and declares its string functions in `LibJccColBuiltIns`. This

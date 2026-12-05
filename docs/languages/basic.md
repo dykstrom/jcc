@@ -56,7 +56,7 @@ The table below lists the BASIC constructs implemented so far.
 | Bitwise Operators | `AND`, `EQV`, `IMP`, `NOT`, `OR`, `XOR` |
 | Control Structures | `GOSUB`-`RETURN`, `GOTO`, `IF`-`GOTO`, `IF`-`THEN`-`ELSE` (including `ELSEIF`), `FOR`-`NEXT` (including `EXIT FOR`), `ON`-`GOSUB`-`RETURN`, `ON`-`GOTO`, `WHILE`-`WEND` |
 | Statements | `CLS`, `CONST`, `DEFDBL`, `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `END`, `LET`, `LINE INPUT`, `OPTION BASE`, `PRINT`, `RANDOMIZE`, `REM`, `SLEEP`, `SWAP`, `SYSTEM` |
-| Functions | `abs`, `asc`, `atn`, `cdbl`, `chr$`, `cint`, `clng`, `command$`, `cos`, `csng`, `csrlin`, `cvd`, `cvi`, `date$`, `exp`, `fix`, `hex$`, `inkey$`, `instr`, `int`, `lbound`, `lcase$`, `left$`, `len`, `log`, `ltrim$`, `mid$`, `mkd$`, `mki$`, `oct$`, `pos`, `right$`, `rnd`, `rtrim$`, `sgn`, `sin`, `space$`, `sqr`, `str$`, `string$`, `tan`, `time$`, `timer`, `ubound`, `ucase$`, `val` |
+| Functions | `abs`, `asc`, `atn`, `cdbl`, `chr$`, `cint`, `clng`, `command$`, `cos`, `csng`, `csrlin`, `cvd`, `cvi`, `cvl`, `cvs`, `date$`, `exp`, `fix`, `hex$`, `inkey$`, `instr`, `int`, `lbound`, `lcase$`, `left$`, `len`, `log`, `ltrim$`, `mid$`, `mkd$`, `mki$`, `mkl$`, `mks$`, `oct$`, `pos`, `right$`, `rnd`, `rtrim$`, `sgn`, `sin`, `space$`, `sqr`, `str$`, `string$`, `tan`, `time$`, `timer`, `ubound`, `ucase$`, `val` |
 | User-defined Functions | `DEF FN` expression functions |
 
 Note that BASIC keywords are case-insensitive, but built-in function names must be
@@ -163,9 +163,10 @@ an `INTEGER` by rounding to the nearest integer, and a tie rounds to the even on
 QuickBASIC program compiled without overflow checks. `PRINT` writes a `SINGLE` like a
 `DOUBLE`, with six decimals.
 
-Support for `SINGLE` and `LONG` is not complete yet. The built-in functions that call the
-BASIC library, such as `str$`, `hex$` and `rnd`, take and return `DOUBLE` and `INTEGER` only,
-so a `SINGLE` or `LONG` argument is converted.
+`rnd` and `timer` return a `SINGLE`, as in QuickBASIC. `str$`, `hex$` and `oct$` take a
+`SINGLE` or `LONG` argument as it is, so `hex$(-1&)` returns `FFFFFFFF`. `mks$` and `cvs`
+convert a `SINGLE` to a four-byte string and back, and `mkl$` and `cvl` do the same for a
+`LONG`. `hex$` and `oct$` round a `SINGLE` or `DOUBLE` argument to an `INTEGER`.
 
 A name takes one suffix. A second one, as in `a%!`, is refused by name.
 

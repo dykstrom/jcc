@@ -78,6 +78,8 @@ public final class BasicFunctions implements LlvmFunctions {
         addToLibraryMap(BF_CSRLIN, JF_CSRLIN);
         addToLibraryMap(BF_CVD_STR, JF_CVD_STR);
         addToLibraryMap(BF_CVI_STR, JF_CVI_STR);
+        addToLibraryMap(BF_CVL_STR, JF_CVL_STR);
+        addToLibraryMap(BF_CVS_STR, JF_CVS_STR);
         addToLibraryMap(BF_DATE, JF_DATE);
         addToLibraryMap(BF_EXP_F32, LF_EXP_F32);
         addToLibraryMap(BF_EXP_F64, LF_EXP_F64);
@@ -85,6 +87,7 @@ public final class BasicFunctions implements LlvmFunctions {
         // the same type as their argument, as in QuickBASIC 4.5 (issue #62)
         addToLibraryMap(BF_FIX_F32, LF_TRUNC_F32);
         addToLibraryMap(BF_FIX_F64, LF_TRUNC_F64);
+        addToLibraryMap(BF_HEX_I32, JF_HEX_I32);
         addToLibraryMap(BF_HEX_I64, JF_HEX_I64);
         addToLibraryMap(BF_INKEY, JF_INKEY);
         addToLibraryMap(BF_INSTR_I64_STR_STR, JF_INSTR_I64_STR_STR);
@@ -101,11 +104,14 @@ public final class BasicFunctions implements LlvmFunctions {
         addToLibraryMap(BF_MID_STR_I64_I64, JF_MID_STR_I64_I64);
         addToLibraryMap(BF_MKD_F64, JF_MKD_F64);
         addToLibraryMap(BF_MKI_I64, JF_MKI_I64);
+        addToLibraryMap(BF_MKL_I32, JF_MKL_I32);
+        addToLibraryMap(BF_MKS_F32, JF_MKS_F32);
+        addToLibraryMap(BF_OCT_I32, JF_OCT_I32);
         addToLibraryMap(BF_OCT_I64, JF_OCT_I64);
         addToLibraryMap(BF_POS_I64, JF_POS_I64);
         addToLibraryMap(BF_RIGHT_STR_I64, JF_RIGHT_STR_I64);
         addToLibraryMap(BF_RND, JF_RND);
-        addToLibraryMap(BF_RND_F64, JF_RND_F64);
+        addToLibraryMap(BF_RND_F32, JF_RND_F32);
         addToLibraryMap(BF_RTRIM_STR, JF_RTRIM_STR);
         addToLibraryMap(BF_SIN_F32, LF_SIN_F32);
         addToLibraryMap(BF_SIN_F64, LF_SIN_F64);
@@ -114,7 +120,9 @@ public final class BasicFunctions implements LlvmFunctions {
         addToLibraryMap(BF_SQR_F64, LF_SQRT_F64);
         addToLibraryMap(BF_STRING_I64_I64, JF_STRING_I64_I64);
         addToLibraryMap(BF_STRING_I64_STR, JF_STRING_I64_STR);
+        addToLibraryMap(BF_STR_F32, JF_STR_F32);
         addToLibraryMap(BF_STR_F64, JF_STR_F64);
+        addToLibraryMap(BF_STR_I32, JF_STR_I32);
         addToLibraryMap(BF_STR_I64, JF_STR_I64);
         addToLibraryMap(BF_TAN_F32, LF_TAN_F32);
         addToLibraryMap(BF_TAN_F64, LF_TAN_F64);

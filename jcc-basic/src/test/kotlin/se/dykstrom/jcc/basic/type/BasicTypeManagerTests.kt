@@ -394,6 +394,14 @@ class BasicTypeManagerTests {
     }
 
     @Test
+    fun shouldResolveFloatArgumentToIntegerBeforeLong() {
+        symbols.addFunction(FUN_IVAL_I32)
+        assertEquals(FUN_IVAL_I64, typeManager.resolveFunction("ival", listOf(F32.INSTANCE), symbols))
+        assertEquals(FUN_IVAL_I64, typeManager.resolveFunction("ival", listOf(F64.INSTANCE), symbols))
+        assertEquals(FUN_IVAL_I32, typeManager.resolveFunction("ival", listOf(I32.INSTANCE), symbols))
+    }
+
+    @Test
     fun shouldResolveFunctionWithGenericArrayArg() {
         // Using the generic array type
         assertEquals(
@@ -444,6 +452,7 @@ class BasicTypeManagerTests {
         private val ID_STRING = Identifier("string", Str.INSTANCE)
 
         private val FUN_NOARGS = libraryFunction("noargs$", listOf(), Str.INSTANCE)
+        private val FUN_IVAL_I32 = libraryFunction("ival", listOf(I32.INSTANCE), I32.INSTANCE)
         private val FUN_IVAL_I64 = libraryFunction("ival", listOf(I64.INSTANCE), I64.INSTANCE)
         private val FUN_FVAL_F32 = libraryFunction("fval", listOf(F32.INSTANCE), F32.INSTANCE)
         private val FUN_FVAL_F64 = libraryFunction("fval", listOf(F64.INSTANCE), F64.INSTANCE)
