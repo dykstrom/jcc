@@ -40,8 +40,7 @@ import static se.dykstrom.jcc.llvm.operation.ArrayDimsOperation.DIMS_SUFFIX;
 
 /**
  * Generates code for the inlined 'ubound' function. The upper bound is {@code size(d) - 1},
- * where {@code size(d)} is read from the array's dimension-metadata global (the libjccbas
- * {@code .ubound} runtime function is not used).
+ * where {@code size(d)} is read from the array's dimension-metadata global.
  */
 public record UboundCodeGenerator(LlvmCodeGenerator cg) implements LlvmExpressionCodeGenerator<UboundExpression> {
 

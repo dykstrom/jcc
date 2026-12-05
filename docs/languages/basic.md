@@ -56,7 +56,7 @@ The table below lists the BASIC constructs implemented so far.
 | Bitwise Operators | `AND`, `EQV`, `IMP`, `NOT`, `OR`, `XOR` |
 | Control Structures | `GOSUB`-`RETURN`, `GOTO`, `IF`-`GOTO`, `IF`-`THEN`-`ELSE` (including `ELSEIF`), `FOR`-`NEXT` (including `EXIT FOR`), `ON`-`GOSUB`-`RETURN`, `ON`-`GOTO`, `WHILE`-`WEND` |
 | Statements | `CLS`, `CONST`, `DEFDBL`, `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `END`, `LET`, `LINE INPUT`, `OPTION BASE`, `PRINT`, `RANDOMIZE`, `REM`, `SLEEP`, `SWAP`, `SYSTEM` |
-| Functions | `abs`, `asc`, `atn`, `cdbl`, `chr$`, `cint`, `command$`, `cos`, `csrlin`, `cvd`, `cvi`, `date$`, `exp`, `fix`, `hex$`, `inkey$`, `instr`, `int`, `lbound`, `lcase$`, `left$`, `len`, `log`, `ltrim$`, `mid$`, `mkd$`, `mki$`, `oct$`, `pos`, `right$`, `rnd`, `rtrim$`, `sgn`, `sin`, `space$`, `sqr`, `str$`, `string$`, `tan`, `time$`, `timer`, `ubound`, `ucase$`, `val` |
+| Functions | `abs`, `asc`, `atn`, `cdbl`, `chr$`, `cint`, `clng`, `command$`, `cos`, `csng`, `csrlin`, `cvd`, `cvi`, `date$`, `exp`, `fix`, `hex$`, `inkey$`, `instr`, `int`, `lbound`, `lcase$`, `left$`, `len`, `log`, `ltrim$`, `mid$`, `mkd$`, `mki$`, `oct$`, `pos`, `right$`, `rnd`, `rtrim$`, `sgn`, `sin`, `space$`, `sqr`, `str$`, `string$`, `tan`, `time$`, `timer`, `ubound`, `ucase$`, `val` |
 | User-defined Functions | `DEF FN` expression functions |
 
 Note that BASIC keywords are case-insensitive, but built-in function names must be
@@ -163,10 +163,9 @@ an `INTEGER` by rounding to the nearest integer, and a tie rounds to the even on
 QuickBASIC program compiled without overflow checks. `PRINT` writes a `SINGLE` like a
 `DOUBLE`, with six decimals.
 
-Support for `SINGLE` and `LONG` is not complete yet. A variable of either type can be
-declared, assigned, printed, swapped and used in an array or as a subscript. Expressions that
-use them, `FOR` loops and `DEF FN` functions with them, and built-in functions that take them
-are not supported yet.
+Support for `SINGLE` and `LONG` is not complete yet. The built-in functions that call the
+BASIC library, such as `str$`, `hex$` and `rnd`, take and return `DOUBLE` and `INTEGER` only,
+so a `SINGLE` or `LONG` argument is converted.
 
 A name takes one suffix. A second one, as in `a%!`, is refused by name.
 
@@ -255,8 +254,35 @@ prog.bas:1:7 error: binary literals are not supported in QuickBASIC; use hexadec
       |       ^
 ```
 
+A hexadecimal or octal literal with the `&` suffix is a `LONG`, and its digits fill 32 bits:
+`&HFFFF&` is 65535, and `&HFFFFFFFF&` is -1.
+
 A floating point literal has a decimal point, an exponent written with `E` or `D`, or the
-`#` suffix: `1.5`, `.3`, `17.`, `7.5e+10`, `7.5D10`, `1.2#`.
+`!` or `#` suffix: `1.5`, `.3`, `17.`, `7.5e+10`, `7.5D10`, `3!`, `1.2#`.
+
+A numeric literal has a type, as in QuickBASIC:
+
+| Literal | Type | Examples |
+|---------|------|----------|
+| Integer, no suffix or `%` | `INTEGER` | `70000`, `5%`, `&HFF` |
+| Integer with `&` | `LONG` | `70000&`, `&HFF&` |
+| Float with `!`, or with at most 7 significant digits | `SINGLE` | `1.5`, `1.234567`, `7.5E10`, `1.23456789!` |
+| Float with `#`, a `D` exponent, or more than 7 significant digits | `DOUBLE` | `1.5#`, `7.5D10`, `1.2345678` |
+
+Leading zeros are not significant, and trailing zeros are: `0.0001234567` is a `SINGLE`, and
+`1.0000000` is a `DOUBLE`. A float literal without a suffix that is too large or too small for
+a `SINGLE` is a `DOUBLE`, so `1E39` is a `DOUBLE` and `1E39!` is refused. A `LONG` literal must
+be between -2147483648 and 2147483647. An integer literal too large for an `INTEGER` is refused,
+because JCC's `LONG` is narrower than its `INTEGER`. A literal with both a `D` exponent and the
+`!` suffix is refused.
+
+A `SINGLE` literal holds the `SINGLE` nearest to its digits, also when it is assigned to a
+`DOUBLE`: `d# = 0.1` stores 0.10000000149011612, as in QuickBASIC. Write `0.1#` to get the
+`DOUBLE` nearest to 0.1.
+
+A constant with a type suffix takes the type of the suffix, and its value is converted as in an
+assignment: `CONST N& = 2.5` is a `LONG` that holds 2. A constant without a suffix takes the type
+of its value.
 
 A string literal is written between double quotation marks, and cannot span two lines. A
 literal that is malformed is refused by name:
@@ -270,6 +296,20 @@ prog.bas:2:7 error: unterminated string literal; add the closing '"'
       |       ^
 ```
 
+## IF and WHILE conditions
+
+The condition of an `IF`, `ELSEIF` or `WHILE` can have any numeric type. As in QuickBASIC,
+it is true when it is not zero, so `WHILE x!` runs until `x!` is 0. Negative zero is zero,
+and so is false. A NaN, such as the result of `sqr(-1)`, is false too. QuickBASIC stops
+with an error instead of producing a NaN. A comparison
+gives -1 for true and 0 for false. A string condition is refused:
+
+```
+prog.bas:1:4 error: expression of type string not allowed in if statement
+    1 | IF "s" THEN PRINT 3
+      |    ^
+```
+
 ## FOR loops
 
 `FOR` and `NEXT` work as in QuickBASIC 4.5:
@@ -280,10 +320,15 @@ FOR i% = 10 TO 1 STEP -2
 NEXT i%
 ```
 
-The counter is a numeric variable, integer or double. It gets its type the same way as any
-other variable. Start, end and step are evaluated once, before the loop, and converted to
-the type of the counter. A double value is rounded to the nearest integer, and a value
-exactly halfway rounds to the even integer. Without `STEP`, the step is 1.
+The counter is a numeric variable: `INTEGER`, `LONG`, `SINGLE` or `DOUBLE`. It gets its type
+the same way as any other variable. Start, end and step are evaluated once, before the loop,
+and converted to the type of the counter, as an assignment converts them. For an integer
+counter, a float value is rounded to the nearest integer, and a value exactly halfway rounds
+to the even integer, so `FOR n& = 1.5 TO 4.5` runs from 2 to 4. Without `STEP`, the step is 1.
+
+An end value equal to the largest value of the counter's type, such as 2147483647 for a
+`LONG`, makes the loop run forever, because the counter wraps around to the smallest value.
+QuickBASIC stops with an "Overflow" error instead.
 
 With a step of zero or more, the loop runs while the counter is less than or equal to the
 end. With a negative step, it runs while the counter is greater than or equal to the end.
@@ -396,7 +441,9 @@ prog.bas:1:28 error: undefined function: fnfoo%
 ```
 
 A parameter may have a type specifier or an `AS` clause, and the function's own return type
-comes from the specifier on its name &ndash; `DEF FNhyp#(...)` returns a double. QuickBASIC's
+comes from the specifier on its name &ndash; `DEF FNhyp#(...)` returns a double. Arguments
+and the result are converted as in an assignment, so with `DEF FNtwice&(n&) = n& * 2`,
+`FNtwice&(2.5)` is 4. QuickBASIC's
 multi-statement `FUNCTION` and `SUB` are not supported; see the table above.
 
 ## Program lines
@@ -489,6 +536,34 @@ For example, `10 MOD 4 \ 2` is `10 MOD (4 \ 2)` = 0, and `a XOR b OR c` is
 `a XOR (b OR c)`. Relational operators are left-associative and may be chained:
 `1 = 2 = 3` parses as `(1 = 2) = 3`.
 
+## Operator result types
+
+An operator converts both operands to one type and computes in it. JCC follows QuickBASIC 4.5,
+scaled to its 64-bit `INTEGER`:
+
+| Operators | Operands | Result |
+|-----------|----------|--------|
+| `+` `-` `*` | two integers | the wider integer type, so `LONG` only for two `LONG` operands |
+| `+` `-` `*` | two `SINGLE` | `SINGLE` |
+| `+` `-` `*` | any other pair | `DOUBLE` |
+| `/` `^` | two `SINGLE` | `SINGLE` |
+| `/` `^` | any other pair | `DOUBLE` |
+| `\` `MOD` `AND` `OR` `XOR` `EQV` `IMP` `NOT` | only `LONG` | `LONG` |
+| `\` `MOD` `AND` `OR` `XOR` `EQV` `IMP` `NOT` | any other | `INTEGER` |
+
+A comparison converts its operands as `+` does. `\`, `MOD` and the bitwise operators round a
+float operand to the nearest integer, ties to even, so `7.5 MOD 2` is 0 and `2.5 \ 1` is 2.
+Integer arithmetic wraps silently at the width of its type, so `2147483647& + 1&` is
+-2147483648.
+
+Some results differ from QuickBASIC, because JCC's `INTEGER` is 64-bit:
+
+- A `LONG` with an `INTEGER` gives `INTEGER`. QuickBASIC gives `LONG`, its widest integer type.
+- An `INTEGER` with a `SINGLE` gives `DOUBLE`, and so do `/` and `^` with two `INTEGER`
+  operands, because no `SINGLE` holds every 64-bit `INTEGER`. QuickBASIC gives `SINGLE`.
+- `\`, `MOD` and the bitwise operators round a float operand to `INTEGER`. QuickBASIC rounds it
+  to `LONG`.
+
 BASIC writes equality as `=` &ndash; the same character as assignment &ndash; and inequality
 as `<>`, and it spells conjunction and disjunction `AND` and `OR`. The C-style `==`, `!=`, `&&`
 and `||` are refused by name:
@@ -506,8 +581,7 @@ prog.bas:1:7 error: BASIC uses '=' for equality, not '==': write 'a% = 1'
 | `&&` | `AND` |
 | <code>&#124;&#124;</code> | `OR` |
 
-Note that `AND` and `OR` are bitwise operators taking integer operands, so replacing `&&` with
-`AND` may need a `%` or a `cint` as well.
+Note that `AND` and `OR` are bitwise operators, which round a float operand to an integer first.
 
 With no space in front of it, `!=` after a name is not an operator: `a!=1` reads as `a! = 1`,
 the `SINGLE` variable `a!` followed by `=`, as in QuickBASIC. It is an assignment as a

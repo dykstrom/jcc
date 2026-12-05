@@ -34,11 +34,12 @@ import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_VAL_STR
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE
 import se.dykstrom.jcc.common.error.Warning.UNUSED_VARIABLE
-import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64
 import se.dykstrom.jcc.common.types.Arr
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Str
+import java.math.RoundingMode.HALF_EVEN
 
 /**
  * Tests class `BasicSemanticsParser`, especially functionality related to arrays.
@@ -306,7 +307,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         assertEquals(Str.INSTANCE, arrayAccessExpression.type())
         // The float subscript is made an explicit round-then-truncate to integer (issue #52)
         assertEquals(
-            CastToIntExpression(0, 0, RoundExpression(FL_3_14, LF_ROUNDEVEN_F64), I64.INSTANCE),
+            CastToIntExpression(0, 0, RoundExpression(FL_3_14, HALF_EVEN), I64.INSTANCE),
             arrayAccessExpression.subscripts[0]
         )
     }
@@ -500,7 +501,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         val assignStatement = program.statements[1] as AssignStatement
         val arrayAccessExpression = assignStatement.lhsExpression as ArrayAccessExpression
         assertEquals(
-            CastToIntExpression(0, 0, RoundExpression(FloatLiteral(0, 0, "1.7"), LF_ROUNDEVEN_F64), I64.INSTANCE),
+            CastToIntExpression(0, 0, RoundExpression(FloatLiteral(0, 0, "1.7", F32.INSTANCE), HALF_EVEN), I64.INSTANCE),
             arrayAccessExpression.subscripts[0]
         )
     }

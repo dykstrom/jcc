@@ -80,6 +80,7 @@ public class DefaultAstExpressionOptimizer implements AstExpressionOptimizer {
         addBuiltIn(GreaterOrEqualExpression.class, e -> e);
         addBuiltIn(CastToFloatExpression.class, e -> e);
         addBuiltIn(CastToIntExpression.class, e -> e);
+        addBuiltIn(RoundExpression.class, e -> e);
         addBuiltIn(NegateExpression.class, DefaultAstExpressionOptimizer::negateExpression);
         addBuiltIn(NotExpression.class, DefaultAstExpressionOptimizer::notExpression);
         add(new ExpressionComponent<>(IdentifierDerefExpression.class, (e, symbols, _) -> constant(e, symbols)));

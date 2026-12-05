@@ -50,12 +50,11 @@ import static se.dykstrom.jcc.common.symbols.Scope.GLOBAL;
 @SuppressWarnings("unchecked")
 public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
 
-    // Group 1 = optional sign
-    // Group 2 = complete number
-    // Group 3 = decimal point and fraction
-    // Group 4 = complete exponent
-    // Group 5 = optional exponent sign
-    private static final Pattern FLOAT_PATTERN = Pattern.compile("^(-)?(\\d+(\\.\\d*)?|\\.\\d+)([deDE]([-+])?\\d+)?#?$");
+    private static final Pattern FLOAT_PATTERN = Pattern.compile(
+            "^(?<sign>-)?(?<number>\\d+(?:\\.\\d*)?|\\.\\d+)(?<exponent>[deDE](?<exponentSign>[-+])?\\d+)?(?<suffix>[#!])?$");
+
+    /** A float literal with more significant digits than this is a DOUBLE, as in QuickBASIC. */
+    private static final int MAX_SINGLE_DIGITS = 7;
 
     /**
      * What to say about each QuickBASIC construct JCC does not implement, keyed by the last token
@@ -1408,21 +1407,74 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
 
     @Override
     public Node visitFloating(FloatingContext ctx) {
-        final Matcher matcher = FLOAT_PATTERN.matcher(ctx.getText().trim());
-        if (matcher.matches()) {
-            final String normalizedNumber = FormatUtils.normalizeFloatNumber(
-                    matcher.group(1),
-                    matcher.group(2),
-                    matcher.group(4),
-                    matcher.group(5),
-                    "e"
-            );
-            final int line = ctx.getStart().getLine();
-            final int column = ctx.getStart().getCharPositionInLine();
-            return new FloatLiteral(line, column, normalizedNumber);
-        } else {
-            throw new IllegalArgumentException("input '" + ctx.getText().trim() + "' failed to match regexp");
+        final int line = ctx.getStart().getLine();
+        final int column = ctx.getStart().getCharPositionInLine();
+        final String text = ctx.getText().trim();
+        final Matcher matcher = FLOAT_PATTERN.matcher(text);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("input '" + text + "' failed to match regexp");
         }
+        final String number = matcher.group("number");
+        final String exponent = matcher.group("exponent");
+        final String suffix = matcher.group("suffix");
+        final String value = FormatUtils.normalizeFloatNumber(
+                matcher.group("sign"),
+                number,
+                exponent,
+                matcher.group("exponentSign"),
+                "e"
+        );
+        final boolean doubleExponent = (exponent != null) && Character.toUpperCase(exponent.charAt(0)) == 'D';
+        if ("!".equals(suffix) && doubleExponent) {
+            final String msg = "literal '" + text + "' has both a 'D' exponent, which makes it DOUBLE, "
+                    + "and the '!' suffix, which makes it SINGLE; remove one of them";
+            reportSyntaxError(line, column, msg);
+        }
+        return new FloatLiteral(line, column, value, floatType(number, value, suffix, doubleExponent));
+    }
+
+    /**
+     * Returns the type of a float literal. As in QuickBASIC, a '!' suffix makes it SINGLE, and a
+     * '#' suffix or a 'D' exponent makes it DOUBLE. If it has none of these, it is SINGLE if
+     * it fits in one, and DOUBLE otherwise. The '!' suffix wins over a 'D' exponent, which is
+     * reported as an error.
+     */
+    private static Type floatType(final String number,
+                                  final String value,
+                                  final String suffix,
+                                  final boolean doubleExponent) {
+        if ("!".equals(suffix)) {
+            return F32.INSTANCE;
+        }
+        if ("#".equals(suffix) || doubleExponent) {
+            return F64.INSTANCE;
+        }
+        return fitsInSingle(number, value) ? F32.INSTANCE : F64.INSTANCE;
+    }
+
+    /**
+     * Returns true if a float literal fits in a SINGLE: its mantissa {@code number} has no more
+     * than {@link #MAX_SINGLE_DIGITS} significant digits, and its {@code value} is in range.
+     */
+    private static boolean fitsInSingle(final String number, final String value) {
+        return significantDigits(number) <= MAX_SINGLE_DIGITS && isInSingleRange(value);
+    }
+
+    /**
+     * Returns the number of significant digits in the mantissa {@code number}: its digits without
+     * the leading zeros.
+     */
+    private static int significantDigits(final String number) {
+        return number.replace(".", "").replaceFirst("^0+", "").length();
+    }
+
+    /**
+     * Returns true if {@code number} is in the range of a SINGLE: it is neither too large for a
+     * float, nor a non-zero value too small for one.
+     */
+    private static boolean isInSingleRange(final String number) {
+        final float value = Float.parseFloat(number);
+        return Float.isFinite(value) && (value != 0.0f || Double.parseDouble(number) == 0.0);
     }
 
     /**
@@ -1438,6 +1490,9 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         final int column = ctx.getStart().getCharPositionInLine();
         if (isValid(ctx.NUMBER())) {
             return new IntegerLiteral(line, column, ctx.NUMBER().getText());
+        } else if (isValid(ctx.SUFFIXED_NUMBER())) {
+            final String text = ctx.SUFFIXED_NUMBER().getText();
+            return new IntegerLiteral(line, column, text.substring(0, text.length() - 1), suffixType(text));
         } else if (isValid(ctx.HEXNUMBER())) {
             return radixLiteral(line, column, ctx.HEXNUMBER().getText(), 16);
         } else if (isValid(ctx.OCTNUMBER())) {
@@ -1448,18 +1503,36 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
     }
 
     /**
+     * Returns the type of an integer literal with a type suffix: LONG for '&', and INTEGER for '%'.
+     */
+    private static Type suffixType(final String text) {
+        return text.endsWith("&") ? I32.INSTANCE : I64.INSTANCE;
+    }
+
+    /**
      * Returns the literal a radix literal such as '&HFF' stands for, reporting it if its digits
-     * do not fit in an integer. As in QuickBASIC, the digits are a two's complement bit pattern,
-     * so '&HFFFFFFFFFFFFFFFF' is -1. The digits are checked here rather than in semantics because
-     * the literal reaches the AST as the decimal number it denotes, with its radix already gone.
+     * do not fit in its type. As in QuickBASIC, the digits are a two's complement bit pattern,
+     * so '&HFFFFFFFFFFFFFFFF' is -1, and '&HFFFFFFFF&', which is a LONG, is -1 too. The digits are
+     * checked here rather than in semantics because the literal reaches the AST as the decimal
+     * number it denotes, with its radix already gone.
      */
     private Node radixLiteral(final int line, final int column, final String text, final int radix) {
+        final boolean hasSuffix = text.endsWith("&") || text.endsWith("%");
+        final String digits = text.substring(2, hasSuffix ? text.length() - 1 : text.length());
+        final Type type = hasSuffix ? suffixType(text) : I64.INSTANCE;
         try {
-            return new IntegerLiteral(line, column, Long.parseUnsignedLong(text.substring(2), radix));
+            final long value = Long.parseUnsignedLong(digits, radix);
+            if (type instanceof I32) {
+                if ((value >>> Integer.SIZE) != 0) {
+                    throw new NumberFormatException();
+                }
+                return new IntegerLiteral(line, column, (int) value, type);
+            }
+            return new IntegerLiteral(line, column, value, type);
         } catch (NumberFormatException e) {
             final String msg = "integer out of range: " + text;
             reportSyntaxError(line, column, msg);
-            return new IntegerLiteral(line, column, 0);
+            return new IntegerLiteral(line, column, 0, type);
         }
     }
 

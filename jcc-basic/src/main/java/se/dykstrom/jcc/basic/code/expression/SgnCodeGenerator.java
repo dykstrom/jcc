@@ -33,8 +33,8 @@ import se.dykstrom.jcc.llvm.operation.ConvertOperation;
 
 import java.util.List;
 
-import static se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_0_0;
 import static se.dykstrom.jcc.llvm.LlvmOperator.FCMP;
+import static se.dykstrom.jcc.llvm.LlvmOperator.ICMP;
 import static se.dykstrom.jcc.llvm.LlvmOperator.SUB;
 import static se.dykstrom.jcc.llvm.LlvmOperator.ZEXT;
 
@@ -47,16 +47,15 @@ import static se.dykstrom.jcc.llvm.LlvmOperator.ZEXT;
  */
 public record SgnCodeGenerator(LlvmCodeGenerator cg) implements LlvmExpressionCodeGenerator<SgnExpression> {
 
-    private static final LlvmOperand OP_ZERO = new LiteralOperand(FL_F64_0_0.getValue(), FL_F64_0_0.type());
-
     @Override
     public LlvmOperand toLlvm(final SgnExpression expression, final List<Line> lines, final SymbolTable symbolTable) {
         lines.add(new Comment(expression.toString()));
 
         final var opValue = cg.expression(expression.expression(), lines, symbolTable);
 
-        final var opPositive = compareToZero(opValue, "ogt", lines, symbolTable);
-        final var opNegative = compareToZero(opValue, "olt", lines, symbolTable);
+        final var isFloat = opValue.type().isFloat();
+        final var opPositive = compareToZero(opValue, isFloat ? "ogt" : "sgt", lines, symbolTable);
+        final var opNegative = compareToZero(opValue, isFloat ? "olt" : "slt", lines, symbolTable);
 
         final var opResult = new TempOperand(symbolTable.nextTempName(), I64.INSTANCE);
         lines.add(new BinaryOperation(opResult, SUB, opPositive, opNegative));
@@ -64,15 +63,17 @@ public record SgnCodeGenerator(LlvmCodeGenerator cg) implements LlvmExpressionCo
     }
 
     /**
-     * Compares {@code opValue} to zero using the given comparison flag, and extends the
-     * boolean result to an i64.
+     * Compares {@code opValue} to a zero of its own type using the given comparison flag, and
+     * extends the boolean result to an i64.
      */
     private LlvmOperand compareToZero(final LlvmOperand opValue,
                                       final String flag,
                                       final List<Line> lines,
                                       final SymbolTable symbolTable) {
         final var opCompared = new TempOperand(symbolTable.nextTempName(), Bool.INSTANCE);
-        lines.add(new BinaryOperation(opCompared, FCMP, opValue, OP_ZERO, new String[]{flag}));
+        final var isFloat = opValue.type().isFloat();
+        final var opZero = new LiteralOperand(isFloat ? "0.0" : "0", opValue.type());
+        lines.add(new BinaryOperation(opCompared, isFloat ? FCMP : ICMP, opValue, opZero, new String[]{flag}));
 
         final var opExtended = new TempOperand(symbolTable.nextTempName(), I64.INSTANCE);
         lines.add(new ConvertOperation(opCompared, ZEXT, opExtended));

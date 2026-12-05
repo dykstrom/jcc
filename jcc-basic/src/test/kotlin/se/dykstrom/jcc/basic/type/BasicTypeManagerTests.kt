@@ -1,20 +1,16 @@
 package se.dykstrom.jcc.basic.type
 
-import org.junit.jupiter.api.Assertions
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_LBOUND_ARR
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.error.SemanticsException
 import se.dykstrom.jcc.common.functions.ExternalFunction
 import se.dykstrom.jcc.common.functions.LibraryFunction
 import se.dykstrom.jcc.common.symbols.SymbolTable
 import se.dykstrom.jcc.common.types.*
-import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F32
-import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64
+import java.math.RoundingMode.HALF_EVEN
 import java.util.*
 
 class BasicTypeManagerTests {
@@ -26,56 +22,56 @@ class BasicTypeManagerTests {
     @BeforeEach
     fun setUp() {
         // Define some functions for testing
-        symbols.addFunction(FUN_ABS)
-        symbols.addFunction(FUN_FMOD)
-        symbols.addFunction(FUN_COMMAND)
-        symbols.addFunction(FUN_SIN)
-        symbols.addFunction(FUN_THREE)
+        symbols.addFunction(FUN_IVAL_I64)
+        symbols.addFunction(FUN_PAIR_F64_F64)
+        symbols.addFunction(FUN_NOARGS)
+        symbols.addFunction(FUN_FVAL_F64)
+        symbols.addFunction(FUN_THREE_F64_I64_F64)
         // Function 'sum' is overloaded with different number of (and types of) arguments
-        symbols.addFunction(FUN_SUM_F)
-        symbols.addFunction(FUN_SUM_1)
-        symbols.addFunction(FUN_SUM_2)
-        symbols.addFunction(FUN_SUM_3)
+        symbols.addFunction(FUN_SUM_F64)
+        symbols.addFunction(FUN_SUM_I64)
+        symbols.addFunction(FUN_SUM_I64_I64)
+        symbols.addFunction(FUN_SUM_I64_I64_I64)
         // Function 'foo' is overloaded with different types of arguments
-        symbols.addFunction(FUN_FOO_DI)
-        symbols.addFunction(FUN_FOO_ID)
-        // Function 'lbound' takes a generic array as argument
-        symbols.addFunction(BF_LBOUND_ARR)
+        symbols.addFunction(FUN_FOO_F64_I64)
+        symbols.addFunction(FUN_FOO_I64_F64)
+        // Function 'dims' takes a generic array as argument
+        symbols.addFunction(FUN_DIMS_ARR)
     }
 
     @Test
     fun shouldBeAssignableFrom() {
         // You can assign any basic type to itself
-        Assertions.assertTrue(typeManager.isAssignableFrom(F64.INSTANCE, F64.INSTANCE))
-        Assertions.assertTrue(typeManager.isAssignableFrom(I64.INSTANCE, I64.INSTANCE))
-        Assertions.assertTrue(typeManager.isAssignableFrom(Str.INSTANCE, Str.INSTANCE))
+        assertTrue(typeManager.isAssignableFrom(F64.INSTANCE, F64.INSTANCE))
+        assertTrue(typeManager.isAssignableFrom(I64.INSTANCE, I64.INSTANCE))
+        assertTrue(typeManager.isAssignableFrom(Str.INSTANCE, Str.INSTANCE))
 
         // You can assign numeric values even if they are not exactly the same type
-        Assertions.assertTrue(typeManager.isAssignableFrom(F64.INSTANCE, I64.INSTANCE))
-        Assertions.assertTrue(typeManager.isAssignableFrom(I64.INSTANCE, F64.INSTANCE))
+        assertTrue(typeManager.isAssignableFrom(F64.INSTANCE, I64.INSTANCE))
+        assertTrue(typeManager.isAssignableFrom(I64.INSTANCE, F64.INSTANCE))
 
         // You can assign any array to the generic array type
-        Assertions.assertTrue(typeManager.isAssignableFrom(Arr.INSTANCE, Arr.from(1, I64.INSTANCE)))
-        Assertions.assertTrue(typeManager.isAssignableFrom(Arr.INSTANCE, Arr.from(5, Str.INSTANCE)))
+        assertTrue(typeManager.isAssignableFrom(Arr.INSTANCE, Arr.from(1, I64.INSTANCE)))
+        assertTrue(typeManager.isAssignableFrom(Arr.INSTANCE, Arr.from(5, Str.INSTANCE)))
     }
 
     @Test
     fun shouldNotBeAssignableFrom() {
-        Assertions.assertFalse(typeManager.isAssignableFrom(F64.INSTANCE, ID_FUN_INTEGER.type()))
-        Assertions.assertFalse(typeManager.isAssignableFrom(F64.INSTANCE, Str.INSTANCE))
-        Assertions.assertFalse(typeManager.isAssignableFrom(I64.INSTANCE, ID_FUN_INTEGER.type()))
-        Assertions.assertFalse(typeManager.isAssignableFrom(I64.INSTANCE, Str.INSTANCE))
-        Assertions.assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, F64.INSTANCE))
-        Assertions.assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, ID_FUN_STRING.type()))
-        Assertions.assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, I64.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(F64.INSTANCE, ID_FUN_INTEGER.type()))
+        assertFalse(typeManager.isAssignableFrom(F64.INSTANCE, Str.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(I64.INSTANCE, ID_FUN_INTEGER.type()))
+        assertFalse(typeManager.isAssignableFrom(I64.INSTANCE, Str.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, F64.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, ID_FUN_STRING.type()))
+        assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, I64.INSTANCE))
 
         // You cannot assign the generic array type to any type of array
-        Assertions.assertFalse(typeManager.isAssignableFrom(Arr.from(5, Str.INSTANCE), Arr.INSTANCE))
-        Assertions.assertFalse(typeManager.isAssignableFrom(Arr.from(2, F64.INSTANCE), Arr.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(Arr.from(5, Str.INSTANCE), Arr.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(Arr.from(2, F64.INSTANCE), Arr.INSTANCE))
 
         // You cannot assign arrays of different types
-        Assertions.assertFalse(typeManager.isAssignableFrom(Arr.from(2, F64.INSTANCE), Arr.from(1, F64.INSTANCE)))
-        Assertions.assertFalse(typeManager.isAssignableFrom(Arr.from(2, F64.INSTANCE), Arr.from(2, I64.INSTANCE)))
+        assertFalse(typeManager.isAssignableFrom(Arr.from(2, F64.INSTANCE), Arr.from(1, F64.INSTANCE)))
+        assertFalse(typeManager.isAssignableFrom(Arr.from(2, F64.INSTANCE), Arr.from(2, I64.INSTANCE)))
     }
 
     // Type names:
@@ -130,7 +126,7 @@ class BasicTypeManagerTests {
         assertEquals(Str.INSTANCE, typeManager.getTypeByName("delta").get())
         assertEquals(Str.INSTANCE, typeManager.getTypeByName("echo").get())
 
-        Assertions.assertFalse(typeManager.getTypeByName("foxtrot").isPresent)
+        assertFalse(typeManager.getTypeByName("foxtrot").isPresent)
     }
 
     @Test
@@ -155,11 +151,11 @@ class BasicTypeManagerTests {
     @Test
     fun shouldCastFloatToIntegerWithRoundingOfSourceWidth() {
         assertEquals(
-            CastToIntExpression(0, 0, RoundExpression(F64_IDE, LF_ROUNDEVEN_F64), I32.INSTANCE),
+            CastToIntExpression(0, 0, RoundExpression(F64_IDE, HALF_EVEN), I32.INSTANCE),
             BasicTypeManager.castTo(F64_IDE, F64.INSTANCE, I32.INSTANCE)
         )
         assertEquals(
-            CastToIntExpression(0, 0, RoundExpression(F32_IDE, LF_ROUNDEVEN_F32), I64.INSTANCE),
+            CastToIntExpression(0, 0, RoundExpression(F32_IDE, HALF_EVEN), I64.INSTANCE),
             BasicTypeManager.castTo(F32_IDE, F32.INSTANCE, I64.INSTANCE)
         )
     }
@@ -337,69 +333,77 @@ class BasicTypeManagerTests {
     @Test
     fun shouldResolveFunctionWithExactArgs() {
         assertEquals(
-            FUN_ABS,
-            typeManager.resolveFunction(FUN_ABS.name, FUN_ABS.argTypes, symbols)
+            FUN_IVAL_I64,
+            typeManager.resolveFunction(FUN_IVAL_I64.name, FUN_IVAL_I64.argTypes, symbols)
         )
         assertEquals(
-            FUN_FMOD,
-            typeManager.resolveFunction(
-                FUN_FMOD.name,
-                FUN_FMOD.argTypes,
-                symbols
-            )
+            FUN_PAIR_F64_F64,
+            typeManager.resolveFunction(FUN_PAIR_F64_F64.name, FUN_PAIR_F64_F64.argTypes, symbols)
         )
         assertEquals(
-            FUN_COMMAND,
-            typeManager.resolveFunction(FUN_COMMAND.name, FUN_COMMAND.argTypes, symbols)
+            FUN_NOARGS,
+            typeManager.resolveFunction(FUN_NOARGS.name, FUN_NOARGS.argTypes, symbols)
         )
-        assertEquals(FUN_SUM_F, typeManager.resolveFunction("sum", FUN_SUM_F.argTypes, symbols))
-        assertEquals(FUN_SUM_1, typeManager.resolveFunction("sum", FUN_SUM_1.argTypes, symbols))
-        assertEquals(FUN_SUM_2, typeManager.resolveFunction("sum", FUN_SUM_2.argTypes, symbols))
-        assertEquals(FUN_SUM_3, typeManager.resolveFunction("sum", FUN_SUM_3.argTypes, symbols))
-        assertEquals(FUN_FOO_DI, typeManager.resolveFunction("foo", FUN_FOO_DI.argTypes, symbols))
-        assertEquals(FUN_FOO_ID, typeManager.resolveFunction("foo", FUN_FOO_ID.argTypes, symbols))
+        assertEquals(FUN_SUM_F64, typeManager.resolveFunction("sum", FUN_SUM_F64.argTypes, symbols))
+        assertEquals(FUN_SUM_I64, typeManager.resolveFunction("sum", FUN_SUM_I64.argTypes, symbols))
+        assertEquals(FUN_SUM_I64_I64, typeManager.resolveFunction("sum", FUN_SUM_I64_I64.argTypes, symbols))
+        assertEquals(FUN_SUM_I64_I64_I64, typeManager.resolveFunction("sum", FUN_SUM_I64_I64_I64.argTypes, symbols))
+        assertEquals(FUN_FOO_F64_I64, typeManager.resolveFunction("foo", FUN_FOO_F64_I64.argTypes, symbols))
+        assertEquals(FUN_FOO_I64_F64, typeManager.resolveFunction("foo", FUN_FOO_I64_F64.argTypes, symbols))
     }
 
     @Test
     fun shouldResolveFunctionWithOneCast() {
-        assertEquals(FUN_SIN, typeManager.resolveFunction(FUN_SIN.name, listOf(I64.INSTANCE), symbols))
+        assertEquals(FUN_FVAL_F64, typeManager.resolveFunction(FUN_FVAL_F64.name, listOf(I64.INSTANCE), symbols))
         assertEquals(
-            FUN_ABS,
-            typeManager.resolveFunction(FUN_ABS.name, listOf(F64.INSTANCE), symbols)
+            FUN_IVAL_I64,
+            typeManager.resolveFunction(FUN_IVAL_I64.name, listOf(F64.INSTANCE), symbols)
         )
         assertEquals(
-            FUN_THREE,
-            typeManager.resolveFunction(FUN_THREE.name, listOf(F64.INSTANCE, F64.INSTANCE, F64.INSTANCE), symbols)
+            FUN_THREE_F64_I64_F64,
+            typeManager.resolveFunction(FUN_THREE_F64_I64_F64.name, listOf(F64.INSTANCE, F64.INSTANCE, F64.INSTANCE), symbols)
         )
     }
 
     @Test
     fun shouldResolveFunctionWithTwoCasts() {
         assertEquals(
-            FUN_FMOD,
-            typeManager.resolveFunction(FUN_FMOD.name, listOf(I64.INSTANCE, I64.INSTANCE), symbols)
+            FUN_PAIR_F64_F64,
+            typeManager.resolveFunction(FUN_PAIR_F64_F64.name, listOf(I64.INSTANCE, I64.INSTANCE), symbols)
         )
         assertEquals(
-            FUN_THREE,
-            typeManager.resolveFunction(FUN_THREE.name, listOf(I64.INSTANCE, I64.INSTANCE, I64.INSTANCE), symbols)
+            FUN_THREE_F64_I64_F64,
+            typeManager.resolveFunction(FUN_THREE_F64_I64_F64.name, listOf(I64.INSTANCE, I64.INSTANCE, I64.INSTANCE), symbols)
         )
         assertEquals(
-            FUN_SUM_2,
-            typeManager.resolveFunction(FUN_SUM_2.name, listOf(F64.INSTANCE, F64.INSTANCE), symbols)
+            FUN_SUM_I64_I64,
+            typeManager.resolveFunction(FUN_SUM_I64_I64.name, listOf(F64.INSTANCE, F64.INSTANCE), symbols)
         )
+    }
+
+    @Test
+    fun shouldResolveOverloadWithCheapestConversion() {
+        // sum has a DOUBLE and an INTEGER overload: each needs one cast for a SINGLE or LONG argument
+        assertEquals(FUN_SUM_F64, typeManager.resolveFunction("sum", listOf(F32.INSTANCE), symbols))
+        assertEquals(FUN_SUM_I64, typeManager.resolveFunction("sum", listOf(I32.INSTANCE), symbols))
+        // An integer converts to DOUBLE before SINGLE
+        symbols.addFunction(FUN_FVAL_F32)
+        assertEquals(FUN_FVAL_F64, typeManager.resolveFunction("fval", listOf(I64.INSTANCE), symbols))
+        assertEquals(FUN_FVAL_F64, typeManager.resolveFunction("fval", listOf(I32.INSTANCE), symbols))
+        assertEquals(FUN_FVAL_F32, typeManager.resolveFunction("fval", listOf(F32.INSTANCE), symbols))
     }
 
     @Test
     fun shouldResolveFunctionWithGenericArrayArg() {
         // Using the generic array type
         assertEquals(
-            BF_LBOUND_ARR,
-            typeManager.resolveFunction(BF_LBOUND_ARR.name, BF_LBOUND_ARR.argTypes, symbols)
+            FUN_DIMS_ARR,
+            typeManager.resolveFunction(FUN_DIMS_ARR.name, FUN_DIMS_ARR.argTypes, symbols)
         )
         // Using a specific array type
         assertEquals(
-            BF_LBOUND_ARR,
-            typeManager.resolveFunction(BF_LBOUND_ARR.name, listOf(Arr.from(1, F64.INSTANCE)), symbols)
+            FUN_DIMS_ARR,
+            typeManager.resolveFunction(FUN_DIMS_ARR.name, listOf(Arr.from(1, F64.INSTANCE)), symbols)
         )
     }
 
@@ -408,7 +412,7 @@ class BasicTypeManagerTests {
     @Test
     fun shouldNotResolveFloatFloatFunctionWithFloatString() {
         assertThrows<SemanticsException> {
-            typeManager.resolveFunction(FUN_FMOD.name, listOf(F64.INSTANCE, Str.INSTANCE), symbols)
+            typeManager.resolveFunction(FUN_PAIR_F64_F64.name, listOf(F64.INSTANCE, Str.INSTANCE), symbols)
         }
     }
 
@@ -432,36 +436,26 @@ class BasicTypeManagerTests {
 
     companion object {
 
+        private fun libraryFunction(name: String, argTypes: List<Type>, returnType: Type) =
+            LibraryFunction(name, argTypes, returnType, ExternalFunction(""))
+
         private val ID_INTEGER = Identifier("integer", I64.INSTANCE)
         private val ID_FLOAT = Identifier("float", F64.INSTANCE)
         private val ID_STRING = Identifier("string", Str.INSTANCE)
 
-        private val FUN_COMMAND =
-            LibraryFunction("command$", Collections.emptyList(), Str.INSTANCE, ExternalFunction(""))
-        private val FUN_ABS = LibraryFunction("abs", listOf(I64.INSTANCE), I64.INSTANCE, ExternalFunction(""))
-        private val FUN_SIN = LibraryFunction("sin", listOf(F64.INSTANCE), F64.INSTANCE, ExternalFunction(""))
-        private val FUN_FMOD = LibraryFunction("fmod", listOf(F64.INSTANCE, F64.INSTANCE), F64.INSTANCE,
-            ExternalFunction(""))
-        private val FUN_SUM_F = LibraryFunction("sum", listOf(F64.INSTANCE), F64.INSTANCE, ExternalFunction(""))
-        private val FUN_SUM_1 = LibraryFunction("sum", listOf(I64.INSTANCE), I64.INSTANCE, ExternalFunction(""))
-        private val FUN_SUM_2 =
-            LibraryFunction("sum", listOf(I64.INSTANCE, I64.INSTANCE), I64.INSTANCE, ExternalFunction(""))
-        private val FUN_SUM_3 = LibraryFunction(
-            "sum",
-            listOf(I64.INSTANCE, I64.INSTANCE, I64.INSTANCE),
-            I64.INSTANCE,
-            ExternalFunction("")
-        )
-        private val FUN_FOO_DI =
-            LibraryFunction("foo", listOf(F64.INSTANCE, I64.INSTANCE), I64.INSTANCE, ExternalFunction(""))
-        private val FUN_FOO_ID =
-            LibraryFunction("foo", listOf(I64.INSTANCE, F64.INSTANCE), I64.INSTANCE, ExternalFunction(""))
-        private val FUN_THREE = LibraryFunction(
-            "three",
-            listOf(F64.INSTANCE, I64.INSTANCE, F64.INSTANCE),
-            I64.INSTANCE,
-            ExternalFunction("")
-        )
+        private val FUN_NOARGS = libraryFunction("noargs$", listOf(), Str.INSTANCE)
+        private val FUN_IVAL_I64 = libraryFunction("ival", listOf(I64.INSTANCE), I64.INSTANCE)
+        private val FUN_FVAL_F32 = libraryFunction("fval", listOf(F32.INSTANCE), F32.INSTANCE)
+        private val FUN_FVAL_F64 = libraryFunction("fval", listOf(F64.INSTANCE), F64.INSTANCE)
+        private val FUN_PAIR_F64_F64 = libraryFunction("pair", listOf(F64.INSTANCE, F64.INSTANCE), F64.INSTANCE)
+        private val FUN_SUM_F64 = libraryFunction("sum", listOf(F64.INSTANCE), F64.INSTANCE)
+        private val FUN_SUM_I64 = libraryFunction("sum", listOf(I64.INSTANCE), I64.INSTANCE)
+        private val FUN_SUM_I64_I64 = libraryFunction("sum", listOf(I64.INSTANCE, I64.INSTANCE), I64.INSTANCE)
+        private val FUN_SUM_I64_I64_I64 = libraryFunction("sum", listOf(I64.INSTANCE, I64.INSTANCE, I64.INSTANCE), I64.INSTANCE)
+        private val FUN_FOO_F64_I64 = libraryFunction("foo", listOf(F64.INSTANCE, I64.INSTANCE), I64.INSTANCE)
+        private val FUN_FOO_I64_F64 = libraryFunction("foo", listOf(I64.INSTANCE, F64.INSTANCE), I64.INSTANCE)
+        private val FUN_THREE_F64_I64_F64 = libraryFunction("three", listOf(F64.INSTANCE, I64.INSTANCE, F64.INSTANCE), I64.INSTANCE)
+        private val FUN_DIMS_ARR = libraryFunction("dims", listOf(Arr.INSTANCE), I64.INSTANCE)
 
         private val ID_FUN_FLOAT = Identifier("floatf", Fun.from(listOf(I64.INSTANCE), F64.INSTANCE))
         private val ID_FUN_INTEGER = Identifier("integerf", Fun.from(listOf(Str.INSTANCE), I64.INSTANCE))

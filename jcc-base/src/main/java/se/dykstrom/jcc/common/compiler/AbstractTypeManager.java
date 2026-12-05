@@ -242,17 +242,17 @@ public abstract class AbstractTypeManager implements TypeManager {
         final var optionalFunction = getReferenceFunction(name, actualArgTypes, symbols);
         optionalFunction.ifPresent(functions::add);
 
-        // For each function, count the number of casts required to make it fit the actual args
-        Map<Integer, List<Function>> functionsByNumberOfCasts = mapFunctionsByNumberOfCasts(functions, actualArgTypes);
+        // For each function, add up the cost of the casts required to make it fit the actual args
+        Map<Integer, List<Function>> functionsByCost = mapFunctionsByCost(functions, actualArgTypes);
 
         // If we found no matching functions after casting args
-        if (functionsByNumberOfCasts.isEmpty()) {
+        if (functionsByCost.isEmpty()) {
             throw new UndefinedException(detailMessage("found no match for function call: ", name, actualArgTypes, symbols), name);
         }
 
-        // Find the function that required the fewest number of casts
-        int minNumberOfCasts = Collections.min(functionsByNumberOfCasts.keySet());
-        List<Function> matchingFunctions = functionsByNumberOfCasts.get(minNumberOfCasts);
+        // Find the function with the cheapest casts
+        int minCost = Collections.min(functionsByCost.keySet());
+        List<Function> matchingFunctions = functionsByCost.get(minCost);
 
         // If there are more than one of these, we cannot choose between them
         if (matchingFunctions.size() > 1) {
@@ -279,21 +279,31 @@ public abstract class AbstractTypeManager implements TypeManager {
     }
 
     /**
-     * Maps all functions in {@code functions} by the number of arguments that must be cast
-     * to make the function match. Functions that are not applicable to the given arguments
-     * are not included in the map.
+     * Returns the cost of casting an argument of type {@code actualType} to a parameter of type
+     * {@code formalType}, which is assignable from it but not equal to it. Overload resolution
+     * picks the function with the lowest total cost. The default cost is 1, so that the function
+     * with the fewest casts wins.
+     */
+    protected int castCost(final Type formalType, final Type actualType) {
+        return 1;
+    }
+
+    /**
+     * Maps all functions in {@code functions} by the total cost of the casts needed to make the
+     * function match, as {@link #castCost(Type, Type)} defines it. Functions that are not
+     * applicable to the given arguments are not included in the map.
      *
      * @param functions List of functions to map.
      * @param actualArgTypes List of actual argument types that we want to apply the function to.
-     * @return A map of number of casts to lists of functions.
+     * @return A map of cost to lists of functions.
      */
-    private Map<Integer, List<Function>> mapFunctionsByNumberOfCasts(List<Function> functions, List<Type> actualArgTypes) {
+    private Map<Integer, List<Function>> mapFunctionsByCost(List<Function> functions, List<Type> actualArgTypes) {
         Map<Integer, List<Function>> map = new HashMap<>();
 
         // For each function
         for (Function function : functions) {
             boolean canBeApplied = true;
-            int numberOfCasts = 0;
+            int cost = 0;
 
             // For each argument
             List<Type> formalArgTypes = function.getArgTypes();
@@ -310,7 +320,7 @@ public abstract class AbstractTypeManager implements TypeManager {
                 if (!formalArgType.equals(actualArgType)) {
                     if (isAssignableFrom(formalArgType, actualArgType)) {
                         // If the actual argument can be cast to the formal argument
-                        numberOfCasts++;
+                        cost += castCost(formalArgType, actualArgType);
                     } else {
                         // If the actual argument cannot be cast, this function cannot be applied to these arguments
                         canBeApplied = false;
@@ -320,7 +330,7 @@ public abstract class AbstractTypeManager implements TypeManager {
 
             // If the function can be applied (after casts), add it to the map
             if (canBeApplied) {
-                map.computeIfAbsent(numberOfCasts, k -> new ArrayList<>()).add(function);
+                map.computeIfAbsent(cost, _ -> new ArrayList<>()).add(function);
             }
         }
 

@@ -32,18 +32,14 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.castToInt
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.basic.ast.statement.SleepStatement
 import se.dykstrom.jcc.basic.ast.statement.SwapStatement
-import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_CDBL_F64
-import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_CINT_F64
-import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_FIX_F64
-import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_INT_F64
+import se.dykstrom.jcc.basic.compiler.BasicSymbols.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Identifier
-import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F32
-import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64
+import java.math.RoundingMode.HALF_EVEN
 
 /**
  * Verifies that [BasicSemanticsParser] makes implicit numeric casts explicit in the AST at every
@@ -102,7 +98,7 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
         // integer -> long wraps, and double -> long rounds half-to-even
         assertEquals(CastToIntExpression(0, 0, IDE_I64_A, I32.INSTANCE), rhsOf("DIM a% AS INTEGER : DIM n& AS LONG : LET n& = a%"))
         assertEquals(
-            CastToIntExpression(0, 0, RoundExpression(IDE_F64_F, LF_ROUNDEVEN_F64), I32.INSTANCE),
+            CastToIntExpression(0, 0, RoundExpression(IDE_F64_F, HALF_EVEN), I32.INSTANCE),
             rhsOf("DIM f# AS DOUBLE : DIM m& AS LONG : LET m& = f#")
         )
     }
@@ -117,17 +113,17 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
     fun assignmentSingleToLongRoundsInSinglePrecision() {
         // single -> long, rounded half-to-even with the single precision intrinsic
         assertEquals(
-            CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, LF_ROUNDEVEN_F32), I32.INSTANCE),
+            CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, HALF_EVEN), I32.INSTANCE),
             rhsOf("DIM x! AS SINGLE : DIM n& AS LONG : LET n& = x!")
         )
     }
 
     @Test
     fun binaryIntPlusFloatPromotesIntegerOperand() {
-        // a% + 3.14 : the integer operand is promoted to double
+        // a% + 3.14 : INTEGER + SINGLE computes in DOUBLE, so both operands are converted
         val rhs = rhsOf("DIM a% AS INTEGER : DIM f# AS DOUBLE : LET f# = a% + 3.14") as AddExpression
         assertEquals(castToFloat(IDE_I64_A), rhs.left)
-        assertEquals(FL_3_14, rhs.right)
+        assertEquals(castToFloat(FL_3_14), rhs.right)
     }
 
     @Test
@@ -140,10 +136,70 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun relationalIntVsFloatPromotesIntegerOperand() {
-        // a% > 3.14 : the integer operand is promoted to double for the comparison
+        // a% > 3.14 : INTEGER and SINGLE compare as DOUBLE
         val rhs = rhsOf("DIM a% AS INTEGER : DIM h% AS INTEGER : LET h% = (a% > 3.14)") as GreaterExpression
         assertEquals(castToFloat(IDE_I64_A), rhs.left)
-        assertEquals(FL_3_14, rhs.right)
+        assertEquals(castToFloat(FL_3_14), rhs.right)
+    }
+
+    @Test
+    fun shouldGiveQuickBasicResultTypesScaledToJcc() {
+        // Rows are the left operand, columns the right, in the order INTEGER, LONG, SINGLE, DOUBLE.
+        // These are the JCC tables in docs/working-notes/qb45-numeric-types.md.
+        val addTable = listOf("IIDD", "ILDD", "DDSD", "DDDD")
+        val divTable = listOf("DDDD", "DDDD", "DDSD", "DDDD")
+        val intTable = listOf("IIII", "ILII", "IIII", "IIII")
+        val tables = mapOf(
+            "+" to addTable, "-" to addTable, "*" to addTable,
+            "/" to divTable, "^" to divTable,
+            "\\" to intTable, "MOD" to intTable, "AND" to intTable, "OR" to intTable,
+            "XOR" to intTable, "EQV" to intTable, "IMP" to intTable,
+        )
+        for ((operator, table) in tables) {
+            for ((row, left) in OPERANDS.withIndex()) {
+                for ((column, right) in OPERANDS.withIndex()) {
+                    val expected = TARGETS.getValue(table[row][column])
+                    val rhs = rhsOf("LET ${expected.first} = $left $operator $right")
+                    // The result has the target's type, so no conversion follows the operation
+                    assertNotCast(rhs)
+                    assertEquals(expected.second, typeManager.getType(rhs), "$left $operator $right")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun relationalOperandsAreConvertedToTheirCommonType() {
+        val rhs = rhsOf("LET i% = n& < x!") as LessExpression
+        assertEquals(CastToFloatExpression(0, 0, IDE_I32_N, F64.INSTANCE), rhs.left)
+        assertEquals(CastToFloatExpression(0, 0, IDE_F32_X, F64.INSTANCE), rhs.right)
+    }
+
+    @Test
+    fun singleOperandsComputeInSingle() {
+        val rhs = rhsOf("LET x! = x! * x!") as MulExpression
+        assertEquals(IDE_F32_X, rhs.left)
+        assertEquals(IDE_F32_X, rhs.right)
+    }
+
+    @Test
+    fun longOperandsComputeInLong() {
+        val rhs = rhsOf("LET n& = n& AND n&") as AndExpression
+        assertEquals(IDE_I32_N, rhs.left)
+        assertEquals(IDE_I32_N, rhs.right)
+    }
+
+    @Test
+    fun integerOperatorRoundsFloatOperandsToInteger() {
+        val rhs = rhsOf("LET i% = n& \\ x!") as IDivExpression
+        assertEquals(CastToIntExpression(0, 0, IDE_I32_N, I64.INSTANCE), rhs.left)
+        assertEquals(CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, HALF_EVEN), I64.INSTANCE), rhs.right)
+    }
+
+    @Test
+    fun notRoundsFloatOperandToInteger() {
+        val rhs = rhsOf("LET i% = NOT x!") as NotExpression
+        assertEquals(CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, HALF_EVEN), I64.INSTANCE), rhs.expression)
     }
 
     @Test
@@ -173,7 +229,7 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun arraySubscriptSingleToIntInsertsRoundingCast() {
         val rhs = rhsOf("DIM foo(10) AS INTEGER : DIM x! AS SINGLE : DIM h% AS INTEGER : LET h% = foo(x!)") as ArrayAccessExpression
-        assertEquals(CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, LF_ROUNDEVEN_F32), I64.INSTANCE), rhs.subscripts[0])
+        assertEquals(CastToIntExpression(0, 0, RoundExpression(IDE_F32_X, HALF_EVEN), I64.INSTANCE), rhs.subscripts[0])
     }
 
     @Test
@@ -248,9 +304,42 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
     // Helpers
     // ------------------------------------------------------------------------
 
+    @Test
+    fun singleAndLongArgumentsResolveToTheCheapestOverload() {
+        listOf(BF_ABS_F32, BF_ABS_F64, BF_ABS_I32, BF_ABS_I64, BF_STR_F64, BF_STR_I64, BF_SQR_F32, BF_SQR_F64)
+            .forEach { defineFunction(it) }
+        assertEquals(BF_ABS_F32, functionOf("LET x! = abs(x!)"))
+        assertEquals(BF_ABS_I32, functionOf("LET n& = abs(n&)"))
+        // STR$ has no SINGLE or LONG overload yet: each widens to its own kind
+        assertEquals(BF_STR_F64, functionOf("LET s$ = str$(1.5)"))
+        assertEquals(BF_STR_I64, functionOf("LET s$ = str$(n&)"))
+        // An INTEGER converts to DOUBLE rather than to SINGLE
+        assertEquals(BF_SQR_F64, functionOf("LET f# = sqr(4)"))
+        assertEquals(BF_SQR_F32, functionOf("LET x! = sqr(x!)"))
+    }
+
+    @Test
+    fun clngAndCsngReturnLongAndSingle() {
+        defineFunction(BF_CLNG_F32)
+        defineFunction(BF_CSNG_I32)
+        assertEquals(BF_CLNG_F32, functionOf("LET n& = clng(x!)"))
+        assertEquals(BF_CSNG_I32, functionOf("LET x! = csng(n&)"))
+    }
+
+    private fun functionOf(text: String) = (rhsOf(text) as FunctionCallExpression).function()
+
     private companion object {
         val IDE_F32_X = IdentifierDerefExpression(0, 0, Identifier("x!", F32.INSTANCE))
         val IDE_I32_N = IdentifierDerefExpression(0, 0, Identifier("n&", I32.INSTANCE))
+
+        /** One variable of each numeric type, typed by its suffix, used by the operator tests. */
+        val OPERANDS = listOf("i%", "n&", "x!", "f#")
+        val TARGETS = mapOf(
+            'I' to ("i%" to I64.INSTANCE),
+            'L' to ("n&" to I32.INSTANCE),
+            'S' to ("x!" to F32.INSTANCE),
+            'D' to ("f#" to F64.INSTANCE),
+        )
     }
 
     /** Parses a single program and returns the right-hand side of its (last) assignment statement. */

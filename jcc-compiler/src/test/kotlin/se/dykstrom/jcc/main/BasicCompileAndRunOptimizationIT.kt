@@ -129,17 +129,18 @@ class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldNotFoldFloatModOne() {
+    fun shouldRoundFloatOperandOfModOne() {
+        // MOD rounds a float operand to an integer first, as in QuickBASIC, so f MOD 1 is 0
         val source = listOf(
             "DEFDBL f",
-            "f = 2.5",
-            "PRINT f MOD 1",
+            "f = 3.5",
+            "PRINT f MOD 1; f MOD 3",
         )
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("0.500000"))
+        runAndAssertSuccess(listOf(), listOf("01"))
         compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("0.500000"))
+        runAndAssertSuccess(listOf(), listOf("01"))
     }
 
     @Test
@@ -160,6 +161,55 @@ class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
         val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_ASSIGNMENTS, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC, "-O1")
         runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeSingleAndLongLiterals() {
+        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_LITERALS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_LITERALS_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeSingleAndLongOperators() {
+        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_OPERATORS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_OPERATORS_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeSingleAndLongConstants() {
+        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_CONSTANTS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_CONSTANTS_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeSingleAndLongBuiltIns() {
+        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_BUILT_INS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_BUILT_INS_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeNumericConditions() {
+        val sourcePath = createSourceFile(BasicCompileAndRunControlStructuresIT.NUMERIC_CONDITIONS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunControlStructuresIT.NUMERIC_CONDITIONS_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeSingleAndLongForLoops() {
+        val sourcePath = createSourceFile(BasicCompileAndRunControlStructuresIT.SINGLE_AND_LONG_FOR_LOOPS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunControlStructuresIT.SINGLE_AND_LONG_FOR_LOOPS_OUTPUT)
+    }
+
+    @Test
+    fun shouldOptimizeSingleAndLongFunctions() {
+        val sourcePath = createSourceFile(BasicCompileAndRunUserFunctionsIT.SINGLE_AND_LONG_FUNCTIONS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunUserFunctionsIT.SINGLE_AND_LONG_FUNCTIONS_OUTPUT)
     }
 
     @Test

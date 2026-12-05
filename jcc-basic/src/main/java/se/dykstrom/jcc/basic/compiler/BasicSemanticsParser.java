@@ -42,6 +42,7 @@ import se.dykstrom.jcc.common.ast.MulExpression;
 import se.dykstrom.jcc.common.ast.Node;
 import se.dykstrom.jcc.common.ast.NotEqualExpression;
 import se.dykstrom.jcc.common.ast.NotExpression;
+import se.dykstrom.jcc.common.ast.BitwiseExpression;
 import se.dykstrom.jcc.common.ast.OrExpression;
 import se.dykstrom.jcc.common.ast.PowExpression;
 import se.dykstrom.jcc.common.ast.SubExpression;
@@ -100,6 +101,7 @@ import se.dykstrom.jcc.common.types.Arr;
 import se.dykstrom.jcc.common.types.F32;
 import se.dykstrom.jcc.common.types.F64;
 import se.dykstrom.jcc.common.types.Fun;
+import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.I64;
 import se.dykstrom.jcc.common.types.Identifier;
 import se.dykstrom.jcc.common.types.NamedType;
@@ -129,7 +131,6 @@ import static se.dykstrom.jcc.common.error.Warning.FLOAT_CONVERSION;
 import static se.dykstrom.jcc.common.error.Warning.FOR_COUNTER_CHANGE;
 import static se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE;
 import static se.dykstrom.jcc.common.error.Warning.UNUSED_VARIABLE;
-import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.INTEGER;
 import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.NUMBERS_OR_STRINGS;
 import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.NUMERIC;
 import static se.dykstrom.jcc.common.symbols.Scope.GLOBAL;
@@ -176,15 +177,15 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             entry(SubExpression.class, new Operator("subtract", NUMERIC)),
             entry(MulExpression.class, new Operator("multiply", NUMERIC)),
             entry(DivExpression.class, new Operator("divide", NUMERIC)),
-            entry(IDivExpression.class, new Operator("divide", INTEGER)),
+            entry(IDivExpression.class, new Operator("divide", NUMERIC)),
             entry(ModExpression.class, new Operator("mod", NUMERIC)),
             entry(PowExpression.class, new Operator("exponentiate", NUMERIC)),
-            entry(AndExpression.class, new Operator("bitwise-and", INTEGER)),
-            entry(OrExpression.class, new Operator("bitwise-or", INTEGER)),
-            entry(XorExpression.class, new Operator("bitwise-xor", INTEGER)),
-            entry(EqvExpression.class, new Operator("bitwise-eqv", INTEGER)),
-            entry(ImpExpression.class, new Operator("bitwise-imp", INTEGER)),
-            entry(NotExpression.class, new Operator("bitwise-not", INTEGER)),
+            entry(AndExpression.class, new Operator("bitwise-and", NUMERIC)),
+            entry(OrExpression.class, new Operator("bitwise-or", NUMERIC)),
+            entry(XorExpression.class, new Operator("bitwise-xor", NUMERIC)),
+            entry(EqvExpression.class, new Operator("bitwise-eqv", NUMERIC)),
+            entry(ImpExpression.class, new Operator("bitwise-imp", NUMERIC)),
+            entry(NotExpression.class, new Operator("bitwise-not", NUMERIC)),
             entry(NegateExpression.class, new Operator("negate", NUMERIC)),
             entry(EqualExpression.class, new Operator("compare", NUMBERS_OR_STRINGS)),
             entry(NotEqualExpression.class, new Operator("compare", NUMBERS_OR_STRINGS)),
@@ -342,19 +343,26 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         final var updatedDeclarations = statement.getDeclarations().stream().map(declaration -> {
             // Check identifier
             final var name = declaration.name();
-            final var expression = expression(declaration.expression());
-            final var type = types.getType(expression);
+            final var analysed = expression(declaration.expression());
+            final var expressionType = types.getType(analysed);
 
-            // The type must match the type of the expression
-            final var optionalSpecifiedType = types.getTypeByTypeSpecifier(name);
-            optionalSpecifiedType.ifPresent(specifiedType -> {
-                if (hasInvalidTypeSpecifier(type, specifiedType)) {
+            // A type specifier decides the type, and a numeric value is converted to it, as in an assignment
+            final var specifiedType = types.getTypeByTypeSpecifier(name).orElse(expressionType);
+            final Type type;
+            final Expression expression;
+            if (specifiedType.isNumber() && expressionType.isNumber()) {
+                type = specifiedType;
+                expression = makeCastExplicit(analysed, expressionType, specifiedType);
+            } else {
+                type = expressionType;
+                expression = analysed;
+                if (hasInvalidTypeSpecifier(expressionType, specifiedType)) {
                     String msg = "constant '" + name + "' is defined with type specifier "
                             + types.getTypeName(specifiedType) + " and an expression of type "
-                            + types.getTypeName(type);
-                    reportError(statement.line(), statement.column(), msg, new InvalidTypeException(msg, type));
+                            + types.getTypeName(expressionType);
+                    reportError(statement.line(), statement.column(), msg, new InvalidTypeException(msg, expressionType));
                 }
-            });
+            }
 
             // Check that identifier is not defined in symbol table
             if (symbols.contains(name)) {
@@ -631,7 +639,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     private IfStatement ifStatement(IfStatement statement) {
         Expression expression = expression(statement.getExpression());
         Type type = getType(expression);
-        if (Type.isKnown(type) && !type.equals(I64.INSTANCE)) {
+        if (isNonNumeric(type)) {
             String msg = "expression of type " + types.getTypeName(type) + " not allowed in if statement";
             reportError(expression.line(), expression.column(), msg, new InvalidTypeException(msg, type));
         }
@@ -873,7 +881,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     private WhileStatement whileStatement(WhileStatement statement) {
         Expression expression = expression(statement.getExpression());
         Type type = getType(expression);
-        if (Type.isKnown(type) && !type.equals(I64.INSTANCE)) {
+        if (isNonNumeric(type)) {
             String msg = "expression of type " + types.getTypeName(type) + " not allowed in while statement";
             reportError(expression.line(), expression.column(), msg, new InvalidTypeException(msg, type));
         }
@@ -893,7 +901,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             checkType((BinaryExpression) expression);
             // Division-by-zero is detected on the raw literals, before any cast is inserted
             checkDivisionByZero((BinaryExpression) expression);
-            // Make the implicit integer-to-float promotion of a mixed operand explicit (issue #52)
+            // Make the implicit conversion of the operands explicit (issue #52)
             expression = promoteBinaryOperands((BinaryExpression) expression);
         } else if (expression instanceof FunctionCallExpression functionCallExpression) {
             expression = functionCall(functionCallExpression);
@@ -908,11 +916,21 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         } else if (expression instanceof FloatLiteral floatLiteral) {
             checkFloat(floatLiteral);
         } else if (expression instanceof UnaryExpression unaryExpression) {
-            Expression subExpr = expression(unaryExpression.getExpression());
-            expression = unaryExpression.withExpression(subExpr);
-            checkType((UnaryExpression) expression);
+            expression = unaryExpression(unaryExpression);
         }
         return expression;
+    }
+
+    private Expression unaryExpression(final UnaryExpression expression) {
+        final var subExpr = expression(expression.getExpression());
+        final var analysed = (UnaryExpression) expression.withExpression(subExpr);
+        checkType(analysed);
+        // NOT works on integers, so a float operand is rounded, as in QuickBASIC
+        final var subType = getType(subExpr);
+        if (analysed instanceof NotExpression && subType.isFloat()) {
+            return analysed.withExpression(makeCastExplicit(subExpr, subType, I64.INSTANCE));
+        }
+        return analysed;
     }
 
     /**
@@ -1239,7 +1257,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
 
     private void checkFloat(final FloatLiteral literal) {
         final String value = literal.getValue();
-        final double parsedValue = Double.parseDouble(value);
+        final double parsedValue = (literal.type() instanceof F32) ? Float.parseFloat(value) : Double.parseDouble(value);
         if (Double.isInfinite(parsedValue)) {
             String msg = "float out of range: " + value;
             reportError(literal, msg, new InvalidValueException(msg, value));
@@ -1320,11 +1338,10 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     }
 
     /**
-     * Promotes the operands of a binary expression to a common type by inserting an explicit cast
-     * on the integer operand when the other operand is a float. Mirrors {@code promoteNumeric} in
-     * the type manager, but at the AST level. Mixed integer/float operands are affected, and so are
-     * two integer operands of '/'. Other equal-type, integer-only and string operands are returned
-     * unchanged.
+     * Converts both operands of a numeric binary expression to the type the operator computes in,
+     * by explicit cast nodes. Other operands, such as strings, are returned unchanged.
+     *
+     * @see #operandType(BinaryExpression, Type, Type)
      */
     private Expression promoteBinaryOperands(final BinaryExpression expression) {
         final var leftType = getType(expression.getLeft());
@@ -1332,18 +1349,46 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         if (!(leftType instanceof NumericType && rightType instanceof NumericType)) {
             return expression;
         }
-        if (leftType.isInteger() && rightType.isFloat()) {
-            return expression.withLeft(makeCastExplicit(expression.getLeft(), leftType, F64.INSTANCE));
+        final var type = operandType(expression, leftType, rightType);
+        return expression
+                .withLeft(makeCastExplicit(expression.getLeft(), leftType, type))
+                .withRight(makeCastExplicit(expression.getRight(), rightType, type));
+    }
+
+    /**
+     * Returns the type a numeric binary expression computes in. These are QuickBASIC 4.5's rules,
+     * scaled to JCC's 64-bit INTEGER (see docs/architecture/language-semantics.md):
+     *
+     * <ul>
+     *     <li>{@code \}, MOD and the bitwise operators compute in LONG if both operands are LONG,
+     *     and otherwise in INTEGER. A float operand is rounded to even.</li>
+     *     <li>{@code /} and {@code ^} compute in SINGLE if both operands are SINGLE, and otherwise
+     *     in DOUBLE.</li>
+     *     <li>The other operators compute in the wider integer type if both operands are integers.
+     *     Otherwise, they compute in SINGLE if both operands are SINGLE, and in DOUBLE if not,
+     *     because no SINGLE holds every INTEGER or LONG.</li>
+     * </ul>
+     */
+    private static Type operandType(final BinaryExpression expression, final Type left, final Type right) {
+        if (isIntegerOperator(expression) || (!isFloatOperator(expression) && left.isInteger() && right.isInteger())) {
+            return (left instanceof I32 && right instanceof I32) ? I32.INSTANCE : I64.INSTANCE;
         }
-        if (leftType.isFloat() && rightType.isInteger()) {
-            return expression.withRight(makeCastExplicit(expression.getRight(), rightType, F64.INSTANCE));
-        }
-        // '/' is floating point division in BASIC, so two integer operands are widened too
-        if (leftType.isInteger() && rightType.isInteger() && expression instanceof DivExpression) {
-            return expression
-                    .withLeft(makeCastExplicit(expression.getLeft(), leftType, F64.INSTANCE))
-                    .withRight(makeCastExplicit(expression.getRight(), rightType, F64.INSTANCE));
-        }
-        return expression;
+        return (left instanceof F32 && right instanceof F32) ? F32.INSTANCE : F64.INSTANCE;
+    }
+
+    /**
+     * Returns true if the given operator computes in floats only.
+     */
+    private static boolean isFloatOperator(final BinaryExpression expression) {
+        return expression instanceof DivExpression || expression instanceof PowExpression;
+    }
+
+    /**
+     * Returns true if the given operator computes in integers only.
+     */
+    private static boolean isIntegerOperator(final BinaryExpression expression) {
+        return expression instanceof IDivExpression
+                || expression instanceof ModExpression
+                || expression instanceof BitwiseExpression;
     }
 }

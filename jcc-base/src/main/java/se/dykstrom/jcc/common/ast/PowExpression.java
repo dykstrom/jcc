@@ -17,15 +17,13 @@
 
 package se.dykstrom.jcc.common.ast;
 
-import se.dykstrom.jcc.common.types.F64;
-import se.dykstrom.jcc.common.types.Type;
-
 /**
- * Represents an exponentiation operation.
+ * Represents an exponentiation operation. Its type is the type of its operands, which semantic
+ * analysis makes the same float type.
  *
  * @author Johan Dykstrom
  */
-public class PowExpression extends BinaryExpression implements TypedExpression {
+public class PowExpression extends BinaryExpression {
 
     public PowExpression(final int line, final int column, final Expression left, final Expression right) {
         super(line, column, left, right);
@@ -38,10 +36,5 @@ public class PowExpression extends BinaryExpression implements TypedExpression {
     @Override
     public String toString() {
         return getLeft() + " ^ " + getRight();
-    }
-
-    @Override
-    public Type type() {
-        return F64.INSTANCE;
     }
 }

@@ -281,7 +281,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldNotParseCallWithWrongArgTypes() {
         parseAndExpectException("print abs(\"-1\")", "found no match for function call: abs(string)")
-        parseAndExpectException("print two(\"-1\", 1.0)", "found no match for function call: two(string, double)")
+        parseAndExpectException("print two(\"-1\", 1.0)", "found no match for function call: two(string, single)")
         parseAndExpectException("print sum(1, \"\", 0)", "found no match for function call: sum(integer, string, integer)")
     }
 

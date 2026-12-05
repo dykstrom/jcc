@@ -3,8 +3,10 @@ package se.dykstrom.jcc.basic.compiler
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5
-import se.dykstrom.jcc.basic.BasicTests.Companion.FL_1_2
+import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5_F64
+import se.dykstrom.jcc.basic.BasicTests.Companion.FL_1_2_F64
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0
+import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0_F64
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_F64_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_F64_G
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_I64_A
@@ -51,7 +53,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
         // references JF_SLEEP_F64 directly, so the call is emitted without sleep_F64 being
         // registered in BasicSymbols. SLEEP is compiled but never run by the ITs, because
         // sleep_F64 does not return without a console - see BasicCompileAndRunIT.
-        val result = assembleProgram(cg, listOf(SleepStatement(0, 0, FL_0_5)))
+        val result = assembleProgram(cg, listOf(SleepStatement(0, 0, FL_0_5_F64)))
         assertContains(result, listOf("call void @bas_sleep_f64(double 0.5)"))
     }
 
@@ -91,7 +93,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
 
     @Test
     fun printTwoLiterals() {
-        val result = assembleProgram(cg, listOf(PrintStatement(listOf(IL_5, FL_2_0))))
+        val result = assembleProgram(cg, listOf(PrintStatement(listOf(IL_5, FL_2_0_F64))))
         assertContains(result, listOf("%4 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.F64.nl, i64 5, double 2.0)"))
     }
 
@@ -195,13 +197,13 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     @Test
     fun arithmeticFloatExpressions() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(
-            AddExpression(FL_0_5, FL_1_2),
-            SubExpression(FL_0_5, FL_1_2),
-            MulExpression(FL_0_5, FL_1_2),
-            DivExpression(FL_0_5, FL_1_2),
-            ModExpression(FL_0_5, FL_1_2),
-            PowExpression(FL_0_5, FL_1_2),
-            NegateExpression(AddExpression(FL_0_5, FL_1_2)),
+            AddExpression(FL_0_5_F64, FL_1_2_F64),
+            SubExpression(FL_0_5_F64, FL_1_2_F64),
+            MulExpression(FL_0_5_F64, FL_1_2_F64),
+            DivExpression(FL_0_5_F64, FL_1_2_F64),
+            ModExpression(FL_0_5_F64, FL_1_2_F64),
+            PowExpression(FL_0_5_F64, FL_1_2_F64),
+            NegateExpression(AddExpression(FL_0_5_F64, FL_1_2_F64)),
         ))))
         assertContains(result, listOf(
             "%4 = fadd double 0.5, 1.2",
@@ -245,7 +247,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     @Test
     fun callFunctionCint() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(
-            FunctionCallExpression(BF_CINT_F64.identifier, listOf(FL_0_5), BF_CINT_F64),
+            FunctionCallExpression(BF_CINT_F64.identifier, listOf(FL_0_5_F64), BF_CINT_F64),
         ))))
         assertContains(result, listOf(
             // CINT rounds half-to-even (QuickBASIC 4.5): llvm.roundeven, not llvm.round (issue #52)
@@ -257,10 +259,10 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     @Test
     fun callFunctionSgn() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(
-            FunctionCallExpression(BF_SGN_F64.identifier, listOf(FL_0_5), BF_SGN_F64),
+            FunctionCallExpression(BF_SGN_F64.identifier, listOf(FL_0_5_F64), BF_SGN_F64),
         ))))
         assertContains(result, listOf(
-            // SGN is inlined to (x > 0) - (x < 0), with no call to libjccbas (issue #99)
+            // SGN is inlined to (x > 0) - (x < 0) (issue #99)
             "%4 = fcmp ogt double 0.5, 0.0",
             "%5 = zext i1 %4 to i64",
             "%6 = fcmp olt double 0.5, 0.0",
@@ -270,10 +272,43 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     }
 
     @Test
+    fun callFunctionSgnWithSingleLongAndInteger() {
+        val result = assembleProgram(cg, listOf(PrintStatement(listOf(
+            FunctionCallExpression(BF_SGN_F32.identifier, listOf(FL_0_5), BF_SGN_F32),
+            FunctionCallExpression(BF_SGN_I32.identifier, listOf(IntegerLiteral(0, 0, "5", I32.INSTANCE)), BF_SGN_I32),
+            FunctionCallExpression(BF_SGN_I64.identifier, listOf(IL_5), BF_SGN_I64),
+        ))))
+        assertContains(result, listOf(
+            // A SINGLE compares with a float zero, and a LONG or INTEGER with an integer compare
+            "%4 = fcmp ogt float 0.5, 0.0",
+            "%6 = fcmp olt float 0.5, 0.0",
+            "%9 = icmp sgt i32 5, 0",
+            "%11 = icmp slt i32 5, 0",
+            "%14 = icmp sgt i64 5, 0",
+            "%16 = icmp slt i64 5, 0",
+        ))
+    }
+
+    @Test
+    fun callFunctionClngAndCsng() {
+        val ineSingle = IdentifierNameExpression(0, 0, Identifier("x!", F32.INSTANCE))
+        val result = assembleProgram(cg, listOf(
+            PrintStatement(listOf(FunctionCallExpression(BF_CLNG_F64.identifier, listOf(FL_0_5_F64), BF_CLNG_F64))),
+            AssignStatement(ineSingle, FunctionCallExpression(BF_CSNG_I64.identifier, listOf(IL_5), BF_CSNG_I64)),
+        ))
+        assertContains(result, listOf(
+            // CLNG rounds half-to-even, like CINT, but to a LONG
+            "%4 = call double @llvm.roundeven.f64(double 0.5)",
+            "%5 = fptosi double %4 to i32",
+            "sitofp i64 5 to float",
+        ))
+    }
+
+    @Test
     fun callFunctionIntAndFix() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(
-            FunctionCallExpression(BF_INT_F64.identifier, listOf(FL_0_5), BF_INT_F64),
-            FunctionCallExpression(BF_FIX_F64.identifier, listOf(FL_0_5), BF_FIX_F64),
+            FunctionCallExpression(BF_INT_F64.identifier, listOf(FL_0_5_F64), BF_INT_F64),
+            FunctionCallExpression(BF_FIX_F64.identifier, listOf(FL_0_5_F64), BF_FIX_F64),
         ))))
         assertContains(result, listOf(
             // INT and FIX return a double, as in QuickBASIC 4.5, so no fptosi follows (issue #62)
@@ -359,7 +394,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     fun assignUndefinedVariables() {
         val result = assembleProgram(cg, listOf(
             AssignStatement(INE_I64_A, IL_3),
-            AssignStatement(INE_F64_F, FL_1_2),
+            AssignStatement(INE_F64_F, FL_1_2_F64),
             AssignStatement(INE_STR_S, SL_FOO),
         ))
         assertContains(result, listOf(
@@ -547,7 +582,7 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
 
     @Test
     fun randomizeWithExpression() {
-        val result = assembleProgram(cg, listOf(RandomizeStatement(0, 0, FL_2_0)))
+        val result = assembleProgram(cg, listOf(RandomizeStatement(0, 0, FL_2_0_F64)))
         assertContains(result, listOf("call void @bas_randomize_f64(double 2.0)"))
     }
 

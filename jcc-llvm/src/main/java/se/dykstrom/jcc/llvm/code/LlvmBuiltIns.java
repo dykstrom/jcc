@@ -22,6 +22,7 @@ import se.dykstrom.jcc.common.functions.Function;
 import se.dykstrom.jcc.common.functions.LibraryFunction;
 import se.dykstrom.jcc.common.types.*;
 
+import java.math.RoundingMode;
 import java.util.List;
 
 /**
@@ -84,6 +85,24 @@ public final class LlvmBuiltIns {
     public static final Function LF_MIN_I32_I32 = create(".min", List.of(I32.INSTANCE, I32.INSTANCE), I32.INSTANCE, "llvm.smin.i32");
     public static final Function LF_MIN_I64_I64 = create(".min", List.of(I64.INSTANCE, I64.INSTANCE), I64.INSTANCE, "llvm.smin.i64");
     public static final Function LF_MIN_I128_I128 = create(".min", List.of(I128.INSTANCE, I128.INSTANCE), I128.INSTANCE, "llvm.smin.i128");
+
+    /**
+     * Returns the intrinsic that rounds a float of the given type to an integer value, using the
+     * given rounding mode.
+     *
+     * @throws IllegalArgumentException If there is no intrinsic for the rounding mode.
+     */
+    public static Function round(final RoundingMode mode, final Type type) {
+        final List<Function> f32AndF64 = switch (mode) {
+            case HALF_EVEN -> List.of(LF_ROUNDEVEN_F32, LF_ROUNDEVEN_F64);
+            case HALF_UP -> List.of(LF_ROUND_F32, LF_ROUND_F64);
+            case FLOOR -> List.of(LF_FLOOR_F32, LF_FLOOR_F64);
+            case CEILING -> List.of(LF_CEIL_F32, LF_CEIL_F64);
+            case DOWN -> List.of(LF_TRUNC_F32, LF_TRUNC_F64);
+            default -> throw new IllegalArgumentException("unsupported rounding mode: " + mode);
+        };
+        return f32AndF64.get(type instanceof F32 ? 0 : 1);
+    }
 
     private static LibraryFunction create(final String name, 
                                           final List<Type> argTypes, 

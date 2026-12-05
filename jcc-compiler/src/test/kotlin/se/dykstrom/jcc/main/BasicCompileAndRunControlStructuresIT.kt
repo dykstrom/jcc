@@ -52,6 +52,13 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun whileAndIfWithAnyNumericCondition() {
+        val sourcePath = createSourceFile(NUMERIC_CONDITIONS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(listOf(), NUMERIC_CONDITIONS_OUTPUT)
+    }
+
+    @Test
     fun nestedWhileLoop() {
         val source = listOf(
             "DIM a AS INTEGER, b AS INTEGER",
@@ -247,6 +254,13 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC)
         runAndAssertSuccess(listOf(), listOf("1", "4", "1", "3", "5"))
+    }
+
+    @Test
+    fun forLoopWithSingleAndLongCounters() {
+        val sourcePath = createSourceFile(SINGLE_AND_LONG_FOR_LOOPS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(listOf(), SINGLE_AND_LONG_FOR_LOOPS_OUTPUT)
     }
 
     @Test
@@ -770,6 +784,61 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             listOf(),
             listOf("Error: GOSUB stack underflow (RETURN without GOSUB)", "1"),
             1,
+        )
+    }
+
+    companion object {
+        // A condition of any numeric type is true when it is non-zero, as in QuickBASIC
+        val NUMERIC_CONDITIONS = listOf(
+            "x! = 1.5",
+            "WHILE x!",
+            "  PRINT x!",
+            "  x! = x! - 0.5",
+            "WEND",
+            "n& = 2",
+            "WHILE n&",
+            "  PRINT n&",
+            "  n& = n& - 1",
+            "WEND",
+            "d# = 0.25",
+            "WHILE d#",
+            "  PRINT d#",
+            "  d# = 0",
+            "WEND",
+            "IF 0.5 THEN PRINT \"a\" ELSE PRINT \"b\"",
+            "IF 0.0 THEN PRINT \"c\" ELSE PRINT \"d\"",
+            "IF 0& THEN PRINT \"e\" ELSE PRINT \"f\"",
+            "IF -1& THEN PRINT \"g\"",
+            "IF x! THEN PRINT \"h\" ELSE PRINT \"i\"",
+        )
+        val NUMERIC_CONDITIONS_OUTPUT = listOf(
+            "1.500000", "1.000000", "0.500000",
+            "2", "1",
+            "0.250000",
+            "a", "d", "f", "g", "i",
+        )
+
+        // The bounds and the step are converted to the counter's type, so a LONG counter rounds
+        // 1.5 to 2 and 4.5 to the even 4
+        val SINGLE_AND_LONG_FOR_LOOPS = listOf(
+            "FOR x! = 0 TO 1 STEP 0.25",
+            "  PRINT x!",
+            "NEXT",
+            "FOR x! = 1 TO 0 STEP -0.5",
+            "  PRINT x!",
+            "NEXT x!",
+            "FOR n& = 1 TO 3",
+            "  PRINT n&",
+            "NEXT",
+            "FOR n& = 1.5 TO 4.5 STEP 1.5",
+            "  PRINT n&",
+            "NEXT n&",
+        )
+        val SINGLE_AND_LONG_FOR_LOOPS_OUTPUT = listOf(
+            "0.000000", "0.250000", "0.500000", "0.750000", "1.000000",
+            "1.000000", "0.500000", "0.000000",
+            "1", "2", "3",
+            "2", "4",
         )
     }
 }

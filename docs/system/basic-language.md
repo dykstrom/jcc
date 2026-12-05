@@ -108,8 +108,9 @@ working:
 - **`!` is in `ID`'s suffix position**, next to `%`, `$` and `#`, and in `UNDERSCORE_ID`'s. The
   lexer's longest match then takes `a!` out of `a!=3`, which reads as `a! = 3`, as in
   QuickBASIC: an assignment as a statement, a comparison in an expression. A spaced `a != 3` still
-  lexes `!=` as `BANG_EQ`, and gets the C-style message. A `!=` glued to anything that is not a
-  name, such as `(a)!=3`, gets that message too.
+  lexes `!=` as `BANG_EQ`, and gets the C-style message. A `!=` glued to a closing parenthesis,
+  such as `(a)!=3`, gets that message too. After a number, `1!=3` reads as `1! = 3`, because `!`
+  is a float suffix.
 - **`&` is the token `AMPERSAND`**, which `ident` takes after `ID` through the `typeSuffix`
   rule. Inside `ID`, `&` would take `a&` out of `a&&b` and `a&H10`. As a token the competition
   happens at the `&`, where `&&`, `&H10` and the other radix literals win on length. `a&=3` needs
@@ -189,6 +190,29 @@ bits are refused.
 `visitFactor` folds a unary minus into a literal by flipping the sign in its text, so `-(-5)`
 becomes `5`. The folded text is range-checked later, in semantics. `-&H8000000000000000`
 therefore fails there, and the error names `9223372036854775808`, not the source text.
+
+## A numeric literal gets its type in the visitor
+
+`BasicSyntaxVisitor.visitFloating`, `visitInteger` and `radixLiteral` decide the type of every
+numeric literal, so later passes never look at the source text again. The rules are in
+`docs/languages/basic.md`. Some details are easy to break:
+
+- **`NUMBER` has no suffix.** `ID` and the line numbers use `NUMBER`, so a suffix there would
+  leak into names and labels. A decimal integer with `%` or `&` is the token `SUFFIXED_NUMBER`.
+  `HEXNUMBER` and `OCTNUMBER` take the suffix themselves, and `FLOATSUFFIX` takes `!` and `#`.
+- **The lexer's longest match moves.** `1!=2` now reads as `1! = 2`, as `a!=2` does. `5&&b`
+  lexes as `5&` followed by the binary literal `&b`, which is refused, instead of `5` and `&&`.
+- **A LONG decimal literal is range-checked in semantics, a LONG radix literal in the visitor.**
+  `checkInteger` uses `ExpressionUtils.fits`, which checks the literal's own width, after
+  `visitFactor` has folded a minus sign in. So `-2147483648&` is valid. A radix literal has lost
+  its digits by then, so `radixLiteral` refuses `&H1FFFFFFFF&` itself.
+- **Significant digits are counted on the mantissa text.** `significantDigits` drops the point
+  and the leading zeros. `isInSingleRange` makes a float literal `DOUBLE` when `float` would
+  overflow, or would turn a non-zero value into zero.
+
+The shared test literals `FL_0_5`, `FL_3_14` and the others in `BasicTests` are `SINGLE`, as the
+parser makes them. A code generator test that bypasses semantics and wants `double` IR uses
+`FL_0_5_F64` and its siblings.
 
 ## `Basic.g4` has no semantic predicates
 
@@ -668,9 +692,9 @@ The visitor returns the expression the programmer meant — `EqualExpression`, `
 fine, and returning the real expression is what lets the rest of the program be analysed: several
 wrong operators, and any unrelated mistake, are reported in one compile.
 
-Note that `AND` and `OR` take integer operands, so a reported `&&` or `||` whose operands are not
-integers draws the ordinary type errors on top of the operator message. That is issue #86 item 9's
-cascade, not something this item introduces.
+Note that `AND` and `OR` take numeric operands and round a float to an integer, so a reported `&&`
+or `||` whose operands are strings draws the ordinary type errors on top of the operator message.
+That is issue #86 item 9's cascade, not something this item introduces.
 
 Three details:
 

@@ -65,6 +65,13 @@ class BasicCompileAndRunUserFunctionsIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun callFunctionsWithSingleAndLong() {
+        val sourcePath = createSourceFile(SINGLE_AND_LONG_FUNCTIONS, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(listOf(), SINGLE_AND_LONG_FUNCTIONS_OUTPUT)
+    }
+
+    @Test
     fun functionShouldCallOtherFunction() {
         val source = listOf(
             """
@@ -113,5 +120,23 @@ class BasicCompileAndRunUserFunctionsIT : AbstractIntegrationTests() {
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC)
         runAndAssertSuccess(listOf(), listOf("fooFOO", "barBAR"))
+    }
+
+    companion object {
+        // Arguments and results are converted as in an assignment: FNtwice&(2.5) rounds 2.5 to the
+        // even 2, FNsum& rounds the DOUBLE 3.5 to 4, and FNnarrow! narrows 0.1# to the SINGLE 0.1!
+        val SINGLE_AND_LONG_FUNCTIONS = listOf(
+            "DEF FNhalf!(x!) = x! / 2",
+            "DEF FNtwice&(n&) = n& * 2",
+            "DEF FNsum&(a AS SINGLE, b AS LONG) = a + b",
+            "DEF FNnarrow!(d#) = d#",
+            "PRINT FNhalf!(3)",
+            "PRINT FNhalf!(5&)",
+            "PRINT FNtwice&(21)",
+            "PRINT FNtwice&(2.5)",
+            "PRINT FNsum&(1.5, 2)",
+            "PRINT FNnarrow!(0.1#) = 0.1!",
+        )
+        val SINGLE_AND_LONG_FUNCTIONS_OUTPUT = listOf("1.500000", "2.500000", "42", "4", "4", "-1")
     }
 }

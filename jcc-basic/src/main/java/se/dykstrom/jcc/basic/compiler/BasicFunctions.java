@@ -23,7 +23,9 @@ import se.dykstrom.jcc.basic.ast.expression.SgnExpression;
 import se.dykstrom.jcc.basic.ast.expression.UboundExpression;
 import se.dykstrom.jcc.common.ast.*;
 import se.dykstrom.jcc.common.functions.Function;
+import se.dykstrom.jcc.common.types.F32;
 import se.dykstrom.jcc.common.types.F64;
+import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.I64;
 import se.dykstrom.jcc.common.types.Identifier;
 import se.dykstrom.jcc.llvm.code.LlvmFunctions;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static java.math.RoundingMode.HALF_EVEN;
 import static se.dykstrom.jcc.basic.compiler.BasicSymbols.*;
 import static se.dykstrom.jcc.basic.compiler.LibJccBasBuiltIns.*;
 import static se.dykstrom.jcc.common.functions.LibcBuiltIns.*;
@@ -64,27 +67,34 @@ public final class BasicFunctions implements LlvmFunctions {
     private final Map<Identifier, InlineBuilder> inlineMap = new HashMap<>();
 
     public BasicFunctions() {
+        addToLibraryMap(BF_ABS_F32, LF_ABS_F32);
         addToLibraryMap(BF_ABS_F64, LF_ABS_F64);
+        addToLibraryMap(BF_ATN_F32, LF_ATAN_F32);
         addToLibraryMap(BF_ATN_F64, LF_ATAN_F64);
         addToLibraryMap(BF_CHR_I64, JF_CHR_I64);
         addToLibraryMap(BF_COMMAND, JF_COMMAND);
+        addToLibraryMap(BF_COS_F32, LF_COS_F32);
         addToLibraryMap(BF_COS_F64, LF_COS_F64);
         addToLibraryMap(BF_CSRLIN, JF_CSRLIN);
         addToLibraryMap(BF_CVD_STR, JF_CVD_STR);
         addToLibraryMap(BF_CVI_STR, JF_CVI_STR);
         addToLibraryMap(BF_DATE, JF_DATE);
+        addToLibraryMap(BF_EXP_F32, LF_EXP_F32);
         addToLibraryMap(BF_EXP_F64, LF_EXP_F64);
         // FIX truncates toward zero, INT rounds toward negative infinity. Both return
         // the same type as their argument, as in QuickBASIC 4.5 (issue #62)
+        addToLibraryMap(BF_FIX_F32, LF_TRUNC_F32);
         addToLibraryMap(BF_FIX_F64, LF_TRUNC_F64);
         addToLibraryMap(BF_HEX_I64, JF_HEX_I64);
         addToLibraryMap(BF_INKEY, JF_INKEY);
         addToLibraryMap(BF_INSTR_I64_STR_STR, JF_INSTR_I64_STR_STR);
         addToLibraryMap(BF_INSTR_STR_STR, JF_INSTR_STR_STR);
+        addToLibraryMap(BF_INT_F32, LF_FLOOR_F32);
         addToLibraryMap(BF_INT_F64, LF_FLOOR_F64);
         addToLibraryMap(BF_LCASE_STR, JF_LCASE_STR);
         addToLibraryMap(BF_LEFT_STR_I64, JF_LEFT_STR_I64);
         addToLibraryMap(BF_LEN_STR, CF_STRLEN_STR);
+        addToLibraryMap(BF_LOG_F32, LF_LOG_F32);
         addToLibraryMap(BF_LOG_F64, LF_LOG_F64);
         addToLibraryMap(BF_LTRIM_STR, JF_LTRIM_STR);
         addToLibraryMap(BF_MID_STR_I64, JF_MID_STR_I64);
@@ -97,35 +107,53 @@ public final class BasicFunctions implements LlvmFunctions {
         addToLibraryMap(BF_RND, JF_RND);
         addToLibraryMap(BF_RND_F64, JF_RND_F64);
         addToLibraryMap(BF_RTRIM_STR, JF_RTRIM_STR);
+        addToLibraryMap(BF_SIN_F32, LF_SIN_F32);
         addToLibraryMap(BF_SIN_F64, LF_SIN_F64);
         addToLibraryMap(BF_SPACE_I64, JF_SPACE_I64);
+        addToLibraryMap(BF_SQR_F32, LF_SQRT_F32);
         addToLibraryMap(BF_SQR_F64, LF_SQRT_F64);
         addToLibraryMap(BF_STRING_I64_I64, JF_STRING_I64_I64);
         addToLibraryMap(BF_STRING_I64_STR, JF_STRING_I64_STR);
         addToLibraryMap(BF_STR_F64, JF_STR_F64);
         addToLibraryMap(BF_STR_I64, JF_STR_I64);
+        addToLibraryMap(BF_TAN_F32, LF_TAN_F32);
         addToLibraryMap(BF_TAN_F64, LF_TAN_F64);
         addToLibraryMap(BF_TIME, JF_TIME);
         addToLibraryMap(BF_TIMER, JF_TIMER);
         addToLibraryMap(BF_UCASE_STR, JF_UCASE_STR);
         addToLibraryMap(BF_VAL_STR, CF_ATOF_STR);
 
+        addToInlineMap(BF_ABS_I32, args -> new AbsExpression(args.getFirst(), LF_ABS_I32));
         addToInlineMap(BF_ABS_I64, args -> new AbsExpression(args.getFirst(), LF_ABS_I64));
         addToInlineMap(BF_ASC_STR, args -> new AscExpression(args.getFirst()));
+        addToInlineMap(BF_CDBL_F32, args -> new CastToFloatExpression(args.getFirst(), F64.INSTANCE));
         addToInlineMap(BF_CDBL_F64, List::getFirst); // NOP
         addToInlineMap(BF_CDBL_I64, args -> new CastToFloatExpression(args.getFirst(), F64.INSTANCE));
-        // CINT rounds half-to-even (QuickBASIC 4.5), so use llvm.roundeven, not llvm.round (issue #52)
-        addToInlineMap(BF_CINT_F64, args -> new CastToIntExpression(new RoundExpression(args.getFirst(), LF_ROUNDEVEN_F64), I64.INSTANCE));
+        addToInlineMap(BF_CDBL_I32, args -> new CastToFloatExpression(args.getFirst(), F64.INSTANCE));
+        // CINT rounds half-to-even (QuickBASIC 4.5), not half away from zero (issue #52)
+        addToInlineMap(BF_CINT_F32, args -> new CastToIntExpression(new RoundExpression(args.getFirst(), HALF_EVEN), I64.INSTANCE));
+        addToInlineMap(BF_CINT_F64, args -> new CastToIntExpression(new RoundExpression(args.getFirst(), HALF_EVEN), I64.INSTANCE));
         addToInlineMap(BF_CINT_I64, List::getFirst); // NOP
-        // LBOUND/UBOUND are lowered inline from the array's compile-time metadata; the libjccbas
-        // lbound/ubound symbols are never called, so LibJccBasBuiltIns declares no constants for them.
+        addToInlineMap(BF_CINT_I32, args -> new CastToIntExpression(args.getFirst(), I64.INSTANCE));
+        // CLNG rounds half-to-even like CINT, and narrowing an INTEGER to LONG wraps
+        addToInlineMap(BF_CLNG_F32, args -> new CastToIntExpression(new RoundExpression(args.getFirst(), HALF_EVEN), I32.INSTANCE));
+        addToInlineMap(BF_CLNG_F64, args -> new CastToIntExpression(new RoundExpression(args.getFirst(), HALF_EVEN), I32.INSTANCE));
+        addToInlineMap(BF_CLNG_I32, List::getFirst); // NOP
+        addToInlineMap(BF_CLNG_I64, args -> new CastToIntExpression(args.getFirst(), I32.INSTANCE));
+        addToInlineMap(BF_CSNG_F32, List::getFirst); // NOP
+        addToInlineMap(BF_CSNG_F64, args -> new CastToFloatExpression(args.getFirst(), F32.INSTANCE));
+        addToInlineMap(BF_CSNG_I32, args -> new CastToFloatExpression(args.getFirst(), F32.INSTANCE));
+        addToInlineMap(BF_CSNG_I64, args -> new CastToFloatExpression(args.getFirst(), F32.INSTANCE));
+        // LBOUND/UBOUND are lowered inline from the array's compile-time metadata
         addToInlineMap(BF_LBOUND_ARR, args -> new LboundExpression((IdentifierExpression) args.getFirst()));
         addToInlineMap(BF_LBOUND_ARR_I64, args -> new LboundExpression((IdentifierExpression) args.getFirst()));
         addToInlineMap(BF_UBOUND_ARR, args -> new UboundExpression((IdentifierExpression) args.getFirst(), IntegerLiteral.ONE));
         addToInlineMap(BF_UBOUND_ARR_I64, args -> new UboundExpression((IdentifierExpression) args.getFirst(), args.get(1)));
-        // SGN is (x > 0) - (x < 0): two compares and a subtract, so the libjccbas sgn symbol
-        // is never called. SgnExpression exists to evaluate the argument once (issue #99).
+        // SGN is (x > 0) - (x < 0). SgnExpression exists to evaluate the argument once (issue #99).
         addToInlineMap(BF_SGN_F64, args -> new SgnExpression(args.getFirst()));
+        addToInlineMap(BF_SGN_F32, args -> new SgnExpression(args.getFirst()));
+        addToInlineMap(BF_SGN_I32, args -> new SgnExpression(args.getFirst()));
+        addToInlineMap(BF_SGN_I64, args -> new SgnExpression(args.getFirst()));
     }
 
     @Override

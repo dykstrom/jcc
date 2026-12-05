@@ -142,7 +142,7 @@ The reason for each kind of cell:
 
 ### Program and output files
 
-`qb45-numeric-types/` holds the program, its output and the run script. They are deleted once ticket 005 has used them, as the files of the last spike were. A later question about QuickBASIC's numeric types can reuse them until then.
+`qb45-numeric-types/` held the program, its output and the run script. They were deleted when ticket 005 shipped, together with tickets 004 and 007, as the files of the last spike were. Git history still has them.
 
 QuickBASIC's `PRINT` showed two oddities, which matter only for a later `PRINT` format issue: `20000# + 20000#` printed `40000.00000000001`, and `3 ^ 10` with a `DOUBLE` result printed `59049.00000000003`.
 

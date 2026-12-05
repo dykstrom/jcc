@@ -258,7 +258,7 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
                 "0.200000",
                 "56.000000",
                 "0.500000",
-                "1.000000",
+                "1",
                 "64.000000",
                 "-56.000000",
             ),
@@ -293,6 +293,26 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
     @Test
     fun shouldAssignAndPrintSingleAndLong() {
         compileAndRun(BASIC, SINGLE_AND_LONG_ASSIGNMENTS, SINGLE_AND_LONG_OUTPUT)
+    }
+
+    @Test
+    fun shouldPrintSingleAndLongLiterals() {
+        compileAndRun(BASIC, SINGLE_AND_LONG_LITERALS, SINGLE_AND_LONG_LITERALS_OUTPUT)
+    }
+
+    @Test
+    fun shouldComputeOperatorsInQuickBasicTypes() {
+        compileAndRun(BASIC, SINGLE_AND_LONG_OPERATORS, SINGLE_AND_LONG_OPERATORS_OUTPUT)
+    }
+
+    @Test
+    fun shouldDefineSingleAndLongConstants() {
+        compileAndRun(BASIC, SINGLE_AND_LONG_CONSTANTS, SINGLE_AND_LONG_CONSTANTS_OUTPUT)
+    }
+
+    @Test
+    fun shouldCallBuiltInsWithSingleAndLong() {
+        compileAndRun(BASIC, SINGLE_AND_LONG_BUILT_INS, SINGLE_AND_LONG_BUILT_INS_OUTPUT)
     }
 
     @Test
@@ -1104,6 +1124,115 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
             "-7",
             "1.500000",
             "-3",
+        )
+
+        /** Typed literals, run at -O0 here and at -O1 in [BasicCompileAndRunOptimizationIT]. */
+        val SINGLE_AND_LONG_LITERALS = listOf(
+            "PRINT 100000&",
+            "PRINT -2147483648&",
+            "PRINT &HFF&",
+            "PRINT &HFFFFFFFF&",       // a 32-bit bit pattern
+            "PRINT 16777217!",         // 2^24 + 1 is not a single
+            "PRINT 123456.7",          // 7 digits: SINGLE
+            "PRINT 1234567.8",         // 8 digits: DOUBLE
+            "PRINT 7.5D1",             // D exponent: DOUBLE
+            "PRINT 0.1 + 0.2 = 0.3",   // true in SINGLE
+            "PRINT 0.1# + 0.2# = 0.3#", // false in DOUBLE
+        )
+
+        val SINGLE_AND_LONG_LITERALS_OUTPUT = listOf(
+            "100000",
+            "-2147483648",
+            "255",
+            "-1",
+            "16777216.000000",
+            "123456.703125",
+            "1234567.800000",
+            "75.000000",
+            "-1",
+            "0",
+        )
+
+        /** Operators with SINGLE and LONG operands, run at -O0 here and at -O1 in [BasicCompileAndRunOptimizationIT]. */
+        val SINGLE_AND_LONG_OPERATORS = listOf(
+            "x! = 16777216 : y! = 1 : n& = 2147483647 : m& = 70000",
+            "PRINT x! + y!",           // SINGLE + SINGLE is SINGLE
+            "PRINT x! + 1",            // SINGLE + INTEGER is DOUBLE
+            "PRINT 16777216! + 1!",
+            "PRINT n& + 1&",           // LONG + LONG wraps at 32 bits
+            "PRINT 2147483647& + 1&",
+            "PRINT m& * m&",
+            "PRINT m& * 70000",        // LONG * INTEGER is INTEGER
+            "PRINT 7.5 MOD 2",         // float operands round to even
+            "PRINT 2.5 \\ 1",
+            "PRINT 3.5 AND 7",
+            "PRINT NOT 0.4",
+            "PRINT -7& MOD 3&",
+            "PRINT 2 ^ 10",
+            "PRINT 1.5 ^ 2",
+            "PRINT 1 / 4",
+            "PRINT n& < 2147483648",   // LONG and INTEGER compare as INTEGER
+        )
+
+        val SINGLE_AND_LONG_OPERATORS_OUTPUT = listOf(
+            "16777216.000000",
+            "16777217.000000",
+            "16777216.000000",
+            "-2147483648",
+            "-2147483648",
+            "605032704",
+            "4900000000",
+            "0",
+            "2",
+            "4",
+            "-1",
+            "-1",
+            "1024.000000",
+            "2.250000",
+            "0.250000",
+            "-1",
+        )
+
+        /** Constants of SINGLE and LONG type, run at -O0 here and at -O1 in [BasicCompileAndRunOptimizationIT]. */
+        val SINGLE_AND_LONG_CONSTANTS = listOf(
+            "CONST N& = 5, H& = 2.5, BIG& = 2147483648, S! = 3, PI# = 3.14159, L = 70000&",
+            "PRINT N&; \" \"; H&; \" \"; BIG&; \" \"; L",
+            "PRINT S!",
+            "PRINT PI#",               // the DOUBLE holds the SINGLE value of 3.14159
+            "PRINT N& * 1000000000&",  // LONG * LONG wraps
+        )
+
+        val SINGLE_AND_LONG_CONSTANTS_OUTPUT = listOf(
+            "5 2 -2147483648 70000",
+            "3.000000",
+            "3.141590",
+            "705032704",
+        )
+
+        /** Built-ins with SINGLE and LONG arguments, run at -O0 here and at -O1 in [BasicCompileAndRunOptimizationIT]. */
+        val SINGLE_AND_LONG_BUILT_INS = listOf(
+            "x! = -2.5 : n& = -7",
+            "PRINT abs(x!); \" \"; abs(n&)",
+            "PRINT sgn(x!); \" \"; sgn(n&); \" \"; sgn(0&)",
+            "PRINT cint(x!); \" \"; clng(2.5); \" \"; clng(3.5!); \" \"; clng(&HFFFFFFFF)",
+            "PRINT csng(16777217); \" \"; cdbl(n&)",
+            "PRINT int(x!); \" \"; fix(x!)",
+            "PRINT sqr(16!); \" \"; sqr(4)",
+            "PRINT sin(0!); \" \"; cos(0!); \" \"; tan(0!); \" \"; atn(0!); \" \"; exp(0!); \" \"; log(1!)",
+            "PRINT str$(1.5); str$(n&)",
+            "RANDOMIZE 5&",
+            "RANDOMIZE 1.5!",
+        )
+
+        val SINGLE_AND_LONG_BUILT_INS_OUTPUT = listOf(
+            "2.500000 7",
+            "-1 -1 0",
+            "-2 2 4 -1",
+            "16777216.000000 -7.000000",
+            "-3.000000 -2.000000",
+            "4.000000 2.000000",
+            "0.000000 1.000000 0.000000 0.000000 1.000000 0.000000",
+            " 1.500000-7",
         )
     }
 }

@@ -71,7 +71,7 @@ public class BasicAstOptimizer implements AstOptimizer {
     }
 
     /**
-     * Replaces the condition 'x != 0' with just 'x', because a BASIC condition is an integer that is
+     * Replaces the condition 'x != 0' with just 'x', because a BASIC condition is a number that is
      * true when non-zero.
      */
     private static Expression condition(final Expression expression) {

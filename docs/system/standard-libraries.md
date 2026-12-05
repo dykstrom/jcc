@@ -103,7 +103,7 @@ program can name them. The code generators hold the constants directly, and the 
 collects its `declare` lines from the emitted calls
 (`AbstractLlvmCodeGenerator.getCalledFunctions`), not from the symbol table.
 
-**A new overload can make an existing call ambiguous.** Overload resolution picks the
+**A new overload can make an existing call ambiguous.** In COL, overload resolution picks the
 candidate that needs the fewest casts, and a tie is an error. Adding `string(i128)` made
 `string(x)` on an `i32` a tie between the `i64` and `i128` overloads. Add an overload
 for the narrower type too, and map it with `addToInlineMap` to a call of the wider

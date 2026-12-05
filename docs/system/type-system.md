@@ -23,15 +23,19 @@ There is one cast node per category, `CastToIntExpression` and `CastToFloatExpre
 | `F64` / `F32` | `F32` / `F64` | `CastToFloatExpression` (`fptrunc` / `fpext`) |
 | `I64` / `I32` | `I32` / `I64` | `CastToIntExpression` (`trunc`, which wraps / `sext`) |
 
-The `RoundExpression` calls `LF_ROUNDEVEN_F32` for an `F32` source and `LF_ROUNDEVEN_F64` for an `F64` source, because a `RoundExpression` has the type of its operand. BASIC rounds where COL's bare cast truncates. Code generation only lowers the cast it sees.
+The `RoundExpression` holds the rounding mode `HALF_EVEN`, not a function. `RoundCodeGenerator` picks the intrinsic from the mode and the operand type with `LlvmBuiltIns.round`, here `llvm.roundeven.f32` or `llvm.roundeven.f64`, because a `RoundExpression` has the type of its operand. BASIC rounds where COL's bare cast truncates. Code generation only lowers the cast it sees.
 
 `BasicSemanticsParser.printStatement` widens an `F32` expression to `F64`, because `printf` is variadic and takes a `double`. An `I32` needs nothing, since its format is `%d`.
 
 BASIC's `INTEGER` is `I64` and its `LONG` is `I32`, so a `LONG` is narrower than an `INTEGER`. `SINGLE` is `F32` and `DOUBLE` is `F64`.
 
-Binary-expression result type (`AbstractTypeManager.binaryExpression`): int op int → the larger integer type; float op float → the larger float type; mixed int/float → `F64`; `Str + Str` → `Str`. Division (`/`) follows the same rules, so `f32 / f32` is `F32`, and the type manager types `i64 / i64` as `I64`. Neither language leaves two integer operands under a `/`. BASIC's `/` is floating point division, so `BasicSemanticsParser.promoteBinaryOperands` widens both integer operands to `F64`. COL accepts only float operands for `/`.
+Binary-expression result type (`AbstractTypeManager.binaryExpression`): int op int → the larger integer type; float op float → the larger float type; mixed int/float → `F64`; `Str + Str` → `Str`. Division (`/`) follows the same rules, so `f32 / f32` is `F32`, and the type manager types `i64 / i64` as `I64`. Neither language leaves two integer operands under a `/`. COL accepts only float operands for `/`.
+
+BASIC never relies on the mixed cases. `BasicSemanticsParser.promoteBinaryOperands` casts both operands of every numeric binary expression to the type `operandType` picks for the operator, using `BasicTypeManager.castTo`, so the type manager always sees two operands of one type. The rules are QuickBASIC's scaled to a 64-bit `INTEGER`, and `docs/languages/basic.md` lists them. `PowExpression` is not a `TypedExpression`, so `x! ^ y!` is `F32` and `PowCodeGenerator` calls `llvm.pow.f32`. A `NOT` with a float operand gets its cast in `BasicSemanticsParser.unaryExpression`.
 
 `ColTypeManager` returns `Unknown` for an arithmetic expression with an integer and a float operand, and for `/` with two integer operands. COL rejects both, and `BinarySemanticsParser` has already reported them. A type would make the declaration or the expression around them report a second error.
+
+Overload resolution adds up a cost per argument cast, from the protected hook `AbstractTypeManager.castCost`, and picks the cheapest overload. A tie is ambiguous. The default cost is 1, which counts casts, and COL keeps it. `BasicTypeManager` overrides it, because any BASIC number converts to any other, so counting casts made `str$(x!)` ambiguous. From cheapest: a wider type of the same kind (1), an integer to `F64` (2), an integer to `F32` (3), a narrower type of the same kind (4), and a float to an integer (5).
 
 Assignability (`isAssignableFrom`) is language-specific: `BasicTypeManager` allows any numeric ↔ numeric; `ColTypeManager` allows integer and float widening (and exact match otherwise); `DefaultTypeManager`/`AssembunnyTypeManager` return `true` (permissive).
 
@@ -84,7 +88,7 @@ An opaque type over `string` gets no `OpaqueStringFunction`. Its unwrap conversi
 
 ## Function overloads
 
-Stored in `SymbolTable.functions` as `Map<String, List<Info>>` (name → overloads). The `Fun` type carries `argTypes` + `returnType` with structural equality. `AbstractTypeManager.resolveFunction` tries an exact match first, then ranks candidates by number of casts needed (via `isAssignableFrom`) and picks the cheapest; a tie throws `AmbiguousException`.
+Stored in `SymbolTable.functions` as `Map<String, List<Info>>` (name → overloads). The `Fun` type carries `argTypes` + `returnType` with structural equality. `AbstractTypeManager.resolveFunction` tries an exact match first. It then adds up the `castCost` of each cast a candidate needs (via `isAssignableFrom`) and picks the cheapest. A tie throws `AmbiguousException`. The costs are in the overload paragraph above.
 
 ## Known inconsistency
 

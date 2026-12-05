@@ -801,6 +801,23 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
             "integer out of range: &O2000000000000000000000")
     }
 
+    @Test
+    fun shouldReportLongRadixLiteralOutOfRange() {
+        // With the '&' suffix, the digits must fit in 32 bits
+        val errors = parseCollectingErrors("PRINT &H1FFFFFFFF&\n")
+        assertLines(errors, 1)
+        assertMessageContains(errors, "integer out of range: &H1FFFFFFFF&")
+        assertMessageContains(parseCollectingErrors("PRINT &O40000000000&\n"), "integer out of range: &O40000000000&")
+    }
+
+    @Test
+    fun shouldReportFloatLiteralWithDoubleExponentAndSingleSuffix() {
+        val errors = parseCollectingErrors("PRINT 1D2!\n")
+        assertLines(errors, 1)
+        assertEquals(6, errors[0].column())
+        assertMessageContains(errors, "literal '1D2!' has both a 'D' exponent, which makes it DOUBLE, and the '!' suffix")
+    }
+
     // Unterminated strings:
 
     @Test

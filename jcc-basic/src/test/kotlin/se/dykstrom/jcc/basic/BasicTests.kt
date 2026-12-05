@@ -17,11 +17,7 @@
 
 package se.dykstrom.jcc.basic
 
-import org.antlr.v4.runtime.BaseErrorListener
-import org.antlr.v4.runtime.CharStreams
-import org.antlr.v4.runtime.CommonTokenStream
-import org.antlr.v4.runtime.RecognitionException
-import org.antlr.v4.runtime.Recognizer
+import org.antlr.v4.runtime.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import se.dykstrom.jcc.antlr4.Antlr4Utils
@@ -31,7 +27,7 @@ import se.dykstrom.jcc.basic.compiler.BasicParser
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.error.CompilationError
 import se.dykstrom.jcc.common.types.*
-import se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64
+import java.math.RoundingMode.HALF_EVEN
 
 class BasicTests {
 
@@ -95,17 +91,22 @@ class BasicTests {
          * rounds half-to-even (QuickBASIC 4.5), mirroring BasicSemanticsParser.makeCastExplicit.
          */
         fun castToInt(expression: Expression): Expression =
-            CastToIntExpression(0, 0, RoundExpression(expression, LF_ROUNDEVEN_F64), I64.INSTANCE)
+            CastToIntExpression(0, 0, RoundExpression(expression, HALF_EVEN), I64.INSTANCE)
 
         // Literals
-        val FL_0_3 = FloatLiteral(0, 0, "0.3")
-        val FL_1_0 = FloatLiteral(0, 0, "1.0")
-        val FL_0_5 = FloatLiteral(0, 0, "0.5")
-        val FL_1_2 = FloatLiteral(0, 0, "1.2")
-        val FL_2_0 = FloatLiteral(0, 0, "2.0")
-        val FL_3_14 = FloatLiteral(0, 0, "3.14")
-        val FL_7_5_E10 = FloatLiteral(0, 0, "7.5e+10")
-        val FL_M_3_14 = FloatLiteral(0, 0, "-3.14")
+        val FL_0_3 = FloatLiteral(0, 0, "0.3", F32.INSTANCE)
+        val FL_1_0 = FloatLiteral(0, 0, "1.0", F32.INSTANCE)
+        val FL_0_5 = FloatLiteral(0, 0, "0.5", F32.INSTANCE)
+        val FL_1_2 = FloatLiteral(0, 0, "1.2", F32.INSTANCE)
+        val FL_2_0 = FloatLiteral(0, 0, "2.0", F32.INSTANCE)
+        val FL_3_14 = FloatLiteral(0, 0, "3.14", F32.INSTANCE)
+        val FL_7_5_E10 = FloatLiteral(0, 0, "7.5e+10", F32.INSTANCE)
+        val FL_M_3_14 = FloatLiteral(0, 0, "-3.14", F32.INSTANCE)
+
+        // DOUBLE literals, for code generator tests that bypass semantic analysis
+        val FL_0_5_F64 = FloatLiteral(0, 0, "0.5", F64.INSTANCE)
+        val FL_1_2_F64 = FloatLiteral(0, 0, "1.2", F64.INSTANCE)
+        val FL_2_0_F64 = FloatLiteral(0, 0, "2.0", F64.INSTANCE)
 
         val IL_0 = IntegerLiteral(0, 0, "0")
         val IL_1 = IntegerLiteral(0, 0, "1")

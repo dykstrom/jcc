@@ -2,6 +2,7 @@ package se.dykstrom.jcc.basic.compiler
 
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5
+import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5_F64
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
@@ -9,6 +10,7 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.ast.statement.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.ast.BooleanLiteral.FALSE
+import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.utils.FormatUtils.EOL
 
 internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGeneratorTests() {
@@ -30,7 +32,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
     @Test
     fun whileLoopWithFloatCondition() {
         val result = assembleProgram(cg, listOf(
-            WhileStatement(FL_0_5, listOf(PrintStatement(listOf(IL_3))))
+            WhileStatement(FL_0_5_F64, listOf(PrintStatement(listOf(IL_3))))
         ))
         assertContains(result, listOf(
             "%4 = fcmp one double 0.5, 0.0",
@@ -38,9 +40,29 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
     }
 
     @Test
+    fun whileLoopWithSingleCondition() {
+        val result = assembleProgram(cg, listOf(
+            WhileStatement(FL_0_5, listOf(PrintStatement(listOf(IL_3))))
+        ))
+        assertContains(result, listOf(
+            "%4 = fcmp one float 0.5, 0.0",
+        ))
+    }
+
+    @Test
+    fun whileLoopWithLongCondition() {
+        val result = assembleProgram(cg, listOf(
+            WhileStatement(IntegerLiteral(0, 0, "5", I32.INSTANCE), listOf(PrintStatement(listOf(IL_3))))
+        ))
+        assertContains(result, listOf(
+            "%4 = icmp ne i32 5, 0",
+        ))
+    }
+
+    @Test
     fun nestedWhileLoops() {
         val result = assembleProgram(cg, listOf(
-            WhileStatement(FL_0_5, listOf(
+            WhileStatement(FL_0_5_F64, listOf(
                 WhileStatement(IL_5, listOf(
                     PrintStatement(listOf(IL_3))
                 ))

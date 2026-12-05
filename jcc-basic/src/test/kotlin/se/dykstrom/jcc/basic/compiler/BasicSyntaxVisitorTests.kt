@@ -53,6 +53,7 @@ import se.dykstrom.jcc.common.symbols.Scope.GLOBAL
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I32
+import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.NamedType
 import se.dykstrom.jcc.common.utils.FormatUtils.EOL
@@ -707,10 +708,29 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun testInteger() = testPrintOneExpression("3", IL_3)
 
     @Test
+    fun shouldTypeIntegerLiteralsBySuffix() {
+        testPrintOneExpression("3%", IL_3)
+        testPrintOneExpression("70000&", IntegerLiteral(0, 0, "70000", I32.INSTANCE))
+        testPrintOneExpression("-5&", IntegerLiteral(0, 0, "-5", I32.INSTANCE))
+        // An unsuffixed literal stays INTEGER, even if it fits in a LONG
+        testPrintOneExpression("70000", IntegerLiteral(0, 0, "70000", I64.INSTANCE))
+    }
+
+    @Test
     fun testHexadecimalInteger() = testPrintOneExpression("&HFF", IL_255)
 
     @Test
     fun testOctalInteger() = testPrintOneExpression("&O12", IL_10)
+
+    @Test
+    fun shouldTypeRadixLiteralsBySuffix() {
+        testPrintOneExpression("&HFF%", IL_255)
+        testPrintOneExpression("&HFF&", IntegerLiteral(0, 0, 255, I32.INSTANCE))
+        testPrintOneExpression("&O17&", IntegerLiteral(0, 0, 15, I32.INSTANCE))
+        // With the '&' suffix, the digits are a 32-bit two's complement bit pattern
+        testPrintOneExpression("&HFFFFFFFF&", IntegerLiteral(0, 0, -1, I32.INSTANCE))
+        testPrintOneExpression("&H80000000&", IntegerLiteral(0, 0, Int.MIN_VALUE.toLong(), I32.INSTANCE))
+    }
 
     @Test
     fun testLowerCaseRadixIntegers() {
@@ -739,7 +759,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         testPrintOneExpression("-(-5)", IntegerLiteral(0, 0, 5))
         testPrintOneExpression("- -5", IntegerLiteral(0, 0, 5))
         testPrintOneExpression("-&HFFFFFFFFFFFFFFFF", IL_1)
-        testPrintOneExpression("-(-1.5)", FloatLiteral(0, 0, "1.5"))
+        testPrintOneExpression("-(-1.5)", FloatLiteral(0, 0, "1.5", F32.INSTANCE))
     }
 
     @Test
@@ -747,17 +767,43 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         testPrintOneExpression("1.2", FL_1_2)
         testPrintOneExpression(".3", FL_0_3)
         testPrintOneExpression("0.3", FL_0_3)
-        testPrintOneExpression("17.", FloatLiteral(0, 0, "17.0"))
-        testPrintOneExpression("-17.5", FloatLiteral(0, 0, "-17.5"))
+        testPrintOneExpression("17.", FloatLiteral(0, 0, "17.0", F32.INSTANCE))
+        testPrintOneExpression("-17.5", FloatLiteral(0, 0, "-17.5", F32.INSTANCE))
 
         testPrintOneExpression("7.5e+10", FL_7_5_E10)
-        testPrintOneExpression("7.5d10", FL_7_5_E10)
-        testPrintOneExpression("7.5D+10", FL_7_5_E10)
         testPrintOneExpression("7.5E10", FL_7_5_E10)
+        // A D exponent makes a DOUBLE
+        testPrintOneExpression("7.5d10", FL_7_5_E10.withType(F64.INSTANCE))
+        testPrintOneExpression("7.5D+10", FL_7_5_E10.withType(F64.INSTANCE))
 
-        testPrintOneExpression("1.2#", FL_1_2)
-        testPrintOneExpression(".3#", FL_0_3)
-        testPrintOneExpression("7.5e10#", FL_7_5_E10)
+        testPrintOneExpression("1.2#", FL_1_2.withType(F64.INSTANCE))
+        testPrintOneExpression(".3#", FL_0_3.withType(F64.INSTANCE))
+        testPrintOneExpression("7.5e10#", FL_7_5_E10.withType(F64.INSTANCE))
+    }
+
+    @Test
+    fun shouldTypeFloatLiteralsBySignificantDigits() {
+        testPrintOneExpression("1.234567", FloatLiteral(0, 0, "1.234567", F32.INSTANCE))
+        testPrintOneExpression("1.2345678", FloatLiteral(0, 0, "1.2345678", F64.INSTANCE))
+        testPrintOneExpression("12345678.", FloatLiteral(0, 0, "12345678.0", F64.INSTANCE))
+        // Leading zeros are not significant, trailing zeros are
+        testPrintOneExpression("0.0001234567", FloatLiteral(0, 0, "0.0001234567", F32.INSTANCE))
+        testPrintOneExpression("1.0000000", FloatLiteral(0, 0, "1.0000000", F64.INSTANCE))
+    }
+
+    @Test
+    fun shouldTypeFloatLiteralsWithBangAsSingle() {
+        testPrintOneExpression("1.5!", FloatLiteral(0, 0, "1.5", F32.INSTANCE))
+        testPrintOneExpression("3!", FloatLiteral(0, 0, "3.0", F32.INSTANCE))
+        testPrintOneExpression("1.23456789!", FloatLiteral(0, 0, "1.23456789", F32.INSTANCE))
+        testPrintOneExpression("1E5!", FloatLiteral(0, 0, "1.0e+5", F32.INSTANCE))
+    }
+
+    @Test
+    fun shouldTypeFloatLiteralsOutsideSingleRangeAsDouble() {
+        testPrintOneExpression("1E39", FloatLiteral(0, 0, "1.0e+39", F64.INSTANCE))
+        testPrintOneExpression("1E-50", FloatLiteral(0, 0, "1.0e-50", F64.INSTANCE))
+        testPrintOneExpression("0.0", FloatLiteral(0, 0, "0.0", F32.INSTANCE))
     }
 
     @Test

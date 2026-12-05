@@ -560,6 +560,7 @@ integer
    : HEXNUMBER
    | OCTNUMBER
    | NUMBER
+   | SUFFIXED_NUMBER
    | MALFORMED_RADIXNUMBER
    ;
 
@@ -887,14 +888,23 @@ NUMBER
    ;
 
 /*
+ * A decimal integer with the '%' or '&' suffix. NUMBER stays without a suffix, because ID and the
+ * line numbers use it.
+ */
+SUFFIXED_NUMBER
+   : NUMBER (PERCENT | AMPERSAND)
+   ;
+
+/*
  * The radix letter and the hexadecimal digits are case insensitive, as in QuickBASIC.
+ * The '&' suffix makes the digits a 32-bit LONG.
  */
 HEXNUMBER
-   : AMPERSAND [Hh] [0-9A-Fa-f]+
+   : AMPERSAND [Hh] [0-9A-Fa-f]+ (PERCENT | AMPERSAND)?
    ;
 
 OCTNUMBER
-   : AMPERSAND [Oo] [0-7]+
+   : AMPERSAND [Oo] [0-7]+ (PERCENT | AMPERSAND)?
    ;
 
 /*
@@ -932,6 +942,7 @@ SIGN
 fragment
 FLOATSUFFIX
    : HASH
+   | BANG
    ;
 
 LETTERS

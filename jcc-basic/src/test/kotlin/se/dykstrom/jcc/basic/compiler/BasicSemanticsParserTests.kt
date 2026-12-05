@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0
+import se.dykstrom.jcc.basic.BasicTests.Companion.castToInt
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
@@ -29,7 +30,9 @@ import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.error.InvalidValueException
 import se.dykstrom.jcc.common.error.SemanticsException
 import se.dykstrom.jcc.common.error.Warning.*
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Str
 import se.dykstrom.jcc.common.types.Type
@@ -114,6 +117,20 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         parse("print 0.33# * 3.0")
         parse("print 5.3 MOD 4.0")
         parse("print 5.3 ^ 4.0")
+    }
+
+    @Test
+    fun shouldPrintLongAndSingleLiterals() {
+        parse("print -2147483648&")
+        parse("print 2147483647&")
+        parse("print 3.4028234E38!")
+    }
+
+    @Test
+    fun shouldNotParseLiteralsOutOfRange() {
+        parseAndExpectException("print 2147483648&", "integer out of range: 2147483648")
+        parseAndExpectException("print -2147483649&", "integer out of range: -2147483649")
+        parseAndExpectException("print 1E39!", "float out of range: 1.0e+39")
     }
 
     @Test
@@ -646,9 +663,10 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         val assignStatement = labelledStatement.statement() as AssignStatement
         val lhsExpression = assignStatement.lhsExpression as IdentifierNameExpression
         assertEquals(INE_F64_F, lhsExpression)
-        val rhsExpression = assignStatement.rhsExpression as ModExpression
-        assertEquals(FL_3_14, rhsExpression.left)
-        assertEquals(FL_2_0, rhsExpression.right)
+        // MOD rounds its float operands to INTEGER, and the result is converted to DOUBLE
+        val rhsExpression = (assignStatement.rhsExpression as CastToFloatExpression).expression as ModExpression
+        assertEquals(castToInt(FL_3_14), rhsExpression.left)
+        assertEquals(castToInt(FL_2_0), rhsExpression.right)
     }
 
     @Test
@@ -711,8 +729,42 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         parse("CONST foo = 1.0, bar = foo + 1")
 
         // Then
-        assertConstant("foo", F64.INSTANCE, "1.0")
+        assertConstant("foo", F32.INSTANCE, "1.0")
+        // SINGLE + INTEGER is DOUBLE
         assertConstant("bar", F64.INSTANCE, "2.0")
+    }
+
+    @Test
+    fun shouldParseConstAssignmentFromTypedLiterals() {
+        // When
+        parse("CONST a = 1.5, b = 70000&, c = 1.5#")
+
+        // Then
+        assertConstant("a", F32.INSTANCE, "1.5")
+        assertConstant("b", I32.INSTANCE, "70000")
+        assertConstant("c", F64.INSTANCE, "1.5")
+    }
+
+    @Test
+    fun shouldConvertConstValueToTypeSpecifier() {
+        // When
+        parse("CONST n& = 5, h& = 2.5, s! = 3, pi# = 3.14159, big& = 2147483648")
+
+        // Then
+        assertConstant("n&", I32.INSTANCE, "5")
+        // Rounded to even, as in an assignment
+        assertConstant("h&", I32.INSTANCE, "2")
+        assertConstant("s!", F32.INSTANCE, "3.0")
+        // 3.14159 is a SINGLE, so the DOUBLE holds the SINGLE's value
+        assertConstant("pi#", F64.INSTANCE, "3.141590118408203")
+        // Narrowing to LONG wraps
+        assertConstant("big&", I32.INSTANCE, "-2147483648")
+    }
+
+    @Test
+    fun shouldNotConvertConstValueBetweenStringAndNumber() {
+        parseAndExpectException("CONST s$ = 5", "constant 's$' is defined with type specifier string and an expression of type integer")
+        parseAndExpectException("CONST n& = \"5\"", "constant 'n&' is defined with type specifier long and an expression of type string")
     }
 
     @Test
@@ -847,6 +899,14 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun shouldParseIfWithAnyNumericCondition() {
+        parse("if 0.5 then print 1")
+        parse("if 2.5# then print 1")
+        parse("if 7& then print 1")
+        parse("x! = 1" + EOL + "if x! then print x!")
+    }
+
+    @Test
     fun shouldParseIfElseAndGoto() {
         parse("""
             10 if 5 > 0 then
@@ -875,6 +935,14 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         parse("10 while -1" + EOL + "20 wend")
         parse("30 while 0 = 0" + EOL + "40 print 0" + EOL + "50 wend")
         parse("while 1 > 0" + EOL + "a% = 0" + EOL + "print a%" + EOL + "wend")
+    }
+
+    @Test
+    fun shouldParseWhileWithAnyNumericCondition() {
+        parse("while 0.5" + EOL + "wend")
+        parse("while 2.5#" + EOL + "wend")
+        parse("n& = 3" + EOL + "while n&" + EOL + "n& = n& - 1" + EOL + "wend")
+        parse("x! = 1" + EOL + "while x!" + EOL + "x! = x! - 0.5" + EOL + "wend")
     }
 
     @Test
@@ -951,13 +1019,11 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun testAssignmentWithInvalidExpression() {
         parseAndExpectException("10 let a = \"A\" + 7", "cannot add string and integer")
-        parseAndExpectException("20 let a = \"A\" + 0.1", "cannot add string and double")
+        parseAndExpectException("20 let a = \"A\" + 0.1", "cannot add string and single")
         parseAndExpectException("30 let a = &HFF + \"A\"", "cannot add integer and string")
-        parseAndExpectException("50 let b = 3.14 and 5 + 2", "cannot bitwise-and double and integer")
         parseAndExpectException("60 let b = \"A\" OR 5 > 2", "cannot bitwise-or string and integer")
         parseAndExpectException("70 print -\"A\"", "cannot negate string")
         parseAndExpectException("100 let b = NOT \"\"", "cannot bitwise-not string")
-        parseAndExpectException("110 let b = NOT 90.1", "cannot bitwise-not double")
     }
 
     @Test
@@ -967,7 +1033,7 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         parseAndExpectException("30 let b$ = 0", "you cannot assign a value of type integer")
         parseAndExpectException("40 c$ = 7 * 13", "you cannot assign a value of type integer")
         parseAndExpectException("50 let b$ = &O123", "you cannot assign a value of type integer")
-        parseAndExpectException("60 let b$ = 1.", "you cannot assign a value of type double")
+        parseAndExpectException("60 let b$ = 1.", "you cannot assign a value of type single")
     }
 
     @Test
@@ -1004,13 +1070,13 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldNotParseOnGosubInvalidExpression() {
         parseAndExpectException("10 on \"foo\" gosub 10", "expression of type string")
-        parseAndExpectException("20 on 1.0 gosub 20", "expression of type double")
+        parseAndExpectException("20 on 1.0 gosub 20", "expression of type single")
     }
 
     @Test
     fun shouldNotParseOnGotoInvalidExpression() {
         parseAndExpectException("10 on \"foo\" goto 10", "expression of type string")
-        parseAndExpectException("20 on 1.0 goto 20", "expression of type double")
+        parseAndExpectException("20 on 1.0 goto 20", "expression of type single")
     }
 
     @Test
@@ -1107,7 +1173,7 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun testIntegerDivisionOnStrings() {
-        parseAndExpectException("10 print \"A\" \\ \"B\"", "cannot divide string and string: both operands must be integers")
+        parseAndExpectException("10 print \"A\" \\ \"B\"", "cannot divide string and string")
     }
 
     @Test
@@ -1122,7 +1188,7 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun testAddingStringAndFloat() {
-        parseAndExpectException("10 print \"A\" + 17.17", "cannot add string and double")
+        parseAndExpectException("10 print \"A\" + 17.17", "cannot add string and single")
     }
 
     @Test
@@ -1141,12 +1207,7 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     fun testComparingDifferentTypes() {
         parseAndExpectException("10 print 1 <> \"one\"", "cannot compare integer and string")
         parseAndExpectException("20 print \"two\" = 2", "cannot compare string and integer")
-        parseAndExpectException("30 print \"three\" = 2.2", "cannot compare string and double")
-    }
-
-    @Test
-    fun testAndingFloats() {
-        parseAndExpectException("10 print 1.5 AND 5.1", "cannot bitwise-and double and double")
+        parseAndExpectException("30 print \"three\" = 2.2", "cannot compare string and single")
     }
 
     @Test
@@ -1175,20 +1236,13 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun testNottingString() {
-        parseAndExpectException("10 print NOT \"B\"", "cannot bitwise-not string: the operand must be an integer")
-    }
-
-    @Test
-    fun shouldNotParseIntegerDivisionWithFloat() {
-        parseAndExpectException("print 1.5 \\ 2", "cannot divide double and integer: both operands must be integers")
-        parseAndExpectException("print 1 \\ 0.7", "cannot divide integer and double: both operands must be integers")
-        parseAndExpectException("print 1 \\ (0.7 + 1)", "cannot divide integer and double: both operands must be integers")
+        parseAndExpectException("10 print NOT \"B\"", "cannot bitwise-not string")
     }
 
     @Test
     fun shouldNotParseInvalidAssignmentToDefinedType() {
         parseAndExpectException("defstr s : s = 5", "a value of type integer")
-        parseAndExpectException("defstr s : s = 1.0", "a value of type double")
+        parseAndExpectException("defstr s : s = 1.0", "a value of type single")
         parseAndExpectException("defint i : i = \"...\"", "a value of type string")
         parseAndExpectException("defdbl d : d = \"...\"", "a value of type string")
     }
@@ -1208,7 +1262,7 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldNotParseInvalidAssignmentToDimmedType() {
         parseAndExpectException("dim s1 as string : s1 = 5", "a value of type integer")
-        parseAndExpectException("dim s2 as string : s2 = 1.0", "a value of type double")
+        parseAndExpectException("dim s2 as string : s2 = 1.0", "a value of type single")
         parseAndExpectException("dim i2 as integer : i2 = \"...\"", "a value of type string")
         parseAndExpectException("dim d2 as double : d2 = \"...\"", "a value of type string")
     }

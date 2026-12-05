@@ -50,6 +50,7 @@ import se.dykstrom.jcc.common.functions.ExternalFunction
 import se.dykstrom.jcc.common.functions.LibraryFunction
 import se.dykstrom.jcc.common.symbols.SymbolTable
 import se.dykstrom.jcc.common.types.*
+import java.math.RoundingMode.HALF_EVEN
 
 /**
  * Tests class `DefaultAstExpressionOptimizer`.
@@ -79,7 +80,7 @@ class DefaultAstExpressionOptimizerTests {
         val function = LibraryFunction("f", listOf(F64.INSTANCE), F64.INSTANCE, ExternalFunction("f"))
         val add = AddExpression(IL_2, IL_1)
 
-        assertEquals(RoundExpression(IL_3, function), expressionOptimizer.expression(RoundExpression(add, function), symbolTable))
+        assertEquals(RoundExpression(IL_3, HALF_EVEN), expressionOptimizer.expression(RoundExpression(add, HALF_EVEN), symbolTable))
         assertEquals(AbsExpression(IL_3, function), expressionOptimizer.expression(AbsExpression(add, function), symbolTable))
     }
 

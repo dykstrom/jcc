@@ -28,6 +28,7 @@ import se.dykstrom.jcc.llvm.operation.CallOperation;
 import java.util.List;
 
 import static java.util.Objects.requireNonNull;
+import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.round;
 
 public record RoundCodeGenerator(LlvmCodeGenerator codeGenerator) implements LlvmExpressionCodeGenerator<RoundExpression> {
 
@@ -39,7 +40,7 @@ public record RoundCodeGenerator(LlvmCodeGenerator codeGenerator) implements Llv
     public LlvmOperand toLlvm(final RoundExpression expression, final List<Line> lines, final SymbolTable symbolTable) {
         final var opSource = codeGenerator.expression(expression.getExpression(), lines, symbolTable);
         final var opResult = new TempOperand(symbolTable.nextTempName(), opSource.type());
-        lines.add(new CallOperation(opResult, expression.function(), List.of(opSource)));
+        lines.add(new CallOperation(opResult, round(expression.mode(), opSource.type()), List.of(opSource)));
         return opResult;
     }
 }

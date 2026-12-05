@@ -28,9 +28,8 @@ import se.dykstrom.jcc.common.types.*;
 import java.util.*;
 import java.util.stream.IntStream;
 
+import static java.math.RoundingMode.HALF_EVEN;
 import static java.util.stream.Collectors.joining;
-import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F32;
-import static se.dykstrom.jcc.llvm.code.LlvmBuiltIns.LF_ROUNDEVEN_F64;
 
 /**
  * Manages the types in the Basic language.
@@ -87,6 +86,26 @@ public class BasicTypeManager extends AbstractTypeManager {
         return thisType.equals(thatType) || thisType instanceof NumericType && thatType instanceof NumericType;
     }
 
+    /**
+     * Returns the cost of converting an argument to a numeric parameter, so that overload
+     * resolution picks the conversion that loses the least. From cheapest: a wider type of the
+     * same kind, an integer to DOUBLE, an integer to SINGLE, a narrower type of the same kind, and
+     * a float to an integer.
+     */
+    @Override
+    protected int castCost(final Type formalType, final Type actualType) {
+        if (formalType instanceof NumericType formal && actualType instanceof NumericType actual) {
+            if (formal.isInteger() == actual.isInteger()) {
+                return (formal.bits() > actual.bits()) ? 1 : 4;
+            } else if (actual.isInteger()) {
+                return (formal instanceof F64) ? 2 : 3;
+            } else {
+                return 5;
+            }
+        }
+        return super.castCost(formalType, actualType);
+    }
+
     @Override
     public Type getType(final Expression expression) {
         if (expression instanceof RelationalExpression) {
@@ -119,8 +138,7 @@ public class BasicTypeManager extends AbstractTypeManager {
             return new CastToFloatExpression(line, column, expression, destinationType);
         }
         if (sourceType.isFloat()) {
-            final var roundEven = (sourceType instanceof F32) ? LF_ROUNDEVEN_F32 : LF_ROUNDEVEN_F64;
-            return new CastToIntExpression(line, column, new RoundExpression(expression, roundEven), destinationType);
+            return new CastToIntExpression(line, column, new RoundExpression(expression, HALF_EVEN), destinationType);
         }
         return new CastToIntExpression(line, column, expression, destinationType);
     }

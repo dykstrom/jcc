@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0
+import se.dykstrom.jcc.basic.BasicTests.Companion.castToFloat
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_F64_TO_F64
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_I64_F64_TO_F64
@@ -210,14 +211,14 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
         // Given
         val ident1 = Identifier("FNbar", FUN_F64_TO_F64)
         val declarations1 = listOf(Declaration(0, 0, "x", F64.INSTANCE))
-        val fds1 = FunctionDefinitionStatement(0, 0, ident1, declarations1, FL_2_0)
+        val fds1 = FunctionDefinitionStatement(0, 0, ident1, declarations1, castToFloat(FL_2_0))
 
         val ident2 = Identifier("FNbar", FUN_I64_F64_TO_F64)
         val declarations2 = listOf(
             Declaration(0, 0, "x", I64.INSTANCE),
             Declaration(0, 0, "y", F64.INSTANCE)
         )
-        val fds2 = FunctionDefinitionStatement(0, 0, ident2, declarations2, FL_3_14)
+        val fds2 = FunctionDefinitionStatement(0, 0, ident2, declarations2, castToFloat(FL_3_14))
         val expectedStatements = listOf(fds1, fds2)
 
         // When

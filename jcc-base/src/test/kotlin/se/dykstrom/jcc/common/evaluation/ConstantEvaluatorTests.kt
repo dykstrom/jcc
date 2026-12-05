@@ -46,6 +46,12 @@ import se.dykstrom.jcc.common.types.I128
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Identifier
+import java.math.RoundingMode
+import java.math.RoundingMode.CEILING
+import java.math.RoundingMode.DOWN
+import java.math.RoundingMode.FLOOR
+import java.math.RoundingMode.HALF_EVEN
+import java.math.RoundingMode.HALF_UP
 import java.util.Optional
 
 class ConstantEvaluatorTests {
@@ -133,6 +139,47 @@ class ConstantEvaluatorTests {
         val max = IntegerLiteral(0, 0, "2147483647", I32.INSTANCE)
         val one = IntegerLiteral(0, 0, "1", I32.INSTANCE)
         assertEquals(Optional.of(IntegerLiteral(0, 0, "-2147483648", I32.INSTANCE)), evaluator.fold(AddExpression(max, one)))
+    }
+
+    @Test
+    fun shouldFoldSingleArithmeticInSinglePrecision() {
+        // 0.1f + 0.2f is 0.3f exactly in single precision, but not in double precision
+        val sum = AddExpression(FloatLiteral(0, 0, "0.1", F32.INSTANCE), FloatLiteral(0, 0, "0.2", F32.INSTANCE))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "0.3", F32.INSTANCE)), evaluator.fold(sum))
+        // 16777216 + 1 is not a single, so it rounds back to 16777216
+        val big = AddExpression(FloatLiteral(0, 0, "1.6777216E7", F32.INSTANCE), FloatLiteral(0, 0, "1.0", F32.INSTANCE))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "1.6777216E7", F32.INSTANCE)), evaluator.fold(big))
+    }
+
+    @Test
+    fun shouldFoldRoundToEven() {
+        assertEquals(Optional.of(FloatLiteral(0, 0, "2.0", F32.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "2.5", F32.INSTANCE))))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "4.0", F64.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "3.5", F64.INSTANCE))))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-2.0", F64.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "-2.5", F64.INSTANCE))))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "3.0", F64.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "2.7", F64.INSTANCE))))
+    }
+
+    @Test
+    fun shouldFoldRoundWithOtherModes() {
+        val minus = FloatLiteral(0, 0, "-2.5", F64.INSTANCE)
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-3.0", F64.INSTANCE)), evaluator.fold(round(minus, HALF_UP)))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-3.0", F64.INSTANCE)), evaluator.fold(round(minus, FLOOR)))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-2.0", F64.INSTANCE)), evaluator.fold(round(minus, CEILING)))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-2.0", F64.INSTANCE)), evaluator.fold(round(minus, DOWN)))
+    }
+
+    @Test
+    fun shouldFoldRoundKeepingSignAndNonFiniteValues() {
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-0.0", F64.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "-0.4", F64.INSTANCE))))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "-0.0", F32.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "-0.4", F32.INSTANCE), CEILING)))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "Infinity", F64.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "Infinity", F64.INSTANCE))))
+        assertEquals(Optional.of(FloatLiteral(0, 0, "NaN", F64.INSTANCE)), evaluator.fold(round(FloatLiteral(0, 0, "NaN", F64.INSTANCE))))
+    }
+
+    @Test
+    fun shouldEvaluateRoundedCastToInteger() {
+        val cast = CastToIntExpression(round(FloatLiteral(0, 0, "2.5", F32.INSTANCE)), I32.INSTANCE)
+        assertEquals(Optional.of(IntegerLiteral(0, 0, "2", I32.INSTANCE)), evaluate(cast))
     }
 
     @Test
@@ -298,6 +345,8 @@ class ConstantEvaluatorTests {
     }
 
     private fun i128(value: String) = IntegerLiteral(0, 0, value, I128.INSTANCE)
+
+    private fun round(expression: Expression, mode: RoundingMode = HALF_EVEN) = RoundExpression(expression, mode)
 
     private fun assertI128(expected: String, expression: Expression) =
         assertEquals(Optional.of<LiteralExpression>(i128(expected)), evaluator.fold(expression))

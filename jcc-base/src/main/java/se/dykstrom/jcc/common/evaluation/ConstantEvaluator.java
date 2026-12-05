@@ -181,6 +181,7 @@ public class ConstantEvaluator {
             case CastToIntExpression ce -> castToInt(ce, operand, ce.type());
             case CastToFloatExpression ce -> castToFloat(ce, operand, ce.type());
             case NegateExpression ne -> negate(ne, operand);
+            case RoundExpression re -> round(re, operand);
             case NotExpression ne -> integer(ne, asBigInteger(operand).not(), operand.type());
             case LogicalNotExpression lne -> bool(lne, !asBoolean(operand));
             default -> throw new NonConstantException(ue);
@@ -287,6 +288,21 @@ public class ConstantEvaluator {
         }
         final var fl = asFloat(operand);
         return floating(ne, -asDouble(fl), fl.type());
+    }
+
+    /**
+     * Rounds a float to an integer value, using the rounding mode of the expression. The result has
+     * the type of the operand. Rounding keeps the sign, so -0.4 rounds to -0.0, and NaN and the
+     * infinities are left as they are.
+     */
+    private static LiteralExpression round(final RoundExpression re, final LiteralExpression operand) {
+        final var fl = asFloat(operand);
+        final var value = asDouble(fl);
+        if (!Double.isFinite(value)) {
+            return floating(re, value, fl.type());
+        }
+        final var rounded = new BigDecimal(value).setScale(0, re.mode()).doubleValue();
+        return floating(re, Math.copySign(rounded, value), fl.type());
     }
 
     private LiteralExpression binary(final BinaryExpression be,

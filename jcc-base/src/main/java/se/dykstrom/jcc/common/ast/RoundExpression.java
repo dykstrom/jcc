@@ -17,36 +17,38 @@
 
 package se.dykstrom.jcc.common.ast;
 
-import se.dykstrom.jcc.common.functions.Function;
-
+import java.math.RoundingMode;
 import java.util.Objects;
 
+import static java.util.Objects.requireNonNull;
+
 /**
- * Represents a function call to the intrinsic function "round".
+ * Represents rounding a float to an integer value, using the given rounding mode. The result has
+ * the type of the operand.
  *
  * @author Johan Dykstrom
  */
 public class RoundExpression extends UnaryExpression {
 
-    private final Function function;
+    private final RoundingMode mode;
 
-    public RoundExpression(final Expression expression, final Function function) {
+    public RoundExpression(final Expression expression, final RoundingMode mode) {
         super(0, 0, expression);
-        this.function = function;
+        this.mode = requireNonNull(mode);
     }
 
-    public Function function() {
-        return function;
+    public RoundingMode mode() {
+        return mode;
     }
 
     @Override
     public Expression withExpression(final Expression expression) {
-        return new RoundExpression(expression, function);
+        return new RoundExpression(expression, mode);
     }
 
     @Override
     public String toString() {
-        return "round(" + getExpression() + ")";
+        return "round(" + getExpression() + ", " + mode + ")";
     }
 
     @Override
@@ -54,11 +56,11 @@ public class RoundExpression extends UnaryExpression {
         if (o == null || getClass() != o.getClass()) return false;
         if (!super.equals(o)) return false;
         RoundExpression that = (RoundExpression) o;
-        return Objects.equals(function, that.function);
+        return mode == that.mode;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), function);
+        return Objects.hash(super.hashCode(), mode);
     }
 }

@@ -88,8 +88,8 @@ class BasicSemanticsParserCascadeTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldStillReportTheSecondMistakeOfTwo() {
         // Suppressing the cascade must not suppress an independent mistake
-        val text = "DIM b AS STRING\nb = 1 - \"x\"\nPRINT NOT 1.5\n"
+        val text = "DIM b AS STRING\nb = 1 - \"x\"\nPRINT NOT b\n"
         parseAndExpectException(text, "cannot subtract integer and string")
-        parseAndExpectException(text, "cannot bitwise-not double")
+        parseAndExpectException(text, "cannot bitwise-not string")
     }
 }
