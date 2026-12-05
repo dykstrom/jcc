@@ -318,6 +318,23 @@ internal class BasicCodeGeneratorTests : AbstractBasicCodeGeneratorTests() {
     }
 
     @Test
+    fun callFunctionRndAndTimer() {
+        val result = assembleProgram(cg, listOf(PrintStatement(listOf(
+            FunctionCallExpression(BF_RND.identifier, listOf(), BF_RND),
+            FunctionCallExpression(BF_RND_F32.identifier, listOf(FL_0_5), BF_RND_F32),
+            FunctionCallExpression(BF_TIMER.identifier, listOf(), BF_TIMER),
+        ))))
+        assertContains(result, listOf(
+            "declare float @bas_rnd()",
+            "declare float @bas_rnd_f32(float)",
+            "declare float @bas_timer()",
+            "%4 = call float @bas_rnd()",
+            "%5 = call float @bas_rnd_f32(float 0.5)",
+            "%6 = call float @bas_timer()",
+        ))
+    }
+
+    @Test
     fun callFunctionAsc() {
         val result = assembleProgram(cg, listOf(PrintStatement(listOf(
             FunctionCallExpression(BF_ASC_STR.identifier, listOf(SL_BAR), BF_ASC_STR),

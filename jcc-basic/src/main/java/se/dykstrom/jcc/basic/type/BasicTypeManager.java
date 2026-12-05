@@ -89,8 +89,8 @@ public class BasicTypeManager extends AbstractTypeManager {
     /**
      * Returns the cost of converting an argument to a numeric parameter, so that overload
      * resolution picks the conversion that loses the least. From cheapest: a wider type of the
-     * same kind, an integer to DOUBLE, an integer to SINGLE, a narrower type of the same kind, and
-     * a float to an integer.
+     * same kind, an integer to DOUBLE, an integer to SINGLE, a narrower type of the same kind, a
+     * float to INTEGER, and a float to LONG.
      */
     @Override
     protected int castCost(final Type formalType, final Type actualType) {
@@ -100,7 +100,7 @@ public class BasicTypeManager extends AbstractTypeManager {
             } else if (actual.isInteger()) {
                 return (formal instanceof F64) ? 2 : 3;
             } else {
-                return 5;
+                return (formal instanceof I64) ? 5 : 6;
             }
         }
         return super.castCost(formalType, actualType);

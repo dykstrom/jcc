@@ -511,6 +511,37 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldCallLibJccBasFunctionsWithSingleAndLong() {
+        val source = listOf(
+            "x! = 2.5 : n& = -1 : m& = -70000",
+            "PRINT str$(x!)",
+            "PRINT str$(m&)",
+            "PRINT hex$(n&)",
+            "PRINT oct$(n&)",
+            "PRINT cvs(mks$(x!))",
+            "PRINT cvl(mkl$(m&))",
+            // A SINGLE argument converts to INTEGER, not to LONG
+            "PRINT hex$(255.4!)",
+            "PRINT hex$(-x!)",
+        )
+        val sourcePath = createSourceFile(source, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(
+            listOf(),
+            listOf(
+                " 2.500000",
+                "-70000",
+                "FFFFFFFF",
+                "37777777777",
+                "2.500000",
+                "-70000",
+                "FF",
+                "FFFFFFFFFFFFFFFE",
+            ),
+        )
+    }
+
+    @Test
     fun shouldPrintCommandLineArguments() {
         // As in QuickBASIC, command$ leaves out the program name and returns the arguments in upper case
         val source = listOf("PRINT command$()")
