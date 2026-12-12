@@ -33,6 +33,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
       - name: Install LLVM and Clang
+        if: matrix.arch == 'arm64'
         run: |
           set -o pipefail
           # brew install warns that llvm@20 isn't linked over the pre-installed
@@ -44,6 +45,22 @@ jobs:
           echo "${BREW_PREFIX}/opt/llvm@20/bin" >> "$GITHUB_PATH"
           echo "LDFLAGS=-L${BREW_PREFIX}/opt/llvm@20/lib" >> "$GITHUB_ENV"
           echo "CPPFLAGS=-I${BREW_PREFIX}/opt/llvm@20/include" >> "$GITHUB_ENV"
+      # Homebrew has no Intel macOS bottles for LLVM, and building it from
+      # source outlasts the job, so take Clang from conda-forge instead.
+      - name: Install Clang from conda-forge
+        id: conda-clang
+        if: matrix.arch == 'x86_64'
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: clang
+          create-args: -c conda-forge clang=20
+          init-shell: none
+      - name: Put conda-forge Clang on the path
+        if: matrix.arch == 'x86_64'
+        run: |
+          echo "${{ steps.conda-clang.outputs.environment-path }}/bin" >> "$GITHUB_PATH"
+          # This Clang has no default sysroot, so the linker cannot find libSystem.
+          echo "SDKROOT=$(xcrun --show-sdk-path)" >> "$GITHUB_ENV"
       - name: Set up JDK 25
         uses: actions/setup-java@v5
         with:

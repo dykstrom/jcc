@@ -219,6 +219,16 @@ directory also holds the runtime DLLs the test programs load. CI used
 (next section) and has no older Clang to pin. `docs/LLVM.md` points users at
 the same llvm-mingw releases.
 
+## Intel macOS CI takes Clang from conda-forge
+
+Homebrew ships no Intel macOS bottles for any LLVM formula, so `brew install llvm@20`
+on `macos-15-intel` builds LLVM from source and runs until the job times out. The
+log shows nothing meanwhile, because the `grep` that filters brew's output buffers it.
+`macos.yml` therefore installs Clang 20 from conda-forge with
+`mamba-org/setup-micromamba` on x86_64, and keeps Homebrew on arm64. The conda-forge
+Clang has no default sysroot, so the job sets `SDKROOT` to the Xcode SDK; without it
+the link fails to find `libSystem`.
+
 ## Clang 22 miscompiles musttail calls with stack arguments
 
 Clang 22 (verified on 22.1.8) emits no store for a stack-passed argument of a
