@@ -143,8 +143,7 @@ keywords, listed in the section above, and stay available as variable names.
 
 A variable gets its type from the first of these that applies: the type suffix at
 the end of its name, the `AS` clause of a `DIM` statement, a `DEFtype` statement covering
-its first letter, or the default type, which is `DOUBLE`. (QuickBASIC's default type is
-`SINGLE`.)
+its first letter, or the default type, which is `SINGLE`, as in QuickBASIC.
 
 | Type | Suffix | `DEFtype` | Size |
 |------|--------|-----------|------|
@@ -176,7 +175,7 @@ The `AS` clause of a `DIM` statement is therefore optional, as in QuickBASIC:
 DIM count%(10)          ' Array of integer
 DIM name$(10)           ' Array of string
 DEFINT i-n : DIM i(10)  ' Array of integer
-DIM value(10)           ' Array of double, the default type
+DIM value(10)           ' Array of single, the default type
 ```
 
 A `DEFtype` statement takes single letters and letter ranges, separated
@@ -552,6 +551,11 @@ scaled to its 64-bit `INTEGER`:
 | `\` `MOD` `AND` `OR` `XOR` `EQV` `IMP` `NOT` | only `LONG` | `LONG` |
 | `\` `MOD` `AND` `OR` `XOR` `EQV` `IMP` `NOT` | any other | `INTEGER` |
 
+An `INTEGER` literal or constant takes the type of the other operand, if that type holds its
+value exactly, so `n& + 1` is a `LONG` and `x! * 2` is a `SINGLE`, as in QuickBASIC. A literal
+the other type does not hold keeps its type: `n& + 3000000000` is an `INTEGER`. Two literals are
+both `INTEGER`, so `1 / 3` is a `DOUBLE`.
+
 A comparison converts its operands as `+` does. `\`, `MOD` and the bitwise operators round a
 float operand to the nearest integer, ties to even, so `7.5 MOD 2` is 0 and `2.5 \ 1` is 2.
 Integer arithmetic wraps silently at the width of its type, so `2147483647& + 1&` is
@@ -559,11 +563,24 @@ Integer arithmetic wraps silently at the width of its type, so `2147483647& + 1&
 
 Some results differ from QuickBASIC, because JCC's `INTEGER` is 64-bit:
 
-- A `LONG` with an `INTEGER` gives `INTEGER`. QuickBASIC gives `LONG`, its widest integer type.
-- An `INTEGER` with a `SINGLE` gives `DOUBLE`, and so do `/` and `^` with two `INTEGER`
+- A `LONG` with an `INTEGER` variable gives `INTEGER`. QuickBASIC gives `LONG`, its widest
+  integer type.
+- An `INTEGER` variable with a `SINGLE` gives `DOUBLE`, and so do `/` and `^` with two `INTEGER`
   operands, because no `SINGLE` holds every 64-bit `INTEGER`. QuickBASIC gives `SINGLE`.
 - `\`, `MOD` and the bitwise operators round a float operand to `INTEGER`. QuickBASIC rounds it
   to `LONG`.
+
+Compile with `-Wfloat-conversion` and `-Winteger-conversion`, or `-Wall`, to be warned where a
+value is converted implicitly and can lose information: a float to an integer, a `DOUBLE` to a
+`SINGLE`, or an `INTEGER` to a `LONG`. This includes an assignment, a function argument and
+return value, a `CONST` with a type suffix, `SWAP`, and an array subscript. An `INTEGER` literal
+or constant that the target type holds is not warned about, so `n& = 5` is quiet:
+
+```
+prog.bas:2:6 warning: implicit conversion loses floating-point precision: double to single
+    2 | x! = f#
+      |      ^
+```
 
 BASIC writes equality as `=` &ndash; the same character as assignment &ndash; and inequality
 as `<>`, and it spells conjunction and disjunction `AND` and `OR`. The C-style `==`, `!=`, `&&`

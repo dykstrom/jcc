@@ -36,7 +36,7 @@ import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.VariableDeclarationStatement
 import se.dykstrom.jcc.common.symbols.Scope
 import se.dykstrom.jcc.common.types.Arr
-import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.I64
 
 /**
@@ -56,11 +56,11 @@ class BasicSyntaxVisitorArrayTests : AbstractBasicSyntaxVisitorTests() {
 
     /**
      * Without an AS clause, the element type comes from the type specifier, from a DEFtype
-     * statement, or from the default type, which is double.
+     * statement, or from the default type, which is single.
      */
     @Test
     fun shouldParseArrayDeclarationWithoutType() {
-        val declaration = ArrayDeclaration(0, 0, "arr", Arr.from(1, F64.INSTANCE), listOf(IL_5))
+        val declaration = ArrayDeclaration(0, 0, "arr", Arr.from(1, F32.INSTANCE), listOf(IL_5))
         parseAndAssert("dim arr(5)", listOf(VariableDeclarationStatement(listOf(declaration), Scope.GLOBAL)))
 
         val declaration2 = ArrayDeclaration(0, 0, "arr%", Arr.from(2, I64.INSTANCE), listOf(IL_5, IL_3))

@@ -129,6 +129,7 @@ import java.util.function.UnaryOperator;
 import static java.util.Map.entry;
 import static se.dykstrom.jcc.common.error.Warning.FLOAT_CONVERSION;
 import static se.dykstrom.jcc.common.error.Warning.FOR_COUNTER_CHANGE;
+import static se.dykstrom.jcc.common.error.Warning.INTEGER_CONVERSION;
 import static se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE;
 import static se.dykstrom.jcc.common.error.Warning.UNUSED_VARIABLE;
 import static se.dykstrom.jcc.common.semantics.expression.OperandTypeRule.NUMBERS_OR_STRINGS;
@@ -145,7 +146,7 @@ import static se.dykstrom.jcc.common.symbols.Scope.GLOBAL;
  * - If the identifier ends with a type specifier, like "$" for strings, the type specifier decides the type.
  * - If the identifier has been declared in a DIM statement, like "DIM a AS STRING", this decides the type.
  * - If the identifier starts with a letter used in a DEFtype statement, like "DEFSTR a-c", this decides the type.
- * - If neither of the above applies, the default type is used, and that is Double.
+ * - If neither of the above applies, the default type is used, and that is Single.
  * <p>
  * An array that is used without having been declared in a DIM statement is defined implicitly,
  * as in QuickBASIC: it gets the element type decided by the rules above, as many dimensions as
@@ -325,10 +326,8 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             String msg = "you cannot assign a value of type " + types.getTypeName(rhsType)
                     + " to a variable of type " + types.getTypeName(lhsType);
             reportError(statement.line(), statement.column(), msg, new InvalidTypeException(msg, rhsType));
-        } else if (types.isFloatToInt(rhsType, lhsType)) {
-            String msg = "implicit conversion turns floating-point number into integer: " +
-                    types.getTypeName(rhsType) + " to " + types.getTypeName(lhsType);
-            reportWarning(rhsExpression, msg, FLOAT_CONVERSION);
+        } else {
+            checkConversion(rhsExpression, rhsType, lhsType);
         }
 
         // Make any implicit numeric conversion to the variable type explicit (issue #52)
@@ -352,6 +351,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             final Expression expression;
             if (specifiedType.isNumber() && expressionType.isNumber()) {
                 type = specifiedType;
+                checkConversion(analysed, expressionType, specifiedType);
                 expression = makeCastExplicit(analysed, expressionType, specifiedType);
             } else {
                 type = expressionType;
@@ -597,10 +597,8 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
                 final String msg = "you cannot return a value of type " + types.getTypeName(expressionType)
                         + " from function '" + functionName + "' with return type " + types.getTypeName(returnType);
                 reportError(statement.line(), statement.column(), msg, new InvalidTypeException(msg, expressionType));
-            } else if (types.isFloatToInt(expressionType, returnType)) {
-                String msg = "implicit conversion turns floating-point number into integer: " +
-                        types.getTypeName(expressionType) + " to " + types.getTypeName(returnType);
-                reportWarning(expression, msg, FLOAT_CONVERSION);
+            } else {
+                checkConversion(expression, expressionType, returnType);
             }
 
             // Make any implicit numeric conversion to the return type explicit (issue #52)
@@ -777,14 +775,9 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         if (!swappable) {
             final var msg = "cannot swap variables with types " + types.getTypeName(firstType) + " and " + types.getTypeName(secondType);
             reportError(statement.line(), statement.column(), msg, new SemanticsException(msg));
-        } else if (types.isFloatToInt(secondType, firstType)) {
-            String msg = "implicit conversion turns floating-point number into integer: " +
-                    types.getTypeName(secondType) + " to " + types.getTypeName(firstType);
-            reportWarning(second, msg, FLOAT_CONVERSION);
-        } else if (types.isFloatToInt(firstType, secondType)) {
-            String msg = "implicit conversion turns floating-point number into integer: " +
-                    types.getTypeName(firstType) + " to " + types.getTypeName(secondType);
-            reportWarning(first, msg, FLOAT_CONVERSION);
+        } else {
+            checkConversion(second, secondType, firstType);
+            checkConversion(first, firstType, secondType);
         }
 
         return statement.withFirst(first).withSecond(second);
@@ -901,6 +894,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             checkType((BinaryExpression) expression);
             // Division-by-zero is detected on the raw literals, before any cast is inserted
             checkDivisionByZero((BinaryExpression) expression);
+            expression = adaptIntegerConstant((BinaryExpression) expression);
             // Make the implicit conversion of the operands explicit (issue #52)
             expression = promoteBinaryOperands((BinaryExpression) expression);
         } else if (expression instanceof FunctionCallExpression functionCallExpression) {
@@ -972,17 +966,13 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
                     identifier = function.getIdentifier();
                 }
 
-                // For each argument, check for an implicit float-to-int conversion (warn), and make
-                // any implicit numeric conversion to the formal parameter type explicit (issue #52)
+                // For each argument, warn about a lossy conversion, and make any implicit
+                // numeric conversion to the formal parameter type explicit (issue #52)
                 final var resolvedArgs = new ArrayList<Expression>(args.size());
                 for (int i = 0; i < argTypes.size(); i++) {
                     final var actualType = argTypes.get(i);
                     final var formalType = function.getArgTypes().get(i);
-                    if (types.isFloatToInt(actualType, formalType)) {
-                        String msg = "implicit conversion turns floating-point number into integer: " +
-                                types.getTypeName(actualType) + " to " + types.getTypeName(formalType);
-                        reportWarning(fce, msg, FLOAT_CONVERSION);
-                    }
+                    checkConversion(args.get(i), actualType, formalType);
                     resolvedArgs.add(makeCastExplicit(args.get(i), actualType, formalType));
                 }
 
@@ -1163,14 +1153,10 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             return expression;
         }
 
-        // For each subscript, warn about an implicit float-to-int conversion, and make it explicit (issue #52)
+        // For each subscript, warn about a lossy conversion, and make it explicit (issue #52)
         final List<Expression> castSubscripts = subscripts.stream().map(subscript -> {
             final var type = getType(subscript);
-            if (type.isFloat()) {
-                String msg = "implicit conversion turns floating-point number into integer: " +
-                        types.getTypeName(type) + " to " + types.getTypeName(I64.INSTANCE);
-                reportWarning(subscript, msg, FLOAT_CONVERSION);
-            }
+            checkConversion(subscript, type, I64.INSTANCE);
             return makeCastExplicit(subscript, type, I64.INSTANCE);
         }).toList();
 
@@ -1326,6 +1312,72 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             reportError(expression, se.getMessage(), se);
             return Unknown.INSTANCE;
         }
+    }
+
+    /**
+     * Warns if converting {@code expression} from {@code sourceType} to {@code targetType} can lose
+     * information. An INTEGER literal or constant loses nothing if the target type holds its value.
+     */
+    private void checkConversion(final Expression expression, final Type sourceType, final Type targetType) {
+        if (!types.isLossyConversion(sourceType, targetType) || isHeldConstant(expression, targetType)) {
+            return;
+        }
+        final var conversion = types.getTypeName(sourceType) + " to " + types.getTypeName(targetType);
+        if (sourceType.isInteger()) {
+            reportWarning(expression, "implicit conversion loses integer precision: " + conversion, INTEGER_CONVERSION);
+        } else if (targetType.isFloat()) {
+            reportWarning(expression, "implicit conversion loses floating-point precision: " + conversion, FLOAT_CONVERSION);
+        } else {
+            reportWarning(expression, "implicit conversion turns floating-point number into integer: " + conversion, FLOAT_CONVERSION);
+        }
+    }
+
+    /**
+     * Gives an INTEGER literal or constant operand the type of the other operand, if that type holds
+     * its value. A small literal is then like QuickBASIC's 16-bit INTEGER, so {@code l& + 1} is LONG
+     * and {@code s! * 2} is SINGLE.
+     */
+    private BinaryExpression adaptIntegerConstant(final BinaryExpression expression) {
+        final var left = expression.getLeft();
+        final var right = expression.getRight();
+        final var leftType = getType(left);
+        final var rightType = getType(right);
+        // An integer operator rounds a float operand to INTEGER, so adapting to a float is pointless
+        if (isIntegerOperator(expression) && (leftType.isFloat() || rightType.isFloat())) {
+            return expression;
+        }
+        if (isHeldConstant(right, leftType) && integerConstantValue(left).isEmpty()) {
+            return expression.withRight(adaptTo(right, leftType));
+        } else if (isHeldConstant(left, rightType) && integerConstantValue(right).isEmpty()) {
+            return expression.withLeft(adaptTo(left, rightType));
+        }
+        return expression;
+    }
+
+    /** Returns the INTEGER literal or constant {@code expression} converted to {@code type}. */
+    private static Expression adaptTo(final Expression expression, final Type type) {
+        if (expression instanceof IntegerLiteral literal && type.isInteger()) {
+            return literal.withType(type);
+        }
+        return makeCastExplicit(expression, I64.INSTANCE, type);
+    }
+
+    /** Returns true if {@code expression} is an INTEGER literal or constant whose value {@code type} holds. */
+    private boolean isHeldConstant(final Expression expression, final Type type) {
+        return integerConstantValue(expression).filter(value -> BasicTypeManager.holdsExactly(type, value)).isPresent();
+    }
+
+    /** Returns the value of {@code expression} if it is an INTEGER literal or constant. */
+    private Optional<Long> integerConstantValue(final Expression expression) {
+        if (expression instanceof IntegerLiteral literal && literal.type() instanceof I64) {
+            return Optional.of(literal.asBigInteger().longValue());
+        } else if (expression instanceof IdentifierDerefExpression ide && getType(ide) instanceof I64) {
+            final var name = ide.getIdentifier().name();
+            if (symbols.contains(name) && symbols.isConstant(name)) {
+                return Optional.of(Long.parseLong((String) symbols.getValue(name)));
+            }
+        }
+        return Optional.empty();
     }
 
     /**

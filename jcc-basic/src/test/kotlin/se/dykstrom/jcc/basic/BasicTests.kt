@@ -134,7 +134,7 @@ class BasicTests {
         // Identifiers
         val IDENT_F64_F = Identifier("f#", F64.INSTANCE)
         val IDENT_F64_G = Identifier("g#", F64.INSTANCE)
-        val IDENT_F64_X = Identifier("x", F64.INSTANCE)
+        val IDENT_F32_X = Identifier("x", F32.INSTANCE)
         val IDENT_I64_A = Identifier("a%", I64.INSTANCE)
         val IDENT_I64_B = Identifier("b%", I64.INSTANCE)
         val IDENT_I64_H = Identifier("h%", I64.INSTANCE)
@@ -153,22 +153,23 @@ class BasicTests {
         val IDE_I64_B = IdentifierDerefExpression(0, 0, IDENT_I64_B)
         val IDE_I64_H = IdentifierDerefExpression(0, 0, IDENT_I64_H)
         val IDE_F64_F = IdentifierDerefExpression(0, 0, IDENT_F64_F)
-        val IDE_F64_X = IdentifierDerefExpression(0, 0, IDENT_F64_X)
+        val IDE_F32_X = IdentifierDerefExpression(0, 0, IDENT_F32_X)
         val IDE_STR_S = IdentifierDerefExpression(0, 0, IDENT_STR_S)
         val IDE_STR_X = IdentifierDerefExpression(0, 0, IDENT_STR_X)
 
         // Function types
-        val FUN_F64_TO_F64: Fun = Fun.from(listOf(F64.INSTANCE), F64.INSTANCE)
-        val FUN_I64_F64_TO_F64: Fun = Fun.from(listOf(I64.INSTANCE, F64.INSTANCE), F64.INSTANCE)
+        val FUN_F32_TO_F32: Fun = Fun.from(listOf(F32.INSTANCE), F32.INSTANCE)
+        val FUN_F64_TO_F32: Fun = Fun.from(listOf(F64.INSTANCE), F32.INSTANCE)
+        val FUN_I64_F64_TO_F32: Fun = Fun.from(listOf(I64.INSTANCE, F64.INSTANCE), F32.INSTANCE)
         val FUN_STR_TO_STR: Fun = Fun.from(listOf(Str.INSTANCE), Str.INSTANCE)
-        val FUN_TO_F64: Fun = Fun.from(listOf(), F64.INSTANCE)
+        val FUN_TO_F32: Fun = Fun.from(listOf(), F32.INSTANCE)
         val FUN_TO_I64: Fun = Fun.from(listOf(), I64.INSTANCE)
         val FUN_TO_STR: Fun = Fun.from(listOf(), Str.INSTANCE)
 
         // Function identifiers
         val IDENT_FUN_BAR_I64 = Identifier("bar%", FUN_TO_I64) // bar%(...) : I64
-        val IDENT_FUN_FOO_F64 = Identifier("foo", FUN_TO_F64) // foo(...) : F64
-        val IDENT_FUN_FNFOO_F64 = Identifier("FNfoo", FUN_F64_TO_F64) // FNfoo(F64) : F64
+        val IDENT_FUN_FOO_F32 = Identifier("foo", FUN_TO_F32) // foo(...) : F32
+        val IDENT_FUN_FNFOO_F32 = Identifier("FNfoo", FUN_F32_TO_F32) // FNfoo(F32) : F32
         val IDENT_FUN_COMMAND_STR = Identifier("command$", FUN_TO_STR) // command$(...) : Str
 
         val ERROR_LISTENER = object : BaseErrorListener() {

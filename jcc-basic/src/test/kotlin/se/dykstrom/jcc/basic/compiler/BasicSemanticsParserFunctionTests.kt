@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_F64_X
+import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_F32_X
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
@@ -162,7 +162,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     fun shouldReplaceIdeWithIne() {
         // Given
         symbolTable.addArray(IDENT_ARR_I64_X, DECL_ARR_I64_X)
-        val originalArgs = listOf(IDE_F64_X)
+        val originalArgs = listOf(IDE_F32_X)
 
         // When
         val updatedArgs = semanticsParser.replaceIdesWithInesForArrays(originalArgs, symbolTable)
@@ -176,7 +176,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     fun shouldReplaceSeveralIdesWithInes() {
         // Given
         symbolTable.addArray(IDENT_ARR_I64_X, DECL_ARR_I64_X)
-        val originalArgs = listOf(IDE_F64_X, IL_2, INE_ARR_I64_X)
+        val originalArgs = listOf(IDE_F32_X, IL_2, INE_ARR_I64_X)
 
         // When
         val updatedArgs = semanticsParser.replaceIdesWithInesForArrays(originalArgs, symbolTable)
@@ -287,7 +287,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun shouldNotParseCallWithDefaultWrongArgTypes() {
-        parseAndExpectException("foo = instr(x, y)", "found no match for function call: instr(double, double)")
+        parseAndExpectException("foo = instr(x, y)", "found no match for function call: instr(single, single)")
     }
 
     @Test

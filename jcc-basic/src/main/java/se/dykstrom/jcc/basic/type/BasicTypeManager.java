@@ -116,10 +116,29 @@ public class BasicTypeManager extends AbstractTypeManager {
     }
 
     /**
-     * Returns true if the source type is a floating point type and the target type is an integer type.
+     * Returns true if converting a value from the source type to the target type can lose information:
+     * a float to an integer, or a number to a narrower number of the same kind.
      */
-    public boolean isFloatToInt(final Type sourceType, final Type targetType) {
-        return sourceType.isFloat() && targetType.isInteger();
+    public boolean isLossyConversion(final Type sourceType, final Type targetType) {
+        if (sourceType instanceof NumericType source && targetType instanceof NumericType target) {
+            if (source.isFloat() && target.isInteger()) {
+                return true;
+            }
+            return source.isInteger() == target.isInteger() && source.bits() > target.bits();
+        }
+        return false;
+    }
+
+    /**
+     * Returns true if {@code type} holds the integer {@code value} exactly.
+     */
+    public static boolean holdsExactly(final Type type, final long value) {
+        if (type instanceof F32) {
+            return (long) (float) value == value;
+        } else if (type instanceof I32) {
+            return value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
+        }
+        return type instanceof I64 || type instanceof F64;
     }
 
     /**

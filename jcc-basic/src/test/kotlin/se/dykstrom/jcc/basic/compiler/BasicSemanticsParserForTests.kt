@@ -31,6 +31,7 @@ import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.error.Warning.FLOAT_CONVERSION
 import se.dykstrom.jcc.common.error.Warning.FOR_COUNTER_CHANGE
 import se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I64
 
@@ -59,12 +60,12 @@ class BasicSemanticsParserForTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun shouldTypeCounterByDefaultType() {
-        assertEquals(F64.INSTANCE, forOf("FOR x = 1 TO 3: NEXT").counter.identifier.type())
+        assertEquals(F32.INSTANCE, forOf("FOR x = 1 TO 3: NEXT").counter.identifier.type())
     }
 
     @Test
     fun shouldCastIntegerExpressionsToDoubleCounter() {
-        val fs = forOf("FOR x = 1 TO 3 STEP 1: NEXT")
+        val fs = forOf("FOR x# = 1 TO 3 STEP 1: NEXT")
         assertEquals(castToFloat(IL_1), fs.start)
         assertEquals(castToFloat(IL_3), fs.end)
         assertEquals(castToFloat(IL_1), fs.step)

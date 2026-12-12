@@ -378,8 +378,8 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun shouldParseConstStatementWithConstant() {
         val subExpression = SubExpression(0, 0, IL_1, IL_4)
         val subDeclaration = DeclarationAssignment(0, 0, "foo", null, subExpression)
-        // Since the syntax visitor does not know the type of foo, it will be assigned the default type F64
-        val identifierExpression = IdentifierDerefExpression(0, 0, Identifier("foo", F64.INSTANCE))
+        // Since the syntax visitor does not know the type of foo, it will be assigned the default type F32
+        val identifierExpression = IdentifierDerefExpression(0, 0, Identifier("foo", F32.INSTANCE))
         val addExpression = AddExpression(0, 0, identifierExpression, IL_0)
         val addDeclaration = DeclarationAssignment(0, 0, "bar", null, addExpression)
         val declarations = listOf(subDeclaration, addDeclaration)
@@ -423,8 +423,8 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun testIntAssignmentToUntypedVariable() {
-        // If the variable is untyped, the default type will be Double
-        val name = IdentifierNameExpression(0, 0, Identifier("foo", F64.INSTANCE))
+        // If the variable is untyped, the default type will be Single
+        val name = IdentifierNameExpression(0, 0, Identifier("foo", F32.INSTANCE))
         val assignStatement = AssignStatement(0, 0, name, IL_3)
         val expectedStatements = listOf(assignStatement)
 

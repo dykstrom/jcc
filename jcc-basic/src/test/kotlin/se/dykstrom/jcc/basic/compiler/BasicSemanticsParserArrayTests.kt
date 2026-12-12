@@ -72,15 +72,15 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
 
     /**
      * Without an AS clause, the element type comes from the type specifier, from a DEFtype
-     * statement, or from the default type, which is double.
+     * statement, or from the default type, which is single.
      */
     @Test
     fun shouldParseDimWithoutType() {
-        assertEquals(Arr.from(1, F64.INSTANCE), arrayDeclaration(parse("dim a(10)")).type())
+        assertEquals(Arr.from(1, F32.INSTANCE), arrayDeclaration(parse("dim a(10)")).type())
         assertEquals(Arr.from(1, I64.INSTANCE), arrayDeclaration(parse("dim b%(10)")).type())
         assertEquals(Arr.from(1, Str.INSTANCE), arrayDeclaration(parse("dim c$(10)")).type())
         assertEquals(Arr.from(1, F64.INSTANCE), arrayDeclaration(parse("dim d#(10)")).type())
-        assertEquals(Arr.from(2, F64.INSTANCE), arrayDeclaration(parse("dim e(1, 2)")).type())
+        assertEquals(Arr.from(2, F32.INSTANCE), arrayDeclaration(parse("dim e(1, 2)")).type())
     }
 
     @Test
@@ -95,7 +95,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
 
         val statement = program.statements[0] as VariableDeclarationStatement
         val types = statement.declarations.map { it.type() }
-        assertEquals(listOf(F64.INSTANCE, I64.INSTANCE, Str.INSTANCE, F64.INSTANCE), types)
+        assertEquals(listOf(F32.INSTANCE, I64.INSTANCE, Str.INSTANCE, F64.INSTANCE), types)
     }
 
     /**
@@ -109,7 +109,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
 
         val declaration = arrayDeclaration(program)
         assertEquals("a", declaration.name())
-        assertEquals(Arr.from(1, F64.INSTANCE), declaration.type())
+        assertEquals(Arr.from(1, F32.INSTANCE), declaration.type())
         assertEquals(listOf(IL_11), declaration.subscripts)
     }
 
@@ -119,12 +119,13 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
 
         val declaration = arrayDeclaration(program)
         assertEquals("a", declaration.name())
-        assertEquals(Arr.from(1, F64.INSTANCE), declaration.type())
+        assertEquals(Arr.from(1, F32.INSTANCE), declaration.type())
         assertEquals(listOf(IL_11), declaration.subscripts)
 
+        // PRINT widens the single element to double
         val printStatement = program.statements[1] as PrintStatement
-        val arrayAccessExpression = printStatement.expressions[0] as ArrayAccessExpression
-        assertEquals(F64.INSTANCE, arrayAccessExpression.type())
+        val arrayAccessExpression = (printStatement.expressions[0] as CastToFloatExpression).expression as ArrayAccessExpression
+        assertEquals(F32.INSTANCE, arrayAccessExpression.type())
     }
 
     @Test
@@ -171,7 +172,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
     fun shouldAllowOptionBaseBeforeImplicitArray() {
         val program = parse("option base 1 : a(3) = 7")
 
-        assertEquals(Arr.from(1, F64.INSTANCE), arrayDeclaration(program).type())
+        assertEquals(Arr.from(1, F32.INSTANCE), arrayDeclaration(program).type())
         assertEquals(OptionBaseStatement(0, 0, 1), program.statements[1])
     }
 

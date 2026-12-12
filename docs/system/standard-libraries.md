@@ -167,6 +167,12 @@ libjccbas 4.0.0 added the `SINGLE` (`float`) and `LONG` (`int32_t`) functions th
 `bas_rnd_f64(double)` became `bas_rnd_f32(float)`. So `rnd` and `timer` return `SINGLE`, as
 in QuickBASIC. `bas_randomize_f64` and `bas_sleep_f64` still take a `double`.
 
+A BASIC string is a C string, so it ends at the first zero byte, and `len` calls `strlen`.
+The strings that `mki$`, `mkl$`, `mks$` and `mkd$` return hold the raw bytes of the number,
+so they often contain a zero byte. `len` and the other string functions stop at that byte,
+so `len(mki$(0%))` is 0, not 8. `cvi`, `cvl`, `cvs` and `cvd` copy a fixed number of bytes
+from the string, so `cvd(mkd$(2.77))` still returns 2.77, as `BasicCompileAndRunIT` checks.
+
 ## bas_read_line and console input (LINE INPUT)
 
 `bas_read_line` (BASIC, `JF_READ_LINE`) reads one line from stdin and returns it with the

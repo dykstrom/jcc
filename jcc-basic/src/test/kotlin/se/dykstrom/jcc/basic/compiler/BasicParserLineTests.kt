@@ -296,7 +296,7 @@ class BasicParserLineTests : AbstractBasicParserTests() {
     fun shouldParseDimWithoutAsClauseOnItsOwnLine() {
         parse("""
             DIM count%(10)          ' array of integer, no AS
-            DIM value(10)           ' array of double, the default type
+            DIM value(10)           ' array of single, the default type
             DIM plain%              ' scalar, neither AS nor subscripts
         """)
     }

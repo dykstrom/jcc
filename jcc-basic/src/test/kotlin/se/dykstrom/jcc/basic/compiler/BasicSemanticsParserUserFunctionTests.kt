@@ -21,12 +21,12 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.castToFloat
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
-import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_F64_TO_F64
-import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_I64_F64_TO_F64
+import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_F32_TO_F32
+import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_F64_TO_F32
+import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_I64_F64_TO_F32
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_STR_TO_STR
-import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_TO_F64
+import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_TO_F32
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_TO_STR
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_STR_X
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
@@ -59,9 +59,9 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
     @Test
     fun shouldParseNoArgDefFnExpression() {
         // Given
-        val ident = Identifier("FNbar", FUN_TO_F64)
-        // The integer body is promoted to the function's double return type (issue #52)
-        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, IL_1, F64.INSTANCE))
+        val ident = Identifier("FNbar", FUN_TO_F32)
+        // The integer body is promoted to the function's single return type (issue #52)
+        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
         val expectedStatements = listOf(fds)
 
         // When
@@ -88,10 +88,10 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
     @Test
     fun shouldParseOneArgDefaultDefFnExpression() {
         // Given
-        val ident = Identifier("FNfoo", FUN_F64_TO_F64)
-        val args = listOf(Declaration(0, 0, "f", F64.INSTANCE))
-        // The integer body is promoted to the function's double return type (issue #52)
-        val fds = FunctionDefinitionStatement(0, 0, ident, args, CastToFloatExpression(0, 0, IL_1, F64.INSTANCE))
+        val ident = Identifier("FNfoo", FUN_F32_TO_F32)
+        val args = listOf(Declaration(0, 0, "f", F32.INSTANCE))
+        // The integer body is promoted to the function's single return type (issue #52)
+        val fds = FunctionDefinitionStatement(0, 0, ident, args, CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
         val expectedStatements = listOf(fds)
 
         // When
@@ -164,11 +164,12 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
     @Test
     fun shouldParseCallToDefFnExpression() {
         // Given
-        val ident = Identifier("FNbar", FUN_TO_F64)
-        // The integer body is promoted to the function's double return type (issue #52)
-        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, IL_1, F64.INSTANCE))
+        val ident = Identifier("FNbar", FUN_TO_F32)
+        // The integer body is promoted to the function's single return type (issue #52)
+        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
         val fce = FunctionCallExpression(0, 0, ident, listOf())
-        val ps = PrintStatement(0, 0, listOf(fce))
+        // PRINT widens the single result to double
+        val ps = PrintStatement(0, 0, listOf(CastToFloatExpression(0, 0, fce, F64.INSTANCE)))
         val expectedStatements = listOf(fds, ps)
 
         // When
@@ -184,12 +185,12 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
     @Test
     fun oneExpressionFunctionCanCallAnother() {
         // Given
-        val identBar = Identifier("FNbar", FUN_TO_F64)
-        // The integer body is promoted to FNbar's double return type (issue #52)
-        val fdsBar = FunctionDefinitionStatement(0, 0, identBar, listOf(), CastToFloatExpression(0, 0, IL_1, F64.INSTANCE))
+        val identBar = Identifier("FNbar", FUN_TO_F32)
+        // The integer body is promoted to FNbar's single return type (issue #52)
+        val fdsBar = FunctionDefinitionStatement(0, 0, identBar, listOf(), CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
         val fce = FunctionCallExpression(0, 0, identBar, listOf())
-        val identFoo = Identifier("FNfoo", FUN_TO_F64)
-        // FNbar() already returns double, so FNfoo's body needs no cast
+        val identFoo = Identifier("FNfoo", FUN_TO_F32)
+        // FNbar() already returns single, so FNfoo's body needs no cast
         val fdsFoo = FunctionDefinitionStatement(0, 0, identFoo, listOf(), fce)
         val expectedStatements = listOf(fdsBar, fdsFoo)
 
@@ -209,16 +210,16 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
     @Test
     fun twoFunctionsWithSameNameDifferentSignature() {
         // Given
-        val ident1 = Identifier("FNbar", FUN_F64_TO_F64)
+        val ident1 = Identifier("FNbar", FUN_F64_TO_F32)
         val declarations1 = listOf(Declaration(0, 0, "x", F64.INSTANCE))
-        val fds1 = FunctionDefinitionStatement(0, 0, ident1, declarations1, castToFloat(FL_2_0))
+        val fds1 = FunctionDefinitionStatement(0, 0, ident1, declarations1, FL_2_0)
 
-        val ident2 = Identifier("FNbar", FUN_I64_F64_TO_F64)
+        val ident2 = Identifier("FNbar", FUN_I64_F64_TO_F32)
         val declarations2 = listOf(
             Declaration(0, 0, "x", I64.INSTANCE),
             Declaration(0, 0, "y", F64.INSTANCE)
         )
-        val fds2 = FunctionDefinitionStatement(0, 0, ident2, declarations2, castToFloat(FL_3_14))
+        val fds2 = FunctionDefinitionStatement(0, 0, ident2, declarations2, FL_3_14)
         val expectedStatements = listOf(fds1, fds2)
 
         // When
@@ -252,7 +253,7 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
 
     @Test
     fun shouldNotReturnExpressionWithInvalidType() {
-        parseAndExpectException("DEF FNbar() = \"\"", "function 'FNbar' with return type double")
+        parseAndExpectException("DEF FNbar() = \"\"", "function 'FNbar' with return type single")
     }
 
     @Test
@@ -261,7 +262,7 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
             DEF FNbar(x AS STRING) = 0
             DEF FNbar(y AS STRING) = 1
             """,
-            "function 'FNbar(Str) -> F64'")
+            "function 'FNbar(Str) -> F32'")
     }
 
     @Test

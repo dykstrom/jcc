@@ -56,6 +56,9 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
     /** A float literal with more significant digits than this is a DOUBLE, as in QuickBASIC. */
     private static final int MAX_SINGLE_DIGITS = 7;
 
+    /** The type of a name with no type specifier, AS clause or DEFtype letter, as in QuickBASIC. */
+    private static final Type DEFAULT_TYPE = F32.INSTANCE;
+
     /**
      * What to say about each QuickBASIC construct JCC does not implement, keyed by the last token
      * of its keyword. The last token rather than the first, so that END SELECT keys on SELECT and
@@ -261,7 +264,7 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         final var msg = "'" + token.getText() + "' is a reserved word and cannot be used as a variable name";
         final var name = token.getText();
         reportInvalidName(token, msg, name);
-        final var type = typeManager.getTypeByName(name).orElse(F64.INSTANCE);
+        final var type = typeManager.getTypeByName(name).orElse(DEFAULT_TYPE);
         return new IdentifierExpression(token.getLine(), token.getCharPositionInLine(), new Identifier(name, type));
     }
 
@@ -1579,7 +1582,7 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
         reportDoubleSuffix(ctx);
         final Type type = typeManager.getTypeByTypeSpecifier(name)
                 .or(() -> typeManager.getTypeByName(name))
-                .orElse(F64.INSTANCE);
+                .orElse(DEFAULT_TYPE);
         return new IdentifierExpression(line, column, new Identifier(name, type));
     }
 

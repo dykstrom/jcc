@@ -186,6 +186,18 @@ class ColSemanticsParserConstTests : AbstractColSemanticsParserTests() {
     }
 
     @Test
+    fun shouldNotParseConstWithNarrowingInitializer() {
+        parseAndExpectError(
+            "const X as i32 := 17",
+            "you cannot initialize constant 'X' of type i32 with an expression of type i64"
+        )
+        parseAndExpectError(
+            "const Y as f32 := 1.5",
+            "you cannot initialize constant 'Y' of type f32 with an expression of type f64"
+        )
+    }
+
+    @Test
     fun shouldNotParseConstUsingLaterConst() {
         parseAndExpectError(
             """

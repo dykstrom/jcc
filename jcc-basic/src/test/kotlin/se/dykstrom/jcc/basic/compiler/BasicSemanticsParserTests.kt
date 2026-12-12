@@ -26,6 +26,8 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_F64_F
+import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_MKL_I32
+import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_MKS_F32
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.error.InvalidValueException
 import se.dykstrom.jcc.common.error.SemanticsException
@@ -471,6 +473,83 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         assertEquals(1, errorListener.warnings.size)
     }
 
+
+    @Test
+    fun shouldWarnAboutImplicitSingleToLongConversionInAssignment() {
+        parseAndExpectWarning(
+            "DIM n& AS LONG : DIM x! AS SINGLE : LET n& = x!",
+            "implicit conversion turns floating-point number into integer: single to long",
+            FLOAT_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+    @Test
+    fun shouldWarnAboutImplicitDoubleToSingleConversionInAssignment() {
+        parseAndExpectWarning(
+            "DIM x! AS SINGLE : DIM f# AS DOUBLE : LET x! = f#",
+            "implicit conversion loses floating-point precision: double to single",
+            FLOAT_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+    @Test
+    fun shouldWarnAboutImplicitIntegerToLongConversionInAssignment() {
+        parseAndExpectWarning(
+            "DIM n& AS LONG : DIM a% AS INTEGER : LET n& = a%",
+            "implicit conversion loses integer precision: integer to long",
+            INTEGER_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+    @Test
+    fun shouldWarnAboutIntegerLiteralThatLongDoesNotHold() {
+        parseAndExpectWarning(
+            "DIM n& AS LONG : LET n& = 3000000000",
+            "implicit conversion loses integer precision: integer to long",
+            INTEGER_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+    @Test
+    fun shouldNotWarnAboutIntegerLiteralOrConstantThatTheTargetHolds() {
+        parse(
+            """
+            CONST K = 10
+            DIM n& AS LONG
+            DIM x! AS SINGLE
+            LET n& = 5
+            LET n& = K
+            LET n& = n& + 1
+            LET n& = n& * K
+            LET x! = x! * 2
+            LET x! = x! / 2
+            LET x! = 16777216
+            """.trimIndent()
+        )
+        assertTrue(errorListener.warnings.isEmpty(), errorListener.warnings.toString())
+    }
+
+    @Test
+    fun shouldNotWarnAboutWideningConversions() {
+        parse(
+            """
+            DIM a% AS INTEGER
+            DIM n& AS LONG
+            DIM x! AS SINGLE
+            DIM f# AS DOUBLE
+            LET a% = n&
+            LET f# = x!
+            LET f# = a%
+            LET x! = a%
+            """.trimIndent()
+        )
+        assertTrue(errorListener.warnings.isEmpty(), errorListener.warnings.toString())
+    }
+
     @Test
     fun shouldWarnAboutImplicitFloatToIntConversionInSwap() {
         parseAndExpectWarning(
@@ -481,6 +560,17 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
             """.trimIndent(),
             "implicit conversion turns floating-point number into integer",
             FLOAT_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+
+    @Test
+    fun shouldWarnAboutImplicitIntegerToLongConversionInSwap() {
+        parseAndExpectWarning(
+            "DIM n& AS LONG : DIM a% AS INTEGER : SWAP n&, a%",
+            "implicit conversion loses integer precision: integer to long",
+            INTEGER_CONVERSION
         )
         assertEquals(1, errorListener.warnings.size)
     }
@@ -498,6 +588,29 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         assertEquals(1, errorListener.warnings.size)
     }
 
+
+    @Test
+    fun shouldWarnAboutImplicitDoubleToSingleConversionInFunctionCall() {
+        defineFunction(BF_MKS_F32)
+        parseAndExpectWarning(
+            "DIM f# AS DOUBLE : PRINT mks$(f#)",
+            "implicit conversion loses floating-point precision: double to single",
+            FLOAT_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+    @Test
+    fun shouldWarnAboutImplicitIntegerToLongConversionInFunctionCall() {
+        defineFunction(BF_MKL_I32)
+        parseAndExpectWarning(
+            "DIM a% AS INTEGER : PRINT mkl$(a%) : PRINT mkl$(5)",
+            "implicit conversion loses integer precision: integer to long",
+            INTEGER_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
     @Test
     fun shouldWarnAboutImplicitFloatToIntConversionInFunctionReturn() {
         parseAndExpectWarning(
@@ -510,6 +623,17 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         assertEquals(1, errorListener.warnings.size)
     }
 
+
+    @Test
+    fun shouldWarnAboutImplicitIntegerToLongConversionInFunctionReturn() {
+        parseAndExpectWarning(
+            "DEF FNfoo&(a%) = a%",
+            "implicit conversion loses integer precision: integer to long",
+            INTEGER_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
     @Test
     fun shouldWarnAboutImplicitFloatToIntConversionInArrayAccess() {
         parseAndExpectWarning(
@@ -518,6 +642,17 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
             PRINT foo(3.14)
             """.trimIndent(),
             "implicit conversion turns floating-point number into integer",
+            FLOAT_CONVERSION
+        )
+        assertEquals(1, errorListener.warnings.size)
+    }
+
+
+    @Test
+    fun shouldWarnAboutImplicitFloatToIntConversionInConst() {
+        parseAndExpectWarning(
+            "CONST A% = 1.5, B& = 5 : PRINT A%; B&",
+            "implicit conversion turns floating-point number into integer: single to integer",
             FLOAT_CONVERSION
         )
         assertEquals(1, errorListener.warnings.size)
@@ -730,8 +865,8 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
 
         // Then
         assertConstant("foo", F32.INSTANCE, "1.0")
-        // SINGLE + INTEGER is DOUBLE
-        assertConstant("bar", F64.INSTANCE, "2.0")
+        // A SINGLE holds the literal 1, so SINGLE + 1 is SINGLE
+        assertConstant("bar", F32.INSTANCE, "2.0")
     }
 
     @Test
@@ -830,7 +965,7 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         parse("print x")
         parse("print y$")
         parse("let a = b")
-        parse("let a# = b") // The default type of an undefined identifier is F64
+        parse("let a# = b") // The default type of an undefined identifier is F32
         parse("defstr z : let b$ = zoo") // Identifier 'zoo' is defined to have type string
         parse("dim cool as double : let b# = cool") // Identifier 'cool' is defined to have type F64
     }
@@ -1249,14 +1384,14 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
 
     @Test
     fun shouldNotParseInvalidAssignmentToDefaultType() {
-        // The default type is Double
+        // The default type is Single
         parseAndExpectException("let d = \"...\"", "a value of type string")
     }
 
     @Test
     fun shouldNotParseInvalidAssignmentFromDefaultType() {
-        // The default type is Double
-        parseAndExpectException("defstr s : s = foo", "a value of type double")
+        // The default type is Single
+        parseAndExpectException("defstr s : s = foo", "a value of type single")
     }
 
     @Test

@@ -190,6 +190,34 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun integerLiteralTakesTheTypeOfTheOtherOperand() {
+        val add = rhsOf("LET n& = n& + 1") as AddExpression
+        assertEquals(IDE_I32_N, add.left)
+        assertEquals(IntegerLiteral(0, 0, "1", I32.INSTANCE), add.right)
+
+        val mul = rhsOf("LET x! = 2 * x!") as MulExpression
+        assertEquals(CastToFloatExpression(0, 0, IntegerLiteral(0, 0, "2"), F32.INSTANCE), mul.left)
+        assertEquals(IDE_F32_X, mul.right)
+
+        assertEquals(F32.INSTANCE, typeManager.getType(rhsOf("LET x! = x! / 2")))
+        assertEquals(I32.INSTANCE, typeManager.getType(rhsOf("LET n& = n& MOD -7")))
+    }
+
+    @Test
+    fun integerConstantTakesTheTypeOfTheOtherOperand() {
+        assertEquals(I32.INSTANCE, typeManager.getType(rhsOf("CONST K = 10 : LET n& = n& - K")))
+    }
+
+    @Test
+    fun integerLiteralTheOtherOperandDoesNotHoldKeepsItsType() {
+        // 16777217 is not a SINGLE, and 3000000000 is not a LONG
+        assertEquals(F64.INSTANCE, typeManager.getType(rhsOf("LET f# = x! * 16777217")))
+        assertEquals(I64.INSTANCE, typeManager.getType(rhsOf("LET a% = n& + 3000000000")))
+        // Two literals are both INTEGER
+        assertEquals(F64.INSTANCE, typeManager.getType(rhsOf("LET f# = 1 / 3")))
+    }
+
+    @Test
     fun integerOperatorRoundsFloatOperandsToInteger() {
         val rhs = rhsOf("LET i% = n& \\ x!") as IDivExpression
         assertEquals(CastToIntExpression(0, 0, IDE_I32_N, I64.INSTANCE), rhs.left)

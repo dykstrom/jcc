@@ -31,7 +31,7 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.assertLines
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertMessageContains
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.common.ast.*
-import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.Identifier
 
 /**
@@ -64,7 +64,7 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseForWithDefaultTypeCounter() {
-        val counter = IdentifierNameExpression(0, 0, Identifier("i", F64.INSTANCE))
+        val counter = IdentifierNameExpression(0, 0, Identifier("i", F32.INSTANCE))
         parseAndAssert("FOR i = 1 TO 5: NEXT i", ForStatement(counter, IL_1, IL_5, null, listOf()))
     }
 

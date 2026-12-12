@@ -225,6 +225,10 @@ class ColSemanticsParserValTests : AbstractColSemanticsParserTests() {
             "val y as i64 := 17i128",
             "you cannot initialize value 'y' of type i64 with an expression of type i128"
         )
+        parseAndExpectError(
+            "val z as f32 := 1.5",
+            "you cannot initialize value 'z' of type f32 with an expression of type f64"
+        )
     }
 
     @Test

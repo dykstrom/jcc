@@ -25,6 +25,12 @@ There is one cast node per category, `CastToIntExpression` and `CastToFloatExpre
 
 The `RoundExpression` holds the rounding mode `HALF_EVEN`, not a function. `RoundCodeGenerator` picks the intrinsic from the mode and the operand type with `LlvmBuiltIns.round`, here `llvm.roundeven.f32` or `llvm.roundeven.f64`, because a `RoundExpression` has the type of its operand. BASIC rounds where COL's bare cast truncates. Code generation only lowers the cast it sees.
 
+Every implicit numeric conversion in `BasicSemanticsParser` calls `checkConversion` before
+`makeCastExplicit`. `checkConversion` warns when `BasicTypeManager.isLossyConversion` is true,
+unless the value is an `INTEGER` literal or constant that the target type holds. A float source
+gives a `FLOAT_CONVERSION` warning, and an integer source gives `INTEGER_CONVERSION`. A new
+conversion site must call both methods, or it converts without a warning.
+
 `BasicSemanticsParser.printStatement` widens an `F32` expression to `F64`, because `printf` is variadic and takes a `double`. An `I32` needs nothing, since its format is `%d`.
 
 BASIC's `INTEGER` is `I64` and its `LONG` is `I32`, so a `LONG` is narrower than an `INTEGER`. `SINGLE` is `F32` and `DOUBLE` is `F64`.
@@ -32,6 +38,11 @@ BASIC's `INTEGER` is `I64` and its `LONG` is `I32`, so a `LONG` is narrower than
 Binary-expression result type (`AbstractTypeManager.binaryExpression`): int op int → the larger integer type; float op float → the larger float type; mixed int/float → `F64`; `Str + Str` → `Str`. Division (`/`) follows the same rules, so `f32 / f32` is `F32`, and the type manager types `i64 / i64` as `I64`. Neither language leaves two integer operands under a `/`. COL accepts only float operands for `/`.
 
 BASIC never relies on the mixed cases. `BasicSemanticsParser.promoteBinaryOperands` casts both operands of every numeric binary expression to the type `operandType` picks for the operator, using `BasicTypeManager.castTo`, so the type manager always sees two operands of one type. The rules are QuickBASIC's scaled to a 64-bit `INTEGER`, and `docs/languages/basic.md` lists them. `PowExpression` is not a `TypedExpression`, so `x! ^ y!` is `F32` and `PowCodeGenerator` calls `llvm.pow.f32`. A `NOT` with a float operand gets its cast in `BasicSemanticsParser.unaryExpression`.
+
+Before that cast, `BasicSemanticsParser.adaptIntegerConstant` gives an `INTEGER` literal or constant
+operand the type of the other operand, if that type holds its value exactly. A literal gets the new
+type itself, so the AST for `n& + 1` holds an `I32` literal. A constant gets a cast, so `x! * K`
+holds `K` cast to `F32`. Two literal operands keep their types, so `1 / 3` is still `F64`.
 
 `ColTypeManager` returns `Unknown` for an arithmetic expression with an integer and a float operand, and for `/` with two integer operands. COL rejects both, and `BinarySemanticsParser` has already reported them. A type would make the declaration or the expression around them report a second error.
 

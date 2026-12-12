@@ -214,6 +214,15 @@ The shared test literals `FL_0_5`, `FL_3_14` and the others in `BasicTests` are 
 parser makes them. A code generator test that bypasses semantics and wants `double` IR uses
 `FL_0_5_F64` and its siblings.
 
+## The default type is `SINGLE`, set in one place
+
+A name with no suffix, `AS` clause or `DEFtype` letter gets `BasicSyntaxVisitor.DEFAULT_TYPE`,
+which is `F32`, as in QuickBASIC. `visitIdent` and `reportReservedWord` both use it. In a test,
+an unsuffixed `x` is therefore `F32`, and so is the return type of an unsuffixed `DEF FN`. Use
+`#` when a test is about doubles. `PRINT` widens a `SINGLE` to `double`, so after semantics a
+printed unsuffixed variable is wrapped in a `CastToFloatExpression` to `F64`, and a test that
+reads `PrintStatement.expressions` must unwrap it.
+
 ## `Basic.g4` has no semantic predicates
 
 The grammar used to state two rules as predicates over an `@parser::members` helper &ndash;

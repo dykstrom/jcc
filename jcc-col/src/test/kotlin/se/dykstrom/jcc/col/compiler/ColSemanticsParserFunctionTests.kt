@@ -116,6 +116,24 @@ class ColSemanticsParserFunctionTests : AbstractColSemanticsParserTests() {
     }
 
     @Test
+    fun shouldNotParseCallWithNarrowingArgument() {
+        parseAndExpectError(
+            """
+            fun half(x as f32) -> f32 := x
+            call println(half(1.5))
+            """.trimIndent(),
+            "found no match for function call: half(f64)"
+        )
+        parseAndExpectError(
+            """
+            fun low(n as i32) -> i32 := n
+            call println(low(17))
+            """.trimIndent(),
+            "found no match for function call: low(i64)"
+        )
+    }
+
+    @Test
     fun shouldResolveRndRandomizeAndSleep() {
         // randomize returns its seed and sleep the milliseconds slept, so a function body can call them
         listOf(

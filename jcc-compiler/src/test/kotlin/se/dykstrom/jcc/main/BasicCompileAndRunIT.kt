@@ -1186,14 +1186,16 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
 
         /** Operators with SINGLE and LONG operands, run at -O0 here and at -O1 in [BasicCompileAndRunOptimizationIT]. */
         val SINGLE_AND_LONG_OPERATORS = listOf(
-            "x! = 16777216 : y! = 1 : n& = 2147483647 : m& = 70000",
+            "x! = 16777216 : y! = 1 : n& = 2147483647 : m& = 70000 : a% = 70000 : i% = 1",
             "PRINT x! + y!",           // SINGLE + SINGLE is SINGLE
-            "PRINT x! + 1",            // SINGLE + INTEGER is DOUBLE
+            "PRINT x! + 1",            // a SINGLE holds 1, so the literal is SINGLE
+            "PRINT x! + i%",           // SINGLE + INTEGER is DOUBLE
             "PRINT 16777216! + 1!",
             "PRINT n& + 1&",           // LONG + LONG wraps at 32 bits
             "PRINT 2147483647& + 1&",
             "PRINT m& * m&",
-            "PRINT m& * 70000",        // LONG * INTEGER is INTEGER
+            "PRINT m& * 70000",        // a LONG holds 70000, so LONG * LONG wraps
+            "PRINT m& * a%",           // LONG * INTEGER is INTEGER
             "PRINT 7.5 MOD 2",         // float operands round to even
             "PRINT 2.5 \\ 1",
             "PRINT 3.5 AND 7",
@@ -1207,10 +1209,12 @@ class BasicCompileAndRunIT : AbstractIntegrationTests() {
 
         val SINGLE_AND_LONG_OPERATORS_OUTPUT = listOf(
             "16777216.000000",
+            "16777216.000000",
             "16777217.000000",
             "16777216.000000",
             "-2147483648",
             "-2147483648",
+            "605032704",
             "605032704",
             "4900000000",
             "0",

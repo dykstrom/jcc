@@ -212,6 +212,21 @@ class JccTests {
     }
 
     @Test
+    fun shouldReportIntegerConversionWarning() {
+        // Given
+        val sourcePath = createSourceFile("a% = 3000000000 : n& = a% : PRINT n&")
+        val args = arrayOf("-fsyntax-only", "-Winteger-conversion", sourcePath.toString())
+
+        // When
+        val output = tapSystemErr {
+            assertEquals(0, Jcc(args).run())
+        }
+
+        // Then
+        assertTrue(output.contains("warning: implicit conversion loses integer precision: integer to long"))
+    }
+
+    @Test
     fun shouldReportUnusedVariableWarning() {
         // Given
         val sourcePath = createSourceFile("DIM foo AS INTEGER")

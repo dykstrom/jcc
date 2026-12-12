@@ -96,11 +96,14 @@ public class Jcc {
     @Parameter(names = "-Wall", description = "Enable all warnings")
     private boolean wAll;
 
-    @Parameter(names = "-Wfloat-conversion", description = "Warn about implicit float conversions")
+    @Parameter(names = "-Wfloat-conversion", description = "Warn about implicit conversions that lose floating-point precision")
     private boolean wFloatConversion;
 
     @Parameter(names = "-Wfor-counter-change", description = "Warn about changes to a FOR loop counter")
     private boolean wForCounterChange;
+
+    @Parameter(names = "-Winteger-conversion", description = "Warn about implicit conversions that lose integer precision")
+    private boolean wIntegerConversion;
 
     @Parameter(names = "-Wundefined-variable", description = "Warn about undefined variables")
     private boolean wUndefinedVariable;
@@ -198,6 +201,7 @@ public class Jcc {
         if (wAll) {
             wFloatConversion = true;
             wForCounterChange = true;
+            wIntegerConversion = true;
             wUndefinedVariable = true;
             wUnusedVariable = true;
         }
@@ -242,6 +246,7 @@ public class Jcc {
         return switch (warning) {
             case FLOAT_CONVERSION -> wFloatConversion;
             case FOR_COUNTER_CHANGE -> wForCounterChange;
+            case INTEGER_CONVERSION -> wIntegerConversion;
             case UNDEFINED_VARIABLE -> wUndefinedVariable;
             case UNUSED_VARIABLE -> wUnusedVariable;
         };

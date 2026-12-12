@@ -41,7 +41,6 @@ import se.dykstrom.jcc.common.ast.StringLiteral
 import se.dykstrom.jcc.common.ast.OrExpression
 import se.dykstrom.jcc.common.error.CompilationError
 import se.dykstrom.jcc.common.types.F32
-import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.Fun
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
@@ -384,7 +383,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseSoftKeywordAsVariableName() {
-        val assignStatement = AssignStatement(0, 0, IdentifierNameExpression(0, 0, Identifier("data", F64.INSTANCE)), IL_3)
+        val assignStatement = AssignStatement(0, 0, IdentifierNameExpression(0, 0, Identifier("data", F32.INSTANCE)), IL_3)
         parseAndAssert("data = 3", assignStatement)
     }
 
@@ -396,8 +395,8 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseSoftKeywordInExpression() {
-        val assignStatement = AssignStatement(0, 0, IdentifierNameExpression(0, 0, Identifier("case", F64.INSTANCE)),
-            AddExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("loop", F64.INSTANCE)), IL_1))
+        val assignStatement = AssignStatement(0, 0, IdentifierNameExpression(0, 0, Identifier("case", F32.INSTANCE)),
+            AddExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("loop", F32.INSTANCE)), IL_1))
         parseAndAssert("case = loop + 1", assignStatement)
     }
 
@@ -505,10 +504,10 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     fun shouldGiveAmpAmpTheSamePrecedenceAsAnd() {
         // && binds tighter than ||, as AND does than OR, so the AST is the one C would build too
         val expression = OrExpression(0, 0,
-            IdentifierDerefExpression(0, 0, Identifier("a", F64.INSTANCE)),
+            IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)),
             AndExpression(0, 0,
-                IdentifierDerefExpression(0, 0, Identifier("b", F64.INSTANCE)),
-                IdentifierDerefExpression(0, 0, Identifier("c", F64.INSTANCE))))
+                IdentifierDerefExpression(0, 0, Identifier("b", F32.INSTANCE)),
+                IdentifierDerefExpression(0, 0, Identifier("c", F32.INSTANCE))))
         val program = parseIgnoringErrors("PRINT a || b && c")
         assertEquals(listOf(PrintStatement(0, 0, listOf(expression))), program.statements)
     }
@@ -531,14 +530,14 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIntendedExpressionAfterReporting() {
         // The expression the programmer meant is returned, so analysis carries on
-        val expression = EqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F64.INSTANCE)), IL_1)
+        val expression = EqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)), IL_1)
         val program = parseIgnoringErrors("PRINT a == 1")
         assertEquals(listOf(PrintStatement(0, 0, listOf(expression))), program.statements)
     }
 
     @Test
     fun shouldParseIntendedNotEqualExpressionAfterReporting() {
-        val expression = NotEqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F64.INSTANCE)), IL_1)
+        val expression = NotEqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)), IL_1)
         val program = parseIgnoringErrors("PRINT a != 1")
         assertEquals(listOf(PrintStatement(0, 0, listOf(expression))), program.statements)
     }
@@ -618,7 +617,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldDefineFunctionUnderFnNameAfterReporting() {
         // The function is defined under the name the message asks for, so the body is analysed
-        val ident = Identifier("FNfoo", Fun.from(listOf(), F64.INSTANCE))
+        val ident = Identifier("FNfoo", Fun.from(listOf(), F32.INSTANCE))
         val program = parseIgnoringErrors("DEF foo() = 1\n")
         assertEquals(listOf(FunctionDefinitionStatement(0, 0, ident, listOf(), IL_1)), program.statements)
     }
