@@ -35,8 +35,6 @@ class TinyTests {
         val IDE_N = IdentifierDerefExpression(0, 0, IDENT_N)
 
         val IL_M3 = IntegerLiteral(0, 0, "-3")
-        val IL_0 = IntegerLiteral(0, 0, "0")
-        val IL_1 = IntegerLiteral(0, 0, "1")
         val IL_5 = IntegerLiteral(0, 0, "5")
         val IL_17 = IntegerLiteral(0, 0, "17")
 

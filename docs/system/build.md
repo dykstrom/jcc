@@ -365,6 +365,15 @@ run deletes an earlier file. A scoped run — `-Dit.test=...` — therefore leav
 class it did not select in place, so a green build without `clean` can sit next to failing reports
 from an earlier run. Take the result from Maven's summary, not from aggregating the report files.
 
+## Integration tests cannot run in parallel in one checkout
+
+`AbstractIntegrationTests` compiles every test program to `target/a.out`, so two runs in the
+same checkout overwrite each other's program. To run them in parallel, first run
+`mvn clean install` to refresh `~/.m2`. Then copy the whole checkout, `target` folders included,
+once per group of test classes. In each copy, run
+`mvn -pl jcc-compiler failsafe:integration-test failsafe:verify -Dit.test=<classes>`. Do not run
+`install` in a copy, because all copies share `~/.m2`.
+
 ## Integration-test process harness
 
 `ProcessUtils.setUpProcess` (in `jcc-base`) starts each compiled test program,
@@ -415,11 +424,12 @@ only ten COL examples: `letter_frequency.col`, `units.col`, `other_units.col`, `
 optimizer runs only at `-O1` and above. So `docs/system/col-language.md`'s
 claim that every example "must compile" is a convention, not something enforced — an example can rot
 without any build failing. Verify a changed or added example by hand with the `Run compiler` command
-in `AGENTS.md`. The COL example `echo.col` is the most exposed, being the
+in `AGENTS.md`. The only BASIC examples that a test runs are `fixed_strings.bas` and
+`title_case.bas`, in `BasicExamplesIT`, also at both levels. The COL example `echo.col` is the most exposed, being the
 uncovered example that depends on libjcccol's string functions.
 
-`ColExamplesIT` is the pattern to follow when adding coverage for another example: it reads the
-shipped file and hands the lines to `createSourceFile`, so the compiler writes its `.ll` into
+Add coverage for another example in `ColExamplesIT` or `BasicExamplesIT`. Both read the shipped file
+and hand the lines to `createSourceFile`, so the compiler writes its `.ll` into
 `target` rather than beside the source, where `src/examples` is not gitignored. A new test must wrap
 its body in `forEachLevel`, so that the example is tested at both levels.
 

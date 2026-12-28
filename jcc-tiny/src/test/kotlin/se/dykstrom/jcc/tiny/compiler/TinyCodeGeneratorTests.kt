@@ -4,16 +4,16 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.common.ast.*
-import se.dykstrom.jcc.llvm.code.TargetProgram
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.compiler.DefaultTypeManager
 import se.dykstrom.jcc.common.optimization.DefaultAstOptimizer
+import se.dykstrom.jcc.llvm.code.TargetProgram
 import se.dykstrom.jcc.tiny.ast.ReadStatement
 import se.dykstrom.jcc.tiny.ast.WriteStatement
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDENT_A
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDE_A
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDE_B
-import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_0
-import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_1
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_5
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.INE_A
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.INE_B
@@ -40,7 +40,7 @@ internal class TinyCodeGeneratorTests {
 
     @Test
     fun writeTwoLiterals() {
-        val result = assembleProgram(listOf(WriteStatement(0, 0, listOf(IL_5, IL_0))))
+        val result = assembleProgram(listOf(WriteStatement(0, 0, listOf(IL_5, ZERO))))
         assertContains(result, listOf(
             "%0 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 5)",
             "%1 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.I64.nl, i64 0)",
@@ -49,7 +49,7 @@ internal class TinyCodeGeneratorTests {
 
     @Test
     fun writeAddLiterals() {
-        val addExpression = AddExpression(0, 0, IL_5, IL_0)
+        val addExpression = AddExpression(0, 0, IL_5, ZERO)
         val writeStatement = WriteStatement(0, 0, listOf(addExpression))
         val result = assembleProgram(listOf(writeStatement))
         assertFalse(result.lines().isEmpty())
@@ -57,7 +57,7 @@ internal class TinyCodeGeneratorTests {
 
     @Test
     fun writeAddSubLiterals() {
-        val subExpression = SubExpression(0, 0, IL_0, IL_1)
+        val subExpression = SubExpression(0, 0, ZERO, ONE)
         val addExpression = AddExpression(0, 0, IL_5, subExpression)
         val writeStatement = WriteStatement(0, 0, listOf(addExpression))
         val result = assembleProgram(listOf(writeStatement))
@@ -94,7 +94,7 @@ internal class TinyCodeGeneratorTests {
 
     @Test
     fun assignAddExpression() {
-        val addExpression = AddExpression(0, 0, IDE_B, IL_1)
+        val addExpression = AddExpression(0, 0, IDE_B, ONE)
         val result = assembleProgram(listOf(AssignStatement(0, 0, INE_A, addExpression)))
         assertContains(result, listOf(
             "%0 = load i64, ptr @_b",
@@ -112,7 +112,7 @@ internal class TinyCodeGeneratorTests {
     @Test
     fun readAssignWrite() {
         val readStatement = ReadStatement(0, 0, listOf(IDENT_A))
-        val assignStatement = AssignStatement(0, 0, INE_B, AddExpression(0, 0, IDE_A, IL_1))
+        val assignStatement = AssignStatement(0, 0, INE_B, AddExpression(0, 0, IDE_A, ONE))
         val writeStatement = WriteStatement(0, 0, listOf(IDE_B))
         val result = assembleProgram(listOf(readStatement, assignStatement, writeStatement))
         assertContains(result, listOf(

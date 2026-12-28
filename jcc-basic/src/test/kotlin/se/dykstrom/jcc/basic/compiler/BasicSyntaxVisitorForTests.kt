@@ -20,17 +20,17 @@ package se.dykstrom.jcc.basic.compiler
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_B
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertLines
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertMessageContains
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.Identifier
 
@@ -47,7 +47,7 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
             FOR a% = 1 TO 5
             NEXT a%
             """,
-            ForStatement(INE_I64_A, IL_1, IL_5, null, listOf())
+            ForStatement(INE_I64_A, ONE, IL_5, null, listOf())
         )
     }
 
@@ -58,28 +58,28 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
               PRINT a%
             NEXT
             """,
-            ForStatement(INE_I64_A, IL_5, IL_1, IL_M1, listOf(PrintStatement(0, 0, listOf(IDE_I64_A))))
+            ForStatement(INE_I64_A, IL_5, ONE, M_ONE, listOf(PrintStatement(0, 0, listOf(IDE_I64_A))))
         )
     }
 
     @Test
     fun shouldParseForWithDefaultTypeCounter() {
         val counter = IdentifierNameExpression(0, 0, Identifier("i", F32.INSTANCE))
-        parseAndAssert("FOR i = 1 TO 5: NEXT i", ForStatement(counter, IL_1, IL_5, null, listOf()))
+        parseAndAssert("FOR i = 1 TO 5: NEXT i", ForStatement(counter, ONE, IL_5, null, listOf()))
     }
 
     @Test
     fun shouldParseOneLineFor() {
         val ps = PrintStatement(0, 0, listOf(IDE_I64_A))
-        val fs = ForStatement(INE_I64_A, IL_1, IL_3, null, listOf(ps))
+        val fs = ForStatement(INE_I64_A, ONE, IL_3, null, listOf(ps))
         parseAndAssert("FOR a% = 1 TO 3: PRINT a%: NEXT: PRINT 5", listOf(fs, PrintStatement(0, 0, listOf(IL_5))))
     }
 
     @Test
     fun shouldParseNestedFor() {
-        val ps = PrintStatement(0, 0, listOf(IL_2))
-        val inner = ForStatement(INE_I64_B, IL_1, IL_3, null, listOf(ps))
-        val outer = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(inner, ps))
+        val ps = PrintStatement(0, 0, listOf(TWO))
+        val inner = ForStatement(INE_I64_B, ONE, IL_3, null, listOf(ps))
+        val outer = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(inner, ps))
         parseAndAssert("""
             FOR a% = 1 TO 5
               FOR b% = 1 TO 3
@@ -94,9 +94,9 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldCloseTwoLoopsWithOneNext() {
-        val ps = PrintStatement(0, 0, listOf(IL_2))
-        val inner = ForStatement(INE_I64_B, IL_1, IL_3, null, listOf(ps))
-        val outer = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(inner))
+        val ps = PrintStatement(0, 0, listOf(TWO))
+        val inner = ForStatement(INE_I64_B, ONE, IL_3, null, listOf(ps))
+        val outer = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(inner))
         parseAndAssert("""
             FOR a% = 1 TO 5
               FOR b% = 1 TO 3
@@ -110,9 +110,9 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldKeepLabelsOnForAndNext() {
-        val ps = LabelledStatement("20", PrintStatement(0, 0, listOf(IL_2)))
+        val ps = LabelledStatement("20", PrintStatement(0, 0, listOf(TWO)))
         val cs = LabelledStatement("30", CommentStatement(0, 0, "NEXT"))
-        val fs = LabelledStatement("10", ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(ps, cs)))
+        val fs = LabelledStatement("10", ForStatement(INE_I64_A, ONE, IL_5, null, listOf(ps, cs)))
         parseAndAssert("""
             10 FOR a% = 1 TO 5
             20   PRINT 2
@@ -124,8 +124,8 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseForInsideWhileAndIf() {
-        val ps = PrintStatement(0, 0, listOf(IL_2))
-        val fs = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(ps))
+        val ps = PrintStatement(0, 0, listOf(TWO))
+        val fs = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(ps))
         val ifs = IfStatement.builder(IDE_I64_A, listOf(fs)).build()
         val ws = WhileStatement(0, 0, IDE_I64_A, listOf(ifs))
         parseAndAssert("""
@@ -143,15 +143,15 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseForInsideSingleLineIf() {
-        val ps = PrintStatement(0, 0, listOf(IL_2))
-        val fs = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(ps))
+        val ps = PrintStatement(0, 0, listOf(TWO))
+        val fs = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(ps))
         val ifs = IfStatement.builder(IDE_I64_A, listOf(fs)).elseStatements(listOf(fs)).build()
         parseAndAssert("IF a% THEN FOR a% = 1 TO 5: PRINT 2: NEXT ELSE FOR a% = 1 TO 5: PRINT 2: NEXT", ifs)
     }
 
     @Test
     fun shouldParseExitFor() {
-        val fs = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(LoopExitStatement(ForStatement::class.java)))
+        val fs = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(LoopExitStatement(ForStatement::class.java)))
         parseAndAssert("""
             FOR a% = 1 TO 5
               EXIT FOR
@@ -164,14 +164,14 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseExitForInOneLineFor() {
         val ps = PrintStatement(0, 0, listOf(IDE_I64_A))
-        val fs = ForStatement(INE_I64_A, IL_1, IL_3, null, listOf(ps, LoopExitStatement(ForStatement::class.java)))
+        val fs = ForStatement(INE_I64_A, ONE, IL_3, null, listOf(ps, LoopExitStatement(ForStatement::class.java)))
         parseAndAssert("FOR a% = 1 TO 3: PRINT a%: EXIT FOR: NEXT", fs)
     }
 
     @Test
     fun shouldParseExitForInsideIf() {
         val ifs = IfStatement.builder(IDE_I64_A, listOf(LoopExitStatement(ForStatement::class.java))).build()
-        val fs = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(ifs, ifs))
+        val fs = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(ifs, ifs))
         parseAndAssert("""
             FOR a% = 1 TO 5
               IF a% THEN EXIT FOR
@@ -187,7 +187,7 @@ class BasicSyntaxVisitorForTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseExitForInsideWhile() {
         val ws = WhileStatement(0, 0, IDE_I64_A, listOf(LoopExitStatement(ForStatement::class.java)))
-        val fs = ForStatement(INE_I64_A, IL_1, IL_5, null, listOf(ws))
+        val fs = ForStatement(INE_I64_A, ONE, IL_5, null, listOf(ws))
         parseAndAssert("FOR a% = 1 TO 5\nWHILE a%\nEXIT FOR\nWEND\nNEXT\n", fs)
     }
 

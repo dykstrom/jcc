@@ -26,7 +26,6 @@ import se.dykstrom.jcc.col.ColTests.Companion.CAST_1_0_F32
 import se.dykstrom.jcc.col.ColTests.Companion.CAST_1_I32
 import se.dykstrom.jcc.col.ColTests.Companion.CAST_5_I32
 import se.dykstrom.jcc.col.ColTests.Companion.FL_17_0_F32
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
 import se.dykstrom.jcc.col.ColTests.Companion.FL_1_5
 import se.dykstrom.jcc.col.ColTests.Companion.FL_1_5_F32
 import se.dykstrom.jcc.col.ColTests.Companion.FUN_SUM1
@@ -39,6 +38,7 @@ import se.dykstrom.jcc.col.compiler.ColSymbols.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.ast.BooleanLiteral.FALSE
 import se.dykstrom.jcc.common.ast.BooleanLiteral.TRUE
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.error.Warning.UNUSED_VARIABLE
@@ -111,10 +111,10 @@ class ColSemanticsParserTests : AbstractColSemanticsParserTests() {
     @Test
     fun shouldParseArithmeticExpression() {
         // F64
-        verify(parse("call println(1.0 + 1.0)"), funCall(BF_PRINTLN_F64, AddExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 - 1.0)"), funCall(BF_PRINTLN_F64, SubExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 * 1.0)"), funCall(BF_PRINTLN_F64, MulExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 / 1.0)"), funCall(BF_PRINTLN_F64, DivExpression(FL_1_0, FL_1_0)))
+        verify(parse("call println(1.0 + 1.0)"), funCall(BF_PRINTLN_F64, AddExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 - 1.0)"), funCall(BF_PRINTLN_F64, SubExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 * 1.0)"), funCall(BF_PRINTLN_F64, MulExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 / 1.0)"), funCall(BF_PRINTLN_F64, DivExpression(FL_F64_1_0, FL_F64_1_0)))
         // I32
         verify(parse("call println(i32(1) + i32(0))"), funCall(BF_PRINTLN_I32, AddExpression(CAST_1_I32, CAST_0_I32)))
         verify(parse("call println(i32(1) - i32(0))"), funCall(BF_PRINTLN_I32, SubExpression(CAST_1_I32, CAST_0_I32)))
@@ -158,12 +158,12 @@ class ColSemanticsParserTests : AbstractColSemanticsParserTests() {
         verify(parse("call println((1 < 1) == (1 < 1))"), funCall(BF_PRINTLN_BOOL, EqualExpression(le, le)))
         verify(parse("call println((1 < 1) != (1 < 1))"), funCall(BF_PRINTLN_BOOL, NotEqualExpression(le, le)))
         // F64
-        verify(parse("call println(1.0 == 1.0)"), funCall(BF_PRINTLN_BOOL, EqualExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 != 1.0)"), funCall(BF_PRINTLN_BOOL, NotEqualExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 < 1.0)"), funCall(BF_PRINTLN_BOOL, LessExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 <= 1.0)"), funCall(BF_PRINTLN_BOOL, LessOrEqualExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 > 1.0)"), funCall(BF_PRINTLN_BOOL, GreaterExpression(FL_1_0, FL_1_0)))
-        verify(parse("call println(1.0 >= 1.0)"), funCall(BF_PRINTLN_BOOL, GreaterOrEqualExpression(FL_1_0, FL_1_0)))
+        verify(parse("call println(1.0 == 1.0)"), funCall(BF_PRINTLN_BOOL, EqualExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 != 1.0)"), funCall(BF_PRINTLN_BOOL, NotEqualExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 < 1.0)"), funCall(BF_PRINTLN_BOOL, LessExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 <= 1.0)"), funCall(BF_PRINTLN_BOOL, LessOrEqualExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 > 1.0)"), funCall(BF_PRINTLN_BOOL, GreaterExpression(FL_F64_1_0, FL_F64_1_0)))
+        verify(parse("call println(1.0 >= 1.0)"), funCall(BF_PRINTLN_BOOL, GreaterOrEqualExpression(FL_F64_1_0, FL_F64_1_0)))
         // I32
         verify(parse("call println(i32(1) == i32(5))"), funCall(BF_PRINTLN_BOOL, EqualExpression(CAST_1_I32, CAST_5_I32)))
         verify(parse("call println(i32(1) != i32(5))"), funCall(BF_PRINTLN_BOOL, NotEqualExpression(CAST_1_I32, CAST_5_I32)))
@@ -200,7 +200,7 @@ class ColSemanticsParserTests : AbstractColSemanticsParserTests() {
     fun shouldParsePrintlnIfExpressionWithCast() {
         // Given
         val ne = NotEqualExpression(IL_5, ZERO)
-        val ie = IfExpression(ne, CastToFloatExpression(CAST_1_0_F32, F64.INSTANCE), FL_1_0)
+        val ie = IfExpression(ne, CastToFloatExpression(CAST_1_0_F32, F64.INSTANCE), FL_F64_1_0)
         val statement = funCall(BF_PRINTLN_F64, ie)
 
         // When

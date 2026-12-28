@@ -22,7 +22,6 @@ import org.junit.jupiter.api.assertThrows
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_FUN_BAR_I64
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_B
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
 import se.dykstrom.jcc.basic.BasicTests.Companion.NT_DOUBLE
@@ -33,6 +32,7 @@ import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.common.ast.AddExpression
 import se.dykstrom.jcc.common.ast.ArrayDeclaration
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.ast.VariableDeclarationStatement
 import se.dykstrom.jcc.common.symbols.Scope
 import se.dykstrom.jcc.common.types.Arr
@@ -77,7 +77,7 @@ class BasicSyntaxVisitorArrayTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseMultipleArrayDeclarationsWithDifferentDimensions() {
         val declaration0 = ArrayDeclaration(0, 0, "arr", Arr.from(1, NT_INTEGER), listOf(IL_5))
-        val addExpression = AddExpression(0, 0, IL_1, IL_1)
+        val addExpression = AddExpression(0, 0, ONE, ONE)
         val declaration1 = ArrayDeclaration(0, 0, "foo", Arr.from(2, NT_STRING), listOf(IL_3, addExpression))
         val vds = VariableDeclarationStatement(listOf(declaration0, declaration1), Scope.GLOBAL)
         parseAndAssert("dim arr(5) AS INTEGER, foo(3, 1 + 1) AS STRING", listOf(vds))

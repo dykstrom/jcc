@@ -24,6 +24,7 @@ import se.dykstrom.jcc.common.ast.IntegerLiteral;
 import se.dykstrom.jcc.common.symbols.Scope;
 import se.dykstrom.jcc.common.symbols.SymbolTable;
 import se.dykstrom.jcc.common.types.Bool;
+import se.dykstrom.jcc.common.types.F32;
 import se.dykstrom.jcc.common.types.F64;
 import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.I64;
@@ -47,6 +48,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static java.util.Objects.requireNonNull;
+import static se.dykstrom.jcc.common.ast.FloatLiteral.FL_F32_1_0;
+import static se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0;
 import static se.dykstrom.jcc.common.ast.IntegerLiteral.ONE;
 import static se.dykstrom.jcc.common.ast.IntegerLiteral.ONE_I32;
 import static se.dykstrom.jcc.llvm.LlvmOperator.ADD;
@@ -214,9 +217,10 @@ public record ForCodeGenerator(LlvmCodeGenerator cg, LoopStack loopStack, Scope 
 
     private static Expression one(final Type type) {
         return switch (type) {
-            case I64 ignored -> ONE;
-            case I32 ignored -> ONE_I32;
-            case F64 ignored -> new FloatLiteral(0, 0, "1.0", F64.INSTANCE);
+            case I64 _ -> ONE;
+            case I32 _ -> ONE_I32;
+            case F32 _ -> FL_F32_1_0;
+            case F64 _ -> FL_F64_1_0;
             default -> throw new IllegalArgumentException("unsupported counter type: " + type.getName());
         };
     }

@@ -50,12 +50,12 @@ The table below lists the BASIC constructs implemented so far.
 
 | Category | Implemented |
 |----------|-------------|
-| Data Types | `DOUBLE` (64-bit), `INTEGER` (64-bit), `LONG` (32-bit), `SINGLE` (32-bit), `STRING`, and static arrays of those. Dynamic arrays are not supported. |
+| Data Types | `DOUBLE` (64-bit), `INTEGER` (64-bit), `LONG` (32-bit), `SINGLE` (32-bit), `STRING`, fixed-length strings, `STRING * n`, and static arrays of those. Dynamic arrays are not supported. |
 | Arithmetic Operators | `^` `+` `-` `*` `/` `\` `MOD` |
 | Relational Operators | `=` `<>` `>` `>=` `<` `<=` |
 | Bitwise Operators | `AND`, `EQV`, `IMP`, `NOT`, `OR`, `XOR` |
 | Control Structures | `GOSUB`-`RETURN`, `GOTO`, `IF`-`GOTO`, `IF`-`THEN`-`ELSE` (including `ELSEIF`), `FOR`-`NEXT` (including `EXIT FOR`), `ON`-`GOSUB`-`RETURN`, `ON`-`GOTO`, `WHILE`-`WEND` |
-| Statements | `CLS`, `CONST`, `DEFDBL`, `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `END`, `LET`, `LINE INPUT`, `OPTION BASE`, `PRINT`, `RANDOMIZE`, `REM`, `SLEEP`, `SWAP`, `SYSTEM` |
+| Statements | `CLS`, `CONST`, `DEFDBL`, `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `END`, `LET`, `LINE INPUT`, `LSET`, `MID$`, `OPTION BASE`, `PRINT`, `RANDOMIZE`, `REM`, `RSET`, `SLEEP`, `SWAP`, `SYSTEM` |
 | Functions | `abs`, `asc`, `atn`, `cdbl`, `chr$`, `cint`, `clng`, `command$`, `cos`, `csng`, `csrlin`, `cvd`, `cvi`, `cvl`, `cvs`, `date$`, `exp`, `fix`, `hex$`, `inkey$`, `instr`, `int`, `lbound`, `lcase$`, `left$`, `len`, `log`, `ltrim$`, `mid$`, `mkd$`, `mki$`, `mkl$`, `mks$`, `oct$`, `pos`, `right$`, `rnd`, `rtrim$`, `sgn`, `sin`, `space$`, `sqr`, `str$`, `string$`, `tan`, `time$`, `timer`, `ubound`, `ucase$`, `val` |
 | User-defined Functions | `DEF FN` expression functions |
 
@@ -126,15 +126,15 @@ prog.bas:1:1 error: 'print' is a reserved word and cannot be used as a variable 
 
 The reserved words are `AND`, `AS`, `BASE`, `CLS`, `CONST`, `DEF`, `DEFDBL`, `DEFINT`,
 `DEFLNG`, `DEFSNG`, `DEFSTR`, `DIM`, `ELSE`, `ELSEIF`, `END`, `EQV`, `EXIT`, `FOR`, `GOSUB`, `GOTO`, `IF`, `IMP`,
-`INPUT`, `LET`, `LINE`, `MOD`, `NEXT`, `NOT`, `ON`, `OPTION`, `OR`, `PRINT`, `RANDOMIZE`,
-`REM`, `RETURN`, `SLEEP`, `STEP`, `SWAP`, `SYSTEM`, `THEN`, `TO`, `WEND`, `WHILE` and `XOR`.
+`INPUT`, `LET`, `LINE`, `LSET`, `MID$`, `MOD`, `NEXT`, `NOT`, `ON`, `OPTION`, `OR`, `PRINT`, `RANDOMIZE`,
+`REM`, `RETURN`, `RSET`, `SLEEP`, `STEP`, `SWAP`, `SYSTEM`, `THEN`, `TO`, `WEND`, `WHILE` and `XOR`.
 
 Some of the words say something more useful than the sentence above. `ELSE`, `ELSEIF` and
 `WEND` report that they have no matching block. `LET` still gives the parser's own message,
 because `LET = 7` has to keep reading as an assignment with its variable left out.
-`EXIT`, `FOR`, `NEXT`, `TO` and `STEP` are named as variable names only where a value
-belongs, as in `PRINT next` or `x = (to)`. `PRINT i NEXT` gives the parser's own message,
-because the mistake there is a missing `:`.
+Where a value belongs, as in `PRINT while` or `x = (to)`, the other words are named as variable
+names too. The exceptions are `NOT`, which reports that its expression is missing, and `THEN`,
+which gives the parser's own message. So does `PRINT i NEXT`, because the mistake there is a missing `:`.
 
 The keywords of the statements JCC does *not* implement are the exception: they are soft
 keywords, listed in the section above, and stay available as variable names.
@@ -212,6 +212,77 @@ prog.bas:1:10 error: unknown type 'DOBLE'; did you mean 'DOUBLE'?
 Any other unknown name &ndash; including the name of a user-defined `TYPE`, which JCC does
 not have &ndash; gives `unknown type '<name>'`, with a suggestion when the name is
 close to one of the five.
+
+### Fixed-length strings
+
+`STRING * n` declares a string that always has `n` characters. The length is an integer
+literal or a constant, from 1 to 32767. A shorter value is padded with spaces, and a longer
+one is truncated:
+
+```BASIC
+DIM code AS STRING * 5
+code = "ab"             ' Stores "ab   "
+code = "abcdefgh"       ' Stores "abcde"
+PRINT len(code)         ' Prints 5
+```
+
+The padding is part of the value, so after `code = "ab"`, the comparison `code = "ab"` is
+false. Use `rtrim$` to remove it. Assigning a fixed-length string to a `STRING` variable
+copies all `n` characters.
+
+The elements of an array can be fixed-length strings too, and work in the same way:
+
+```BASIC
+DIM codes(10) AS STRING * 5
+codes(1) = "ab"         ' Stores "ab   "
+```
+
+`SWAP` works between two fixed-length strings of any lengths, and between a fixed-length string
+and a `STRING`. `LINE INPUT` can read into a fixed-length variable. Both pad and truncate like an
+assignment.
+
+There are some differences from QuickBASIC:
+
+- A variable or array element that has not been assigned contains `n` zero bytes, as in QuickBASIC. A string
+  ends at the first zero byte in JCC, so it reads as an empty string, but `len`
+  returns `n`. For the same reason, `chr$(0)` and everything after it is lost in an
+  assignment. `SWAP` moves an unassigned value as an empty string, not as `n` zero bytes.
+- A name with a type suffix is a separate variable, so `code$` is not `code`.
+
+### Changing a string in place
+
+`LSET`, `RSET` and the `MID$` statement change a part of a string, or justify a value in it. The
+length of the string never changes. The target is a variable or an array element, and it can be a
+`STRING` or a fixed-length string:
+
+```BASIC
+a$ = "abcde"
+LSET a$ = "xy"          ' Stores "xy   "
+RSET a$ = "xy"          ' Stores "   xy"
+a$ = "abcde"
+MID$(a$, 2, 1) = "XYZ"  ' Stores "aXcde"
+MID$(a$, 4) = "XYZ"     ' Stores "aXcXY"
+```
+
+`LSET` and `RSET` pad with spaces. Both keep the first characters of a value that is too long. On an
+empty `STRING` they do nothing.
+
+`MID$(target, start[, length]) = value` replaces characters from position `start`, where the first
+character is 1. It stops at the end of the value, at the end of the target, or after `length`
+characters, whichever comes first. The program stops with "Illegal function call" if `start` is less than 1 or
+past the end of the target, if `length` is negative, or if one of them is greater than 32767. A
+constant greater than 32767 is a compile error. The statement can be written `MID$`, `Mid$` or
+`mid$`, but the function only `mid$`.
+
+A string ends at the first zero byte in JCC, which gives these differences from QuickBASIC:
+
+- The value ends at its first zero byte. `LSET f$ = mkd$(2)` followed by `cvd(f$)` therefore gives
+  a wrong number without an error. QuickBASIC programs use this to fill records in random-access files.
+- A `STRING` target ends at its first zero byte too, and the rest of it is lost.
+- After a `MID$` statement on a fixed-length string that has not been assigned, the string can still
+  start with a zero byte. It then reads as an empty string.
+
+### Arrays
 
 An array that is used without having been declared is created implicitly, again as in
 QuickBASIC. It gets as many dimensions as its first use has subscripts, and the

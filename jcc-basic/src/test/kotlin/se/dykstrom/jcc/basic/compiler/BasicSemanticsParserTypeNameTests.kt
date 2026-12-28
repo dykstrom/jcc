@@ -27,6 +27,7 @@ import se.dykstrom.jcc.common.error.SemanticsException
 import se.dykstrom.jcc.common.types.Arr
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.FixedStr
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Str
@@ -58,6 +59,27 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun shouldResolveStringLengths() {
+        assertEquals(
+            listOf(FixedStr.from(1), FixedStr.from(5), FixedStr.from(32767), FixedStr.from(16), FixedStr.from(7)),
+            declaredTypes("dim a as string * 1, b as STRING * 5, c as string * 32767, d as string * &H10, e as string * 7&")
+        )
+    }
+
+    @Test
+    fun shouldResolveStringLengthFromConstant() {
+        assertEquals(
+            listOf(FixedStr.from(5), FixedStr.from(10), FixedStr.from(5)),
+            declaredTypes("const N = 5, M = N * 2, L& = 5 : dim a as string * N, b as string * M, c as string * L&", 1)
+        )
+        // The constants are used, but the variables are not
+        assertEquals(
+            listOf("unused variable: a", "unused variable: b", "unused variable: c"),
+            errorListener.warnings.map { it.msg }
+        )
+    }
+
+    @Test
     fun shouldResolveTypeNamesInAnyCase() {
         parse("dim a as DOUBLE, b as Integer, c as string")
         parse("dim arr(5) as INTEGER")
@@ -81,6 +103,58 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
         parseAndExpectException("dim a as strng", "unknown type 'strng'; did you mean 'STRING'?")
         parseAndExpectException("dim a as SINGL", "unknown type 'SINGL'; did you mean 'SINGLE'?")
         parseAndExpectException("dim a as LONNG", "unknown type 'LONNG'; did you mean 'LONG'?")
+    }
+
+    @Test
+    fun shouldNotParseInvalidStringLength() {
+        val text = """
+            const F = 5.0, S = "5", BIG = 32768
+            n = 5
+            dim a as string * 0, b as string * 32768, c as string * 18446744073709551621
+            dim d as string * F, e as string * S, g as string * BIG, h as string * n, i as string * undefined
+            dim j as string * -1, k as string * 1.5, l as string * "5"
+            """
+        assertThrows(SemanticsException::class.java) { parse(text) }
+        assertEquals(
+            List(11) { "string length must be an integer constant between 1 and 32767" },
+            errorListener.errors.map { it.msg }
+        )
+    }
+
+    @Test
+    fun shouldNotParseExpressionAsStringLength() {
+        val text = "const N = 5 : dim a as string * 2 + 3, b as string * N * 2, c as string * -N, d as string * foo(1)"
+        assertThrows(SemanticsException::class.java) { parse(text) }
+        assertEquals(
+            List(4) { "string length cannot be an expression; use an integer literal or a constant" },
+            errorListener.errors.map { it.msg }
+        )
+    }
+
+    @Test
+    fun shouldReportInvalidStringLengthAtTheLength() {
+        parseAndExpectOneException("dim a as string * 0", "string length must be an integer constant")
+        assertEquals(18, errorListener.errors[0].column)
+    }
+
+    @Test
+    fun shouldNotReportStringLengthFromConstantThatHasBeenReported() {
+        parseAndExpectOneException("const N = x : dim a as string * N", "constant 'N' is defined with")
+    }
+
+    @Test
+    fun shouldKeepStringTypeAfterInvalidStringLength() {
+        parseAndExpectOneException("dim a as string * 0 : a = \"x\" : print a + \"y\"", "string length must be")
+    }
+
+    @Test
+    fun shouldNotParseLengthOfOtherTypes() {
+        parseAndExpectOneException("dim a as INTEGER * 5", "type 'INTEGER' cannot have a length; only STRING can")
+    }
+
+    @Test
+    fun shouldNotParseUnknownTypeNameWithLength() {
+        parseAndExpectOneException("dim a$ as STRNG * 0", "unknown type 'STRNG'; did you mean 'STRING'?")
     }
 
     @Test
@@ -155,4 +229,7 @@ class BasicSemanticsParserTypeNameTests : AbstractBasicSemanticsParserTests() {
         parseAndExpectException("dim a$ as STRONG : a$ = 1", "you cannot assign a value of type integer")
         assertEquals(2, errorListener.errors.size, errorListener.errors.toString())
     }
+
+    private fun declaredTypes(text: String, index: Int = 0) =
+        (parse(text).statements[index] as VariableDeclarationStatement).declarations.map { it.type() }
 }

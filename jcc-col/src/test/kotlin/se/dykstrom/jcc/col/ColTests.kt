@@ -25,11 +25,9 @@ class ColTests {
         val IL_17 = IntegerLiteral(0, 0, 17)
         val IL_18 = IntegerLiteral(0, 0, 18)
         val IL_1_000 = IntegerLiteral(0, 0, 1_000)
-        val IL_M_1 = IntegerLiteral(0, 0, -1)
         val IL_17_I32 = IntegerLiteral(0, 0, "17", I32.INSTANCE)
         val IL_17_I128 = IntegerLiteral(0, 0, "17", I128.INSTANCE)
 
-        val FL_1_0 = FloatLiteral(0, 0, "1.0")
         val FL_1_5 = FloatLiteral(0, 0, "1.5")
         val FL_2_0 = FloatLiteral(0, 0, "2.0")
         val FL_1_5_F32 = FloatLiteral(0, 0, "1.5", F32.INSTANCE)
@@ -41,7 +39,7 @@ class ColTests {
         val CAST_0_I32 = FunctionCallExpression(ColSymbols.BF_I32_I64.identifier, listOf(IntegerLiteral.ZERO))
         val CAST_1_I32 = FunctionCallExpression(ColSymbols.BF_I32_I64.identifier, listOf(IntegerLiteral.ONE))
         val CAST_5_I32 = FunctionCallExpression(ColSymbols.BF_I32_I64.identifier, listOf(IL_5))
-        val CAST_1_0_F32 = FunctionCallExpression(ColSymbols.BF_F32_F64.identifier, listOf(FL_1_0))
+        val CAST_1_0_F32 = FunctionCallExpression(ColSymbols.BF_F32_F64.identifier, listOf(FloatLiteral.FL_F64_1_0))
 
         // Identifiers
         val IDENT_F64_F = Identifier("f", F64.INSTANCE)

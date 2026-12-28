@@ -24,6 +24,8 @@ import se.dykstrom.jcc.antlr4.Antlr4Utils
 import se.dykstrom.jcc.common.ast.AddExpression
 import se.dykstrom.jcc.common.ast.AssignStatement
 import se.dykstrom.jcc.common.ast.AstProgram
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.ast.SubExpression
 import se.dykstrom.jcc.tiny.ast.ReadStatement
 import se.dykstrom.jcc.tiny.ast.WriteStatement
@@ -34,8 +36,6 @@ import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDE_A
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDE_B
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDE_C
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IDE_N
-import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_0
-import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_1
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_17
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.IL_M3
 import se.dykstrom.jcc.tiny.compiler.TinyTests.Companion.INE_A
@@ -67,7 +67,7 @@ class TinySyntaxVisitorTests {
 
     @Test
     fun testAssignment() {
-        val ass = AssignStatement(0, 0, INE_A, IL_0)
+        val ass = AssignStatement(0, 0, INE_A, ZERO)
         val program = parse("BEGIN a := 0 END")
         val statements = program.statements
         assertEquals(1, statements.size)
@@ -77,7 +77,7 @@ class TinySyntaxVisitorTests {
     @Test
     fun testReadAssignWrite() {
         val rs = ReadStatement(0, 0, listOf(IDENT_A))
-        val ae = AddExpression(0, 0, IDE_A, IL_1)
+        val ae = AddExpression(0, 0, IDE_A, ONE)
         val ass = AssignStatement(0, 0, INE_B, ae)
         val ws = WriteStatement(0, 0, listOf(IDE_B))
         val program = parse("BEGIN READ a b := a + 1 WRITE b END")
@@ -104,8 +104,8 @@ class TinySyntaxVisitorTests {
     @Test
     fun testMultipleAssignments() {
         val rs = ReadStatement(0, 0, listOf(IDENT_A))
-        val as1 = AssignStatement(0, 0, INE_B, AddExpression(0, 0, IDE_A, IL_1))
-        val as2 = AssignStatement(0, 0, INE_C, SubExpression(0, 0, IDE_B, IL_1))
+        val as1 = AssignStatement(0, 0, INE_B, AddExpression(0, 0, IDE_A, ONE))
+        val as2 = AssignStatement(0, 0, INE_C, SubExpression(0, 0, IDE_B, ONE))
         val ws = WriteStatement(0, 0, listOf(IDE_A, IDE_B, IDE_C))
         val program = parse("""
             |BEGIN 

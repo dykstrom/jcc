@@ -50,6 +50,12 @@ class BasicTypeManagerTests {
         assertTrue(typeManager.isAssignableFrom(F64.INSTANCE, I64.INSTANCE))
         assertTrue(typeManager.isAssignableFrom(I64.INSTANCE, F64.INSTANCE))
 
+        // You can assign strings of any fixed length, or of variable length, to each other
+        assertTrue(typeManager.isAssignableFrom(FixedStr.from(5), FixedStr.from(5)))
+        assertTrue(typeManager.isAssignableFrom(FixedStr.from(5), FixedStr.from(3)))
+        assertTrue(typeManager.isAssignableFrom(FixedStr.from(5), Str.INSTANCE))
+        assertTrue(typeManager.isAssignableFrom(Str.INSTANCE, FixedStr.from(5)))
+
         // You can assign any array to the generic array type
         assertTrue(typeManager.isAssignableFrom(Arr.INSTANCE, Arr.from(1, I64.INSTANCE)))
         assertTrue(typeManager.isAssignableFrom(Arr.INSTANCE, Arr.from(5, Str.INSTANCE)))
@@ -64,6 +70,9 @@ class BasicTypeManagerTests {
         assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, F64.INSTANCE))
         assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, ID_FUN_STRING.type()))
         assertFalse(typeManager.isAssignableFrom(Str.INSTANCE, I64.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(FixedStr.from(5), I64.INSTANCE))
+        assertFalse(typeManager.isAssignableFrom(F64.INSTANCE, FixedStr.from(5)))
+        assertFalse(typeManager.isAssignableFrom(FixedStr.from(5), ID_FUN_STRING.type()))
 
         // You cannot assign the generic array type to any type of array
         assertFalse(typeManager.isAssignableFrom(Arr.from(5, Str.INSTANCE), Arr.INSTANCE))
@@ -83,6 +92,7 @@ class BasicTypeManagerTests {
         assertEquals("long", typeManager.getTypeName(I32.INSTANCE))
         assertEquals("single", typeManager.getTypeName(F32.INSTANCE))
         assertEquals("string", typeManager.getTypeName(Str.INSTANCE))
+        assertEquals("string * 5", typeManager.getTypeName(FixedStr.from(5)))
     }
 
     @Test

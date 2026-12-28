@@ -1,7 +1,6 @@
 package se.dykstrom.jcc.col.compiler
 
 import org.junit.jupiter.api.Test
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
 import se.dykstrom.jcc.col.ColTests.Companion.FL_1_5_F32
 import se.dykstrom.jcc.col.ColTests.Companion.FL_2_0
 import se.dykstrom.jcc.col.ColTests.Companion.IL_17
@@ -11,12 +10,13 @@ import se.dykstrom.jcc.col.ColTests.Companion.IL_18
 import se.dykstrom.jcc.col.ColTests.Companion.IL_1_000
 import se.dykstrom.jcc.col.ColTests.Companion.IL_5
 import se.dykstrom.jcc.col.ColTests.Companion.IL_5_I128
-import se.dykstrom.jcc.col.ColTests.Companion.IL_M_1
 import se.dykstrom.jcc.col.compiler.ColSymbols.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.ast.BooleanLiteral.FALSE
 import se.dykstrom.jcc.common.ast.BooleanLiteral.TRUE
 import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F32_0_0
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE_I32
 import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO_I32
 import se.dykstrom.jcc.common.types.F32
@@ -178,7 +178,7 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
 
     @Test
     fun addFloatLiterals() {
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, AddExpression(FL_1_0, FL_2_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, AddExpression(FL_F64_1_0, FL_2_0))))
         assertContains(result, listOf(
             "%0 = fadd double 1.0, 2.0",
             "%1 = call i32 (ptr, ...) @printf(ptr @_.printf.fmt.F64.nl, double %0)"
@@ -187,19 +187,19 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
 
     @Test
     fun subFloatLiterals() {
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, SubExpression(FL_1_0, FL_2_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, SubExpression(FL_F64_1_0, FL_2_0))))
         assertContains(result, listOf("%0 = fsub double 1.0, 2.0"))
     }
 
     @Test
     fun mulFloatLiterals() {
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, MulExpression(FL_1_0, FL_2_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, MulExpression(FL_F64_1_0, FL_2_0))))
         assertContains(result, listOf("%0 = fmul double 1.0, 2.0"))
     }
 
     @Test
     fun divFloatLiterals() {
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, DivExpression(FL_1_0, FL_2_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_F64, DivExpression(FL_F64_1_0, FL_2_0))))
         assertContains(result, listOf("%0 = fdiv double 1.0, 2.0"))
     }
 
@@ -211,14 +211,14 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
 
     @Test
     fun eqFloatLiterals() {
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, EqualExpression(FL_1_0, FL_1_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, EqualExpression(FL_F64_1_0, FL_F64_1_0))))
         assertContains(result, listOf("%0 = fcmp oeq double 1.0, 1.0"))
     }
 
     @Test
     fun neFloatLiterals() {
         // Unordered une, so that NaN != NaN is true per IEEE 754
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, NotEqualExpression(FL_1_0, FL_2_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, NotEqualExpression(FL_F64_1_0, FL_2_0))))
         assertContains(result, listOf("%0 = fcmp une double 1.0, 2.0"))
     }
 
@@ -230,7 +230,7 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
 
     @Test
     fun geFloatLiterals() {
-        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, GreaterOrEqualExpression(FL_1_0, FL_1_0))))
+        val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, GreaterOrEqualExpression(FL_F64_1_0, FL_F64_1_0))))
         assertContains(result, listOf("%0 = fcmp oge double 1.0, 1.0"))
     }
 
@@ -253,7 +253,7 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
     @Test
     fun logicAndExpressions() {
         val ee = EqualExpression(IL_5, IL_17)
-        val gee = GreaterOrEqualExpression(FL_1_0, FL_2_0)
+        val gee = GreaterOrEqualExpression(FL_F64_1_0, FL_2_0)
         val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, LogicalAndExpression(ee, gee))))
         assertContains(result, listOf(
             "%0 = icmp eq i64 5, 17",
@@ -333,8 +333,8 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
     @Test
     fun ifExpression() {
         val le = LessExpression(IL_5, IL_17)
-        val ae = AddExpression(FL_1_0, FL_2_0)
-        val se = SubExpression(FL_1_0, FL_2_0)
+        val ae = AddExpression(FL_F64_1_0, FL_2_0)
+        val se = SubExpression(FL_F64_1_0, FL_2_0)
         val ie = IfExpression(le, ae, se)
         val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_BOOL, ie)))
         assertContains(result, listOf(
@@ -396,7 +396,7 @@ internal class ColCodeGeneratorTests : AbstractColCodeGeneratorTests() {
      */
     @Test
     fun ifExpressionNestedInThenAndThenElseAndElse() {
-        val tie = IfExpression(TRUE, IL_5, IfExpression(FALSE, IL_17, IL_M_1))
+        val tie = IfExpression(TRUE, IL_5, IfExpression(FALSE, IL_17, M_ONE))
         val eie = IfExpression(TRUE, IL_18, IL_1_000)
         val ie = IfExpression(FALSE, tie, eie)
         val result = assembleProgram(cg, listOf(funCall(BF_PRINTLN_I64, ie)))

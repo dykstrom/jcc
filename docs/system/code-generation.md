@@ -18,9 +18,9 @@ The base generator pre-registers components for the shared statement nodes defin
 
 ## Type conversions
 
-By the time code generation runs, every numeric conversion is an explicit cast node in the AST, inserted by the semantics parsers (see `type-system.md`). A new implicit-conversion site must insert its cast in semantic analysis, not in a code generator.
+By the time code generation runs, every numeric conversion, and every read of a BASIC fixed-length string, is an explicit cast node in the AST, inserted by the semantics parsers (see `type-system.md`). A new implicit-conversion site must insert its cast in semantic analysis, not in a code generator.
 
-The one exception is `SWAP`, which carries no cast node: `SwapCodeGenerator` inserts the conversion casts itself, wrapping the float→int source in a `RoundExpression` so it rounds half-to-even like QuickBASIC 4.5 (issue #52).
+The one exception is `SWAP`, which carries no cast node: `SwapCodeGenerator` inserts the conversion casts itself, wrapping the float→int source in a `RoundExpression` so it rounds half-to-even like QuickBASIC 4.5 (issue #52). For a BASIC fixed-length string, `SwapCodeGenerator` reads the buffer directly and copies the value itself.
 
 Code-generation unit tests bypass semantic analysis, so they must build the cast nodes themselves; `BasicTests` provides `castToInt`/`castToFloat` helpers that mirror what the BASIC semantics parser inserts, for code generator and semantics tests alike.
 
@@ -209,9 +209,11 @@ A string that a runtime/library function or a string operation just allocated is
 
 - **Register and root in a synthetic slot** (`registerResult`) — for a fresh allocation whose result flows on as an expression value: string concatenation (`BasicAddCodeGenerator`, `ColAddCodeGenerator`) and the result of a built-in/library function call (`FunctionCallCodeGenerator`). The register call is chained onto the producing call, and the returned pointer is stored into a synthetic `.gc.slot.N` string local so it survives the next registration (which may collect). The slot's `alloca`, null-init, and `jcc_gc_add_root` come for free from the function prologue, which allocates and roots every non-parameter string local after the body is generated.
 - **Root only** (`protectResult`) — for the result of a *user-defined* function call. The callee registered its own result inside its body (it may return an argument, a literal, or a global it does not own), so the caller only roots it in a synthetic slot; registering it again would be a double registration.
-- **Register without a slot** (`register`) — when the result is stored immediately into a slot that is already a root (`LineInputCodeGenerator` writing into its destination variable), or is transient and provably dead before the next registration (`RandomizeCodeGenerator`'s seed line, consumed by `atof` at once).
+- **Register without a slot** (`register`) — when the result is stored immediately into a slot that is already a root (`LineInputCodeGenerator` writing into its `STRING` destination variable), or is transient and provably dead before the next registration (`RandomizeCodeGenerator`'s seed line, consumed by `atof` at once, and the line that `LineInputCodeGenerator` copies into a fixed-length string).
 
 Function *arguments* need no per-call handling: a string-producing argument was already registered and rooted by its own code generator, so it stays reachable across the call. This is what makes a callee that stashes or returns an argument safe (requirement 4) — the old post-call argument free that broke this is deleted. `PrintCodeGenerator` likewise frees nothing; its operands are already rooted by the code generators that produced them.
+
+A BASIC fixed-length string (`FixedStr`) is not a dynamic string. It is a global buffer, so it is neither registered nor rooted, and `BasicSemanticsParser` copies its value with `left$` before it is stored in a dynamic string variable. `SwapCodeGenerator` makes the same copy itself. `StringUpdater` copies the value of a dynamic string before `LSET`, `RSET` or `MID$` changes it. These copies are registered like any other library result. See `basic-language.md`.
 
 The registered pointer keeps the value's own type (e.g. `Str`), not `Ptr` — both render as `ptr` in the IR, but downstream consumers (a `PRINT` format string, say) still see it as a string. The API and semantics are specified in `docs/GarbageCollection.md` and ADR 0003.
 
@@ -229,7 +231,7 @@ GC emission is gated by composition, not inheritance: a `GcCodeGenerator` strate
 
 A language whose own code generators construct shared components must thread `gc()` into them, or those components silently keep the no-op default. `ColFunDefCodeGenerator` builds its own `FunctionCallCodeGenerator` for the `become` path and takes the strategy as a constructor argument for exactly this reason; wiring `RuntimeGcCodeGenerator` into `ColCodeGenerator` alone would not have reached it.
 
-`AbstractLlvmCodeGenerator.generateDeclares` emits an ordinary `declare` for every called GC function, like any other library function; the symbols resolve at link time against the language's standard library, where the runtime ships (linked via the single `-l<stdlib>` — there is no separate `libjccgc` library). `libjccbas` holds the canonical copy and `libjcccol` vendors an identical one, so BASIC resolves them from `-ljccbas` and COL from `-ljcccol`. The runtime versions are `libjccbas.version` 4.0.0 and `libjcccol.version` 0.4.0 in the root `pom.xml`.
+`AbstractLlvmCodeGenerator.generateDeclares` emits an ordinary `declare` for every called GC function, like any other library function; the symbols resolve at link time against the language's standard library, where the runtime ships (linked via the single `-l<stdlib>` — there is no separate `libjccgc` library). `libjccbas` holds the canonical copy and `libjcccol` vendors an identical one, so BASIC resolves them from `-ljccbas` and COL from `-ljcccol`. The runtime versions are `libjccbas.version` 4.1.0 and `libjcccol.version` 0.4.0 in the root `pom.xml`.
 
 ## PRINT newline encoding
 

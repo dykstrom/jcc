@@ -20,7 +20,6 @@ package se.dykstrom.jcc.basic.compiler
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import se.dykstrom.jcc.basic.BasicTests.Companion.FL_1_0
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_F64_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
@@ -34,6 +33,7 @@ import se.dykstrom.jcc.basic.ast.statement.SleepStatement
 import se.dykstrom.jcc.basic.ast.statement.SwapStatement
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.*
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F32_1_0
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I32
@@ -243,7 +243,7 @@ class BasicSemanticsParserCastTests : AbstractBasicSemanticsParserTests() {
         // DEF FNfoo%() = 1.0 : double body for an integer return
         val program = parse("DEF FNfoo%() = 1.0")
         val fds = program.statements[0] as FunctionDefinitionStatement
-        assertEquals(castToInt(FL_1_0), fds.expression())
+        assertEquals(castToInt(FL_F32_1_0), fds.expression())
     }
 
     @Test

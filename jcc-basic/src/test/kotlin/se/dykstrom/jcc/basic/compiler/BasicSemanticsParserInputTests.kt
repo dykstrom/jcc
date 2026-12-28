@@ -37,6 +37,12 @@ class BasicSemanticsParserInputTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun shouldParseLineInputWithFixedLengthString() {
+        parse("dim f as string * 5 : line input f")
+        parse("dim g as string * 5 : line input \"prompt\"; g")
+    }
+
+    @Test
     fun shouldNotParseLineInputWithInvalidType() {
         parseAndExpectException("line input a%", "type string, not integer")
         parseAndExpectException("line input b#", "type string, not double")

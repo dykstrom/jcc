@@ -206,6 +206,13 @@ class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldOptimizeForLoopsWithoutStep() {
+        val sourcePath = createSourceFile(BasicCompileAndRunControlStructuresIT.FOR_LOOPS_WITHOUT_STEP, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
+        runAndAssertSuccess(listOf(), BasicCompileAndRunControlStructuresIT.FOR_LOOPS_WITHOUT_STEP_OUTPUT)
+    }
+
+    @Test
     fun shouldOptimizeSingleAndLongFunctions() {
         val sourcePath = createSourceFile(BasicCompileAndRunUserFunctionsIT.SINGLE_AND_LONG_FUNCTIONS, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC, "-O1")

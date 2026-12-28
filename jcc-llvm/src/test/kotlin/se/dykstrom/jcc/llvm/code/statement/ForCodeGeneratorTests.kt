@@ -17,20 +17,17 @@
 
 package se.dykstrom.jcc.llvm.code.statement
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
 import se.dykstrom.jcc.common.symbols.Scope.NONE
 import se.dykstrom.jcc.common.symbols.SymbolTable
 import se.dykstrom.jcc.common.types.F64
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.FL_0_0
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.assertContainsInOrder
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.generate
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.countOccurrences
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.FL_1_0
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_F32_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_F64_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_F64_Y
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I32_K
@@ -43,16 +40,16 @@ import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_F64_Y
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_I64_M
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_I64_N
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_I64_S
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_1
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_2
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_5
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_I32_0
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_I32_3
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_M1
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_F32_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_F64_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I32_K
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_I
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_J
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.assertContainsInOrder
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.countOccurrences
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.generate
 import se.dykstrom.jcc.llvm.code.Line
 import se.dykstrom.jcc.llvm.code.LoopStack
 import se.dykstrom.jcc.llvm.code.TestLlvmCodeGenerator
@@ -66,7 +63,7 @@ class ForCodeGeneratorTests {
     fun shouldGenerateLoopWithConstantPositiveStep() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
 
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, IL_2, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, TWO, listOf()))
 
         assertContainsInOrder(result, listOf(
             "L0:",
@@ -96,7 +93,7 @@ class ForCodeGeneratorTests {
     fun shouldGenerateLoopWithConstantNegativeStep() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
 
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_5, IL_1, IL_M1, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_5, ONE, M_ONE, listOf()))
 
         assertContainsInOrder(result, listOf(
             "store i64 -1, ptr %_.for.L0.step",
@@ -110,7 +107,7 @@ class ForCodeGeneratorTests {
     fun shouldUseStepOneIfNoStep() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
 
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, listOf()))
 
         assertContainsInOrder(result, listOf(
             "store i64 1, ptr %_.for.L0.step",
@@ -123,7 +120,7 @@ class ForCodeGeneratorTests {
         symbolTable.addGlobal(IDENT_I64_I, "0")
         symbolTable.addGlobal(IDENT_I64_S, "0")
 
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, IDE_I64_S, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, IDE_I64_S, listOf()))
 
         assertContainsInOrder(result, listOf(
             "%0 = load i64, ptr @_s",
@@ -172,7 +169,7 @@ class ForCodeGeneratorTests {
     fun shouldAllocateSlotsInEntryBlock() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
 
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, listOf()))
 
         assertContainsInOrder(result, listOf(
             "entry:",
@@ -187,9 +184,9 @@ class ForCodeGeneratorTests {
     fun shouldUseDistinctSlotsForNestedLoops() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
         symbolTable.addGlobal(IDENT_I64_J, "0")
-        val inner = ForStatement(INE_I64_J, IL_1, IL_2, null, listOf())
+        val inner = ForStatement(INE_I64_J, ONE, TWO, null, listOf())
 
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, listOf(inner)))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, listOf(inner)))
 
         assertContainsInOrder(result, listOf(
             "%_.for.L0.end = alloca i64",
@@ -207,7 +204,7 @@ class ForCodeGeneratorTests {
         val body = listOf(GotoStatement("out"))
 
         val result = generate(codeGenerator, 
-            ForStatement(INE_I64_I, IL_1, IL_5, null, body),
+            ForStatement(INE_I64_I, ONE, IL_5, null, body),
             LabelledStatement("out", CommentStatement(0, 0, "out"))
         )
 
@@ -223,7 +220,7 @@ class ForCodeGeneratorTests {
     fun shouldGenerateLoopWithFloatCounter() {
         symbolTable.addGlobal(IDENT_F64_X, "0.0")
 
-        val result = generate(codeGenerator, ForStatement(INE_F64_X, FL_0_0, FL_1_0, null, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_F64_X, FL_F64_0_0, FL_F64_1_0, null, listOf()))
 
         assertContainsInOrder(result, listOf(
             "store double 1.0, ptr %_.for.L0.end",
@@ -235,11 +232,26 @@ class ForCodeGeneratorTests {
     }
 
     @Test
+    fun shouldGenerateLoopWithSingleCounter() {
+        symbolTable.addGlobal(IDENT_F32_X, "0.0")
+
+        val result = generate(codeGenerator, ForStatement(INE_F32_X, FL_F32_0_0, FL_F32_1_0, null, listOf()))
+
+        assertContainsInOrder(result, listOf(
+            "store float 1.0, ptr %_.for.L0.end",
+            "store float 1.0, ptr %_.for.L0.step",
+            "store float 0.0, ptr @_x",
+            "%2 = fcmp ole float %0, %1",
+            "%5 = fadd float %3, %4",
+        ))
+    }
+
+    @Test
     fun shouldTestSignOfNonConstantFloatStep() {
         symbolTable.addGlobal(IDENT_F64_X, "0.0")
         symbolTable.addGlobal(IDENT_F64_Y, "0.0")
 
-        val result = generate(codeGenerator, ForStatement(INE_F64_X, FL_0_0, FL_1_0, IDE_F64_Y, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_F64_X, FL_F64_0_0, FL_F64_1_0, IDE_F64_Y, listOf()))
 
         assertContainsInOrder(result, listOf(
             "%4 = fcmp olt double %3, 0.0",
@@ -251,9 +263,9 @@ class ForCodeGeneratorTests {
     @Test
     fun shouldFoldConstantStepBeforeChoosingDirection() {
         symbolTable.addGlobal(IDENT_F64_X, "0.0")
-        val step = CastToFloatExpression(IL_M1, F64.INSTANCE)
+        val step = CastToFloatExpression(M_ONE, F64.INSTANCE)
 
-        val result = generate(codeGenerator, ForStatement(INE_F64_X, FL_1_0, FL_0_0, step, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_F64_X, FL_F64_1_0, FL_F64_0_0, step, listOf()))
 
         assertTrue(result.contains("fcmp oge double"))
         assertFalse(result.contains("fcmp olt"))
@@ -263,7 +275,7 @@ class ForCodeGeneratorTests {
     fun shouldGenerateLoopWithI32Counter() {
         symbolTable.addGlobal(IDENT_I32_K, "0")
 
-        val result = generate(codeGenerator, ForStatement(INE_I32_K, IL_I32_0, IL_I32_3, null, listOf()))
+        val result = generate(codeGenerator, ForStatement(INE_I32_K, ZERO_I32, IL_I32_3, null, listOf()))
 
         assertContainsInOrder(result, listOf(
             "store i32 1, ptr %_.for.L0.step",
@@ -279,8 +291,8 @@ class ForCodeGeneratorTests {
         symbolTable.addGlobal(IDENT_F64_X, "0.0")
 
         val result = generate(codeGenerator, 
-            ForStatement(0, 0, INE_I64_I, IL_1, IL_5, IDE_I64_S, false, listOf()),
-            ForStatement(0, 0, INE_F64_X, FL_0_0, FL_1_0, null, false, listOf()),
+            ForStatement(0, 0, INE_I64_I, ONE, IL_5, IDE_I64_S, false, listOf()),
+            ForStatement(0, 0, INE_F64_X, FL_F64_0_0, FL_F64_1_0, null, false, listOf()),
         )
 
         assertContainsInOrder(result, listOf(
@@ -292,14 +304,14 @@ class ForCodeGeneratorTests {
 
     @Test
     fun shouldRejectUnknownCounter() {
-        val statement = ForStatement(INE_I64_I, IL_1, IL_5, null, listOf())
+        val statement = ForStatement(INE_I64_I, ONE, IL_5, null, listOf())
         assertThrows<IllegalStateException> { generate(codeGenerator, statement) }
     }
 
     @Test
     fun shouldRejectLoopOutsideFunction() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
-        val statement = ForStatement(INE_I64_I, IL_1, IL_5, null, listOf())
+        val statement = ForStatement(INE_I64_I, ONE, IL_5, null, listOf())
         assertThrows<IllegalStateException> {
             ForCodeGenerator(codeGenerator, LoopStack(), NONE).toLlvm(statement, mutableListOf<Line>(), symbolTable)
         }

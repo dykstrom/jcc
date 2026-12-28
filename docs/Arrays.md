@@ -14,7 +14,8 @@
 
 ## Overview
 
-Arrays in JCC can hold elements of the simple types: float, integer, and string. 
+Arrays in JCC can hold elements of the simple types: float, integer, and string, 
+including fixed-length strings in BASIC. 
 They can have a single or multiple dimensions. However, at present they can only 
 be static, that is, they must be created when the program starts, and exist until 
 the program ends. The size of an array must also be static, defined by one or more 
@@ -54,7 +55,9 @@ Each array is stored as its own private module-level global with an aggregate ty
 ```
 
 `N` is the product of the (inclusive-adjusted) dimension sizes, `T` is the element type
-(`i64`, `double`, or `ptr`), and `D` is the number of dimensions. String elements default to
+(`i64`, `double`, or `ptr`), and `D` is the number of dimensions. For a BASIC fixed-length
+string, `STRING * n`, `T` is the buffer itself, `[n+1 x i8]`, where the last byte is a NUL that is
+never overwritten. `DIM a(2) AS STRING * 4` gives `[3 x [5 x i8]]`. Other string elements default to
 a pointer to the empty-string constant rather than a null pointer, so an unassigned element
 prints as the empty string, matching scalar string variables. Because every array is its own
 global, setting an element can never corrupt an adjacent variable.
@@ -145,6 +148,10 @@ This multiply-accumulate computation produces a single flat `i64` index. A
 `getelementptr T, ptr @<name>_arr, i64 <index>` then yields the element address for a
 `load` (read) or `store` (write).
 
+An element of type `STRING * n` is neither loaded nor stored. The element address is itself the
+string value, and a write calls `bas_lset` with that address. See "Reads and writes of a
+fixed-length string" in `docs/system/basic-language.md`.
+
 
 ## Option Base
 
@@ -175,5 +182,6 @@ entire arrays does not apply. Their string elements are garbage-collected: a str
 into an element is registered with the collector, and the array's whole element region is a
 GC root — a single range in the `@jcc.gc.global.roots` table. So a retained element survives
 every collection, while a string it replaces becomes unreachable and is reclaimed on the next
-cycle. See the "Garbage collector plumbing" and "Dynamic string memory" notes in
+cycle. An array of fixed-length strings holds no pointers, so it is not a root. See the
+"Garbage collector plumbing" and "Dynamic string memory" notes in
 `docs/system/code-generation.md`.

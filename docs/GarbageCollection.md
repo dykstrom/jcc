@@ -100,6 +100,13 @@ a `{slots, count}` range:
 
 One construct covers both the single-slot and the many-slots cases.
 
+A BASIC fixed-length string, `STRING * n`, is not in the table. The variable is the
+buffer itself, a global `[n+1 x i8]`, and holds no pointer. An array of them is a
+global of such buffers, and is not in the table either. An expression may use the
+buffer's address as a string, and the collector ignores it, as it ignores a string
+literal. The buffer changes on the next assignment, so the compiler copies the value
+to a new registered block before it stores it in a string variable.
+
 ### Local roots and shadow-stack frames
 
 Local variables and temporaries are rooted per function call, using a **shadow
@@ -468,7 +475,7 @@ tail leaf now pops exactly once — including the *non*-`become` leaf of a tail 
 which COL's own function-definition generator used to return from without popping (see
 `working-notes/become-strings-and-gc.md`; BASIC was never affected, having no `become`). The
 `jcc_gc.h` header below is the API of record in this repository; the canonical copy lives in the
-`libjccbas` runtime (4.0.0).
+`libjccbas` runtime (4.1.0).
 
 COL is now the second language on the collector, as its strings are heap-allocated. It vendors
 `jcc_gc.[ch]` in `libjcccol` 0.2.0 and declares its string functions in `LibJccColBuiltIns`. This

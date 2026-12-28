@@ -23,11 +23,11 @@ import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_1_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.castToFloat
 import se.dykstrom.jcc.basic.BasicTests.Companion.castToInt
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.error.Warning.FLOAT_CONVERSION
 import se.dykstrom.jcc.common.error.Warning.FOR_COUNTER_CHANGE
 import se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE
@@ -66,9 +66,9 @@ class BasicSemanticsParserForTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldCastIntegerExpressionsToDoubleCounter() {
         val fs = forOf("FOR x# = 1 TO 3 STEP 1: NEXT")
-        assertEquals(castToFloat(IL_1), fs.start)
+        assertEquals(castToFloat(ONE), fs.start)
         assertEquals(castToFloat(IL_3), fs.end)
-        assertEquals(castToFloat(IL_1), fs.step)
+        assertEquals(castToFloat(ONE), fs.step)
     }
 
     @Test

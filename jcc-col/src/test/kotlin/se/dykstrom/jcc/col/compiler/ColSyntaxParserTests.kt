@@ -22,11 +22,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
 import se.dykstrom.jcc.common.error.SyntaxException
 import se.dykstrom.jcc.col.ast.expression.MalformedFloatLiteral
 import se.dykstrom.jcc.col.ast.statement.FunCallStatement
 import se.dykstrom.jcc.col.ast.statement.TypeDefStatement
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
 import se.dykstrom.jcc.col.ColTests.Companion.FL_1_5
 import se.dykstrom.jcc.col.ColTests.Companion.FL_1_5_F32
 import se.dykstrom.jcc.col.ColTests.Companion.FL_17_0_F32
@@ -37,7 +38,6 @@ import se.dykstrom.jcc.col.ColTests.Companion.IL_17_I32
 import se.dykstrom.jcc.col.ColTests.Companion.IL_18
 import se.dykstrom.jcc.col.ColTests.Companion.IL_1_000
 import se.dykstrom.jcc.col.ColTests.Companion.IL_5
-import se.dykstrom.jcc.col.ColTests.Companion.IL_M_1
 import se.dykstrom.jcc.col.ColTests.Companion.NT_BOOL
 import se.dykstrom.jcc.col.ColTests.Companion.NT_F64
 import se.dykstrom.jcc.col.ColTests.Companion.NT_I64
@@ -99,7 +99,7 @@ class ColSyntaxParserTests : AbstractColSyntaxParserTests() {
     fun shouldParseLiterals() {
         // Decimal
         verify(parse("call println(1)"), printlnCall(ONE))
-        verify(parse("call println(-1)"), printlnCall(IL_M_1))
+        verify(parse("call println(-1)"), printlnCall(M_ONE))
         verify(parse("call println(1_000)"), printlnCall(IL_1_000))
 
         // Binary
@@ -111,7 +111,7 @@ class ColSyntaxParserTests : AbstractColSyntaxParserTests() {
         verify(parse("call println(0x11)"), printlnCall(IL_17))
 
         // Floating point
-        verify(parse("call println(1.0)"), printlnCall(FL_1_0))
+        verify(parse("call println(1.0)"), printlnCall(FL_F64_1_0))
 
         // Boolean
         verify(parse("call println(true)"), printlnCall(TRUE))
@@ -225,7 +225,7 @@ class ColSyntaxParserTests : AbstractColSyntaxParserTests() {
         verify(parse("call println(1 + 0)"), printlnCall(AddExpression(0, 0, ONE, ZERO)))
         verify(parse("call println(1 - 0)"), printlnCall(SubExpression(0, 0, ONE, ZERO)))
         verify(parse("call println(1 * 0)"), printlnCall(MulExpression(0, 0, ONE, ZERO)))
-        verify(parse("call println(1 / 1.0)"), printlnCall(DivExpression(0, 0, ONE, FL_1_0)))
+        verify(parse("call println(1 / 1.0)"), printlnCall(DivExpression(0, 0, ONE, FL_F64_1_0)))
         verify(parse("call println(1 div 5)"), printlnCall(IDivExpression(0, 0, ONE, IL_5)))
         verify(parse("call println(1 mod 5)"), printlnCall(ModExpression(0, 0, ONE, IL_5)))
     }
@@ -304,7 +304,7 @@ class ColSyntaxParserTests : AbstractColSyntaxParserTests() {
     fun shouldParseNestedIfExpression() {
         // Given
         val ie0 = IfExpression(EqualExpression(IDE_UNK_A, ZERO), IL_5, IL_17)
-        val ie1 = IfExpression(EqualExpression(IDE_UNK_A, IDE_UNK_B), IL_18, IL_M_1)
+        val ie1 = IfExpression(EqualExpression(IDE_UNK_A, IDE_UNK_B), IL_18, M_ONE)
         val ie2 = IfExpression(EqualExpression(IDE_UNK_B, ZERO), ie0, ie1)
         val statement = printlnCall(ie2)
 

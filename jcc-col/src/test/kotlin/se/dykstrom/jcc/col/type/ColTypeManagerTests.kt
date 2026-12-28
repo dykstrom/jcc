@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.ast.FloatLiteral
@@ -92,7 +92,7 @@ class ColTypeManagerTests {
 
     @Test
     fun shouldGetSameTypeFromAddition() {
-        assertEquals(F64.INSTANCE, typeManager.getType(AddExpression(FL_1_0, FL_1_0)))
+        assertEquals(F64.INSTANCE, typeManager.getType(AddExpression(FL_F64_1_0, FL_F64_1_0)))
         assertEquals(I32.INSTANCE, typeManager.getType(AddExpression(ZERO_I32, ZERO_I32)))
         assertEquals(I64.INSTANCE, typeManager.getType(AddExpression(ZERO, ZERO)))
         assertEquals(I128.INSTANCE, typeManager.getType(AddExpression(oneI128, oneI128)))
@@ -193,8 +193,8 @@ class ColTypeManagerTests {
         assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(b, b)))
         assertEquals(Unknown.INSTANCE, typeManager.getType(SubExpression(n, n)))
         assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(m, f)))
-        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(m, FL_1_0)))
-        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(FL_1_0, m)))
+        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(m, FL_F64_1_0)))
+        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(FL_F64_1_0, m)))
         assertEquals(Unknown.INSTANCE, typeManager.getType(NegateExpression(m)))
     }
 
@@ -202,18 +202,18 @@ class ColTypeManagerTests {
     fun shouldDivideInLargerFloatType() {
         val f32 = FloatLiteral(0, 0, "1.0", F32.INSTANCE)
         assertEquals(F32.INSTANCE, typeManager.getType(DivExpression(f32, f32)))
-        assertEquals(F64.INSTANCE, typeManager.getType(DivExpression(f32, FL_1_0)))
-        assertEquals(F64.INSTANCE, typeManager.getType(DivExpression(FL_1_0, FL_1_0)))
+        assertEquals(F64.INSTANCE, typeManager.getType(DivExpression(f32, FL_F64_1_0)))
+        assertEquals(F64.INSTANCE, typeManager.getType(DivExpression(FL_F64_1_0, FL_F64_1_0)))
     }
 
     @Test
     fun shouldGetUnknownTypeOfRejectedNumericOperands() {
         // COL rejects mixed integer and float operands, and '/' on integers
-        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(ONE, FL_1_0)))
-        assertEquals(Unknown.INSTANCE, typeManager.getType(MulExpression(FL_1_0, ONE)))
+        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(ONE, FL_F64_1_0)))
+        assertEquals(Unknown.INSTANCE, typeManager.getType(MulExpression(FL_F64_1_0, ONE)))
         assertEquals(Unknown.INSTANCE, typeManager.getType(DivExpression(ONE, ONE)))
-        assertEquals(Unknown.INSTANCE, typeManager.getType(DivExpression(ONE, FL_1_0)))
-        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(oneI128, FL_1_0)))
+        assertEquals(Unknown.INSTANCE, typeManager.getType(DivExpression(ONE, FL_F64_1_0)))
+        assertEquals(Unknown.INSTANCE, typeManager.getType(AddExpression(oneI128, FL_F64_1_0)))
         assertEquals(Unknown.INSTANCE, typeManager.getType(DivExpression(oneI128, oneI128)))
     }
 
@@ -309,9 +309,9 @@ class ColTypeManagerTests {
         val ideAmbiguousSum = IdentifierDerefExpression(0, 0, Identifier("sum", atSum))
         val ideResolvedSum = IdentifierDerefExpression(0, 0, Identifier("sum", FUN_TO_I64))
 
-        val originalArgs = listOf(IL_17, FL_1_0, funCallAbs, ideAbs, ideAmbiguousSum)
+        val originalArgs = listOf(IL_17, FL_F64_1_0, funCallAbs, ideAbs, ideAmbiguousSum)
         val formalArgTypes = listOf(I64.INSTANCE, F64.INSTANCE, I64.INSTANCE, FUN_I64_TO_I64, FUN_TO_I64)
-        val expectedArgs = listOf(IL_17, FL_1_0, funCallAbs, ideAbs, ideResolvedSum)
+        val expectedArgs = listOf(IL_17, FL_F64_1_0, funCallAbs, ideAbs, ideResolvedSum)
 
         // When
         val resolvedArgs = typeManager.resolveArgs(originalArgs, formalArgTypes)

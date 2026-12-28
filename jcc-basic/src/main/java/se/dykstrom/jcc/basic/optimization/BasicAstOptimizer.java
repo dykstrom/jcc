@@ -17,6 +17,8 @@
 
 package se.dykstrom.jcc.basic.optimization;
 
+import se.dykstrom.jcc.basic.ast.statement.JustifyStatement;
+import se.dykstrom.jcc.basic.ast.statement.MidStatement;
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement;
 import se.dykstrom.jcc.basic.ast.statement.RandomizeStatement;
 import se.dykstrom.jcc.basic.ast.statement.SleepStatement;
@@ -39,7 +41,7 @@ import static se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO;
 /**
  * The BASIC AST optimizer performs BASIC specific optimizations on the AST. It is a
  * {@link DefaultAstOptimizer} with BASIC's condition rewrite, and with optimizers for the
- * BASIC statements PRINT, RANDOMIZE and SLEEP.
+ * BASIC statements LSET, RSET, MID$, PRINT, RANDOMIZE and SLEEP.
  *
  * @author Johan Dykstrom
  */
@@ -52,6 +54,8 @@ public class BasicAstOptimizer implements AstOptimizer {
                 new DefaultAstExpressionOptimizer(typeManager),
                 BasicAstOptimizer::condition,
                 List.of(
+                        new StatementComponent<>(JustifyStatement.class, BasicAstOptimizer::justifyStatement),
+                        new StatementComponent<>(MidStatement.class, BasicAstOptimizer::midStatement),
                         new StatementComponent<>(PrintStatement.class, BasicAstOptimizer::printStatement),
                         new StatementComponent<>(RandomizeStatement.class, BasicAstOptimizer::randomizeStatement),
                         new StatementComponent<>(SleepStatement.class, BasicAstOptimizer::sleepStatement)
@@ -83,6 +87,23 @@ public class BasicAstOptimizer implements AstOptimizer {
             }
         }
         return expression;
+    }
+
+    /**
+     * Optimizes LSET and RSET statements.
+     */
+    private static Statement justifyStatement(final JustifyStatement statement, final DefaultAstOptimizer optimizer) {
+        return statement.withValue(optimizer.expression(statement.value()));
+    }
+
+    /**
+     * Optimizes MID$ statements.
+     */
+    private static Statement midStatement(final MidStatement statement, final DefaultAstOptimizer optimizer) {
+        return statement
+                .withStart(optimizer.expression(statement.start()))
+                .withLength(statement.length() != null ? optimizer.expression(statement.length()) : null)
+                .withValue(optimizer.expression(statement.value()));
     }
 
     /**

@@ -55,6 +55,8 @@ public class BasicTypeManager extends AbstractTypeManager {
             return type.getName();
         } else if (typeToName.containsKey(type)) {
             return typeToName.get(type);
+        } else if (type instanceof FixedStr fixedStr) {
+            return getTypeName(Str.INSTANCE) + " * " + fixedStr.getLength();
         } else if (type instanceof Arr array) {
             if (array == Arr.INSTANCE) {
                 return "T[]";
@@ -82,8 +84,15 @@ public class BasicTypeManager extends AbstractTypeManager {
         } else if (thisType == Arr.INSTANCE && thatType instanceof Arr) {
             // All arrays are assignable to an array of the generic array type
             return true;
+        } else if (isString(thisType) && isString(thatType)) {
+            // A value is padded or truncated to the length of a fixed-length string
+            return true;
         }
         return thisType.equals(thatType) || thisType instanceof NumericType && thatType instanceof NumericType;
+    }
+
+    private static boolean isString(final Type type) {
+        return type instanceof Str || type instanceof FixedStr;
     }
 
     /**

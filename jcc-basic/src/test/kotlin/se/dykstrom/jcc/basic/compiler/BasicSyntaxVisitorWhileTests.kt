@@ -23,9 +23,9 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_B
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_4
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
 
 /**
  * Tests class `BasicSyntaxVisitor`, especially functionality related to WHILE statements.
@@ -49,8 +49,8 @@ class BasicSyntaxVisitorWhileTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseSimpleWhile() {
-        val ps = PrintStatement(0, 0, listOf(IL_M1))
-        val ws = WhileStatement(0, 0, IL_M1, listOf(ps))
+        val ps = PrintStatement(0, 0, listOf(M_ONE))
+        val ws = WhileStatement(0, 0, M_ONE, listOf(ps))
 
         parseAndAssert("""
             WHILE -1
@@ -64,8 +64,8 @@ class BasicSyntaxVisitorWhileTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseWhileWend() {
         val cs = LabelledStatement("30", CommentStatement(0, 0, "WEND"))
-        val ps = LabelledStatement("20", PrintStatement(0, 0, listOf(IL_M1)))
-        val ws = LabelledStatement("10", WhileStatement(0, 0, IL_M1, listOf(ps, cs)))
+        val ps = LabelledStatement("20", PrintStatement(0, 0, listOf(M_ONE)))
+        val ws = LabelledStatement("10", WhileStatement(0, 0, M_ONE, listOf(ps, cs)))
 
         parseAndAssert("""
             10 WHILE -1
@@ -79,7 +79,7 @@ class BasicSyntaxVisitorWhileTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseNestedWhile() {
         val equalExpr = EqualExpression(0, 0, IDE_I64_B, IL_3)
-        val ps = PrintStatement(0, 0, listOf(IL_M1))
+        val ps = PrintStatement(0, 0, listOf(M_ONE))
         val innerWhile = WhileStatement(0, 0, equalExpr, listOf(ps))
         val notEqualExpr = NotEqualExpression(0, 0, IDE_I64_A, IL_4)
         val outerWhile = WhileStatement(0, 0, notEqualExpr, listOf(innerWhile))

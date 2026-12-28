@@ -19,18 +19,18 @@ package se.dykstrom.jcc.basic.compiler
 
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_10
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_4
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.ast.statement.EndStatement
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 
 /**
  * Tests class `BasicSyntaxVisitor`, especially functionality related to IF statements.
@@ -51,7 +51,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIfThenNum() {
         val gs = GotoStatement(0, 0, "100")
-        val ifs = IfStatement.builder(IL_M1, gs).build()
+        val ifs = IfStatement.builder(M_ONE, gs).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("if -1 then 100", expectedStatements)
     }
@@ -59,7 +59,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIfThenGoto() {
         val gs = GotoStatement(0, 0, "100")
-        val ifs = IfStatement.builder(IL_M1, gs).build()
+        val ifs = IfStatement.builder(M_ONE, gs).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("if -1 then goto 100", expectedStatements)
     }
@@ -67,7 +67,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIfThenPrint() {
         val ps = PrintStatement(0, 0, listOf(IL_10))
-        val ifs = IfStatement.builder(IL_0, ps).build()
+        val ifs = IfStatement.builder(ZERO, ps).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("if 0 then print 10", expectedStatements)
     }
@@ -75,7 +75,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIfThenAssign() {
         val ast = AssignStatement(0, 0, INE_I64_A, IL_4)
-        val ifs = IfStatement.builder(IL_0, ast).build()
+        val ifs = IfStatement.builder(ZERO, ast).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("if 0 then a% = 4", expectedStatements)
     }
@@ -85,17 +85,17 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
         val ast = AssignStatement(0, 0, INE_I64_A, IL_4)
         val ps = PrintStatement(0, 0, listOf(IDE_I64_A))
         val gs = GotoStatement(0, 0, "10")
-        val ifs = IfStatement.builder(IL_0, listOf(ast, ps, gs)).build()
+        val ifs = IfStatement.builder(ZERO, listOf(ast, ps, gs)).build()
         val expectedStatements = listOf(LabelledStatement("10", ifs))
         parseAndAssert("10 if 0 then a% = 4 : print a% : goto 10", expectedStatements)
     }
 
     @Test
     fun shouldParseNestedIfThen() {
-        val ee = EqualExpression(0, 0, IL_1, IL_2)
+        val ee = EqualExpression(0, 0, ONE, TWO)
         val ps = PrintStatement(0, 0, listOf(IL_5))
-        val is1 = IfStatement.builder(IL_M1, ps).build()
-        val is2 = IfStatement.builder(IL_0, is1).build()
+        val is1 = IfStatement.builder(M_ONE, ps).build()
+        val is2 = IfStatement.builder(ZERO, is1).build()
         val is3 = IfStatement.builder(ee, is2).build()
         val expectedStatements = listOf(is3)
         parseAndAssert("if 1 = 2 then if 0 then if -1 then print 5", expectedStatements)
@@ -142,9 +142,9 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
         val as1 = AssignStatement(0, 0, INE_I64_A, IL_4)
         val ps1 = PrintStatement(0, 0, listOf(IDE_I64_A))
         val gs1 = GotoStatement(0, 0, "10")
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
         val gs2 = GotoStatement(0, 0, "20")
-        val ifs = IfStatement.builder(IL_0, listOf(as1, ps1, gs1)).elseStatements(listOf(ps2, gs2)).build()
+        val ifs = IfStatement.builder(ZERO, listOf(as1, ps1, gs1)).elseStatements(listOf(ps2, gs2)).build()
         val expectedStatements = listOf(LabelledStatement("10", ifs))
         parseAndAssert("10 if 0 then a% = 4 : print a% : goto 10 else print 2 : goto 20", expectedStatements)
     }
@@ -152,7 +152,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIfThenBlock() {
         val ps = PrintStatement(0, 0, listOf(IL_4))
-        val ifs = IfStatement.builder(IL_M1, ps).build()
+        val ifs = IfStatement.builder(M_ONE, ps).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("""
             IF -1 THEN
@@ -165,7 +165,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseEmptyThenBlock() {
-        val ifs = IfStatement.builder(IL_M1, emptyList()).build()
+        val ifs = IfStatement.builder(M_ONE, emptyList()).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("""
             IF -1 THEN
@@ -179,9 +179,9 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     fun shouldParseIfThenElseBlock() {
         val ps1 = PrintStatement(0, 0, listOf(IL_4))
         val ps2 = PrintStatement(0, 0, listOf(IL_3))
-        val ast = AssignStatement(0, 0, INE_I64_A, IL_1)
+        val ast = AssignStatement(0, 0, INE_I64_A, ONE)
         val ps3 = PrintStatement(0, 0, listOf(IDE_I64_A))
-        val ifs = IfStatement.builder(IL_M1, listOf(ps1, ps2)).elseStatements(listOf(ast, ps3)).build()
+        val ifs = IfStatement.builder(M_ONE, listOf(ps1, ps2)).elseStatements(listOf(ast, ps3)).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("""
             IF -1 THEN
@@ -198,7 +198,7 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseEmptyThenElseBlock() {
-        val ifs = IfStatement.builder(IL_M1, emptyList()).elseStatements(emptyList()).build()
+        val ifs = IfStatement.builder(M_ONE, emptyList()).elseStatements(emptyList()).build()
         val expectedStatements = listOf(ifs)
         parseAndAssert("""
             IF -1 THEN
@@ -211,15 +211,15 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseNestedIfThenElseBlock() {
-        val ps1 = PrintStatement(0, 0, listOf(IL_1))
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
+        val ps1 = PrintStatement(0, 0, listOf(ONE))
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
         val ps3 = PrintStatement(0, 0, listOf(IL_3))
         val ps4 = PrintStatement(0, 0, listOf(IL_4))
-        val ge: Expression = GreaterExpression(0, 0, IL_1, IL_2)
-        val le: Expression = LessExpression(0, 0, IL_1, IL_2)
+        val ge: Expression = GreaterExpression(0, 0, ONE, TWO)
+        val le: Expression = LessExpression(0, 0, ONE, TWO)
         val is1 = IfStatement.builder(ge, ps1).elseStatements(ps2).build()
         val is2 = IfStatement.builder(le, ps3).elseStatements(ps4).build()
-        val is3 = IfStatement.builder(IL_M1, is1).elseStatements(is2).build()
+        val is3 = IfStatement.builder(M_ONE, is1).elseStatements(is2).build()
         val expectedStatements = listOf(is3)
         parseAndAssert("""
             IF -1 THEN
@@ -242,8 +242,8 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseEmptyElseIfBlock() {
-        val is1 = IfStatement.builder(IL_0, emptyList()).build()
-        val is2 = IfStatement.builder(IL_M1, emptyList()).elseStatements(is1).build()
+        val is1 = IfStatement.builder(ZERO, emptyList()).build()
+        val is2 = IfStatement.builder(M_ONE, emptyList()).elseStatements(is1).build()
         val expectedStatements = listOf(is2)
         parseAndAssert("""
             IF -1 THEN
@@ -256,10 +256,10 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseElseIfBlock() {
-        val ps1 = PrintStatement(0, 0, listOf(IL_1))
-        val secondIf = IfStatement.builder(IL_0, ps1).build()
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
-        val firstIf = IfStatement.builder(IL_M1, ps2).elseStatements(secondIf).build()
+        val ps1 = PrintStatement(0, 0, listOf(ONE))
+        val secondIf = IfStatement.builder(ZERO, ps1).build()
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
+        val firstIf = IfStatement.builder(M_ONE, ps2).elseStatements(secondIf).build()
         val expectedStatements = listOf(firstIf)
         parseAndAssert("""
             IF -1 THEN
@@ -275,10 +275,10 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseElseIfElseBlock() {
         val ps4 = PrintStatement(0, 0, listOf(IL_4))
-        val ps1 = PrintStatement(0, 0, listOf(IL_1))
-        val secondIf = IfStatement.builder(IL_0, ps1).elseStatements(ps4).build()
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
-        val firstIf = IfStatement.builder(IL_M1, ps2).elseStatements(secondIf).build()
+        val ps1 = PrintStatement(0, 0, listOf(ONE))
+        val secondIf = IfStatement.builder(ZERO, ps1).elseStatements(ps4).build()
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
+        val firstIf = IfStatement.builder(M_ONE, ps2).elseStatements(secondIf).build()
         val expectedStatements = listOf(firstIf)
         parseAndAssert("""
             IF -1 THEN
@@ -296,11 +296,11 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseElseIfElseIfBlock() {
         val ps4 = PrintStatement(0, 0, listOf(IL_4))
-        val thirdIf = IfStatement.builder(IL_M1, ps4).build()
-        val ps1 = PrintStatement(0, 0, listOf(IL_1))
-        val secondIf = IfStatement.builder(IL_0, ps1).elseStatements(thirdIf).build()
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
-        val firstIf = IfStatement.builder(IL_M1, ps2).elseStatements(secondIf).build()
+        val thirdIf = IfStatement.builder(M_ONE, ps4).build()
+        val ps1 = PrintStatement(0, 0, listOf(ONE))
+        val secondIf = IfStatement.builder(ZERO, ps1).elseStatements(thirdIf).build()
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
+        val firstIf = IfStatement.builder(M_ONE, ps2).elseStatements(secondIf).build()
         val expectedStatements = listOf(firstIf)
         parseAndAssert("""
             IF -1 THEN
@@ -321,11 +321,11 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
         val ps3 = PrintStatement(0, 0, listOf(IL_3))
         val ee3 = EqualExpression(0, 0, IDE_I64_A, IL_3)
         val thirdIf = IfStatement.builder(ee3, ps3).elseStatements(ps4).build()
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
-        val ee2 = EqualExpression(0, 0, IDE_I64_A, IL_2)
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
+        val ee2 = EqualExpression(0, 0, IDE_I64_A, TWO)
         val secondIf = IfStatement.builder(ee2, ps2).elseStatements(thirdIf).build()
-        val ps1 = PrintStatement(0, 0, listOf(IL_1))
-        val ee1 = EqualExpression(0, 0, IDE_I64_A, IL_1)
+        val ps1 = PrintStatement(0, 0, listOf(ONE))
+        val ee1 = EqualExpression(0, 0, IDE_I64_A, ONE)
         val firstIf = IfStatement.builder(ee1, ps1).elseStatements(secondIf).build()
         val expectedStatements = listOf(firstIf)
         parseAndAssert("""
@@ -346,13 +346,13 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseNestedElseIfBlock() {
         val ps3 = PrintStatement(0, 0, listOf(IL_3))
-        val fourthIf = IfStatement.builder(IL_0, ps3).build()
-        val ps2 = PrintStatement(0, 0, listOf(IL_2))
-        val thirdIf = IfStatement.builder(IL_M1, ps2).elseStatements(fourthIf).build()
-        val ee2 = EqualExpression(0, 0, IDE_I64_A, IL_2)
+        val fourthIf = IfStatement.builder(ZERO, ps3).build()
+        val ps2 = PrintStatement(0, 0, listOf(TWO))
+        val thirdIf = IfStatement.builder(M_ONE, ps2).elseStatements(fourthIf).build()
+        val ee2 = EqualExpression(0, 0, IDE_I64_A, TWO)
         val secondIf = IfStatement.builder(ee2, thirdIf).build()
-        val ps1 = PrintStatement(0, 0, listOf(IL_1))
-        val ee1 = EqualExpression(0, 0, IDE_I64_A, IL_1)
+        val ps1 = PrintStatement(0, 0, listOf(ONE))
+        val ee1 = EqualExpression(0, 0, IDE_I64_A, ONE)
         val firstIf = IfStatement.builder(ee1, ps1).elseStatements(secondIf).build()
         val expectedStatements = listOf(firstIf)
         parseAndAssert("""
@@ -372,9 +372,9 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseThenBlockWithEndStatement() {
-        val ps = PrintStatement(0, 0, listOf(IL_1))
+        val ps = PrintStatement(0, 0, listOf(ONE))
         val es = EndStatement(0, 0)
-        val expected = IfStatement.builder(IL_M1, ps, es).build()
+        val expected = IfStatement.builder(M_ONE, ps, es).build()
         parseAndAssert(
             """
                 IF -1 THEN
@@ -388,9 +388,9 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseElseBlockWithEndStatement() {
-        val ps = PrintStatement(0, 0, listOf(IL_1))
+        val ps = PrintStatement(0, 0, listOf(ONE))
         val es = EndStatement(0, 0)
-        val expected = IfStatement.builder(IL_M1, ps).elseStatements(es).build()
+        val expected = IfStatement.builder(M_ONE, ps).elseStatements(es).build()
         parseAndAssert(
             """
                 IF -1 THEN
@@ -405,10 +405,10 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseElseIfBlockWithEndStatement() {
-        val ps = PrintStatement(0, 0, listOf(IL_1))
+        val ps = PrintStatement(0, 0, listOf(ONE))
         val es = EndStatement(0, 0)
-        val eis = IfStatement.builder(IL_0, es).build()
-        val expected = IfStatement.builder(IL_M1, ps).elseStatements(eis).build()
+        val eis = IfStatement.builder(ZERO, es).build()
+        val expected = IfStatement.builder(M_ONE, ps).elseStatements(eis).build()
         parseAndAssert(
             """
                 IF -1 THEN
@@ -423,11 +423,11 @@ class BasicSyntaxVisitorIfTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseNestedIfBlockWithEndStatement() {
-        val ps = PrintStatement(0, 0, listOf(IL_1))
+        val ps = PrintStatement(0, 0, listOf(ONE))
         val es = EndStatement(0, 0)
-        val nis = IfStatement.builder(IL_M1, es).build()
-        val eis = IfStatement.builder(IL_0, nis).build()
-        val expected = IfStatement.builder(IL_M1, ps).elseStatements(eis).build()
+        val nis = IfStatement.builder(M_ONE, es).build()
+        val eis = IfStatement.builder(ZERO, nis).build()
+        val expected = IfStatement.builder(M_ONE, ps).elseStatements(eis).build()
         parseAndAssert(
             """
                 IF -1 THEN

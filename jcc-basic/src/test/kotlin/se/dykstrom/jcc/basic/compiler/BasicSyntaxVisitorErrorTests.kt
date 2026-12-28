@@ -21,8 +21,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_I64_A
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertLines
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertMessageContains
@@ -36,6 +34,8 @@ import se.dykstrom.jcc.common.ast.EqualExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
 import se.dykstrom.jcc.common.ast.IdentifierDerefExpression
 import se.dykstrom.jcc.common.ast.IdentifierNameExpression
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.ast.NotEqualExpression
 import se.dykstrom.jcc.common.ast.StringLiteral
 import se.dykstrom.jcc.common.ast.OrExpression
@@ -43,7 +43,6 @@ import se.dykstrom.jcc.common.error.CompilationError
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.Fun
 import se.dykstrom.jcc.common.types.I32
-import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.Str
 
@@ -396,7 +395,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseSoftKeywordInExpression() {
         val assignStatement = AssignStatement(0, 0, IdentifierNameExpression(0, 0, Identifier("case", F32.INSTANCE)),
-            AddExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("loop", F32.INSTANCE)), IL_1))
+            AddExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("loop", F32.INSTANCE)), ONE))
         parseAndAssert("case = loop + 1", assignStatement)
     }
 
@@ -407,6 +406,16 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
         listOf("as", "base", "input", "line").forEach { word ->
             val errors = parseCollectingErrors("$word = 3\n")
             assertMessageContains(errors, "'$word' is a reserved word and cannot be used as a variable name")
+        }
+    }
+
+    @Test
+    fun shouldReportLsetMidAndRsetAsVariables() {
+        listOf("lset", "mid$", "rset").forEach { word ->
+            listOf("$word = 3\n", "DIM $word AS INTEGER\n", "FOR $word = 1 TO 2 : NEXT\n").forEach { text ->
+                val errors = parseCollectingErrors(text)
+                assertMessageContains(errors, "'$word' is a reserved word and cannot be used as a variable name")
+            }
         }
     }
 
@@ -449,7 +458,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldReadGluedBangEqAsSuffixAndEquality() {
         // QuickBASIC reads a!=1 as the single-precision suffix followed by '='
-        val expression = EqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a!", F32.INSTANCE)), IL_1)
+        val expression = EqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a!", F32.INSTANCE)), ONE)
         val program = parseIgnoringErrors("PRINT a!=1")
         assertEquals(listOf(PrintStatement(0, 0, listOf(expression))), program.statements)
         assertEquals(emptyList<CompilationError>(), parseCollectingErrors("IF a!=1 THEN PRINT \"yes\"\n"))
@@ -530,14 +539,14 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseIntendedExpressionAfterReporting() {
         // The expression the programmer meant is returned, so analysis carries on
-        val expression = EqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)), IL_1)
+        val expression = EqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)), ONE)
         val program = parseIgnoringErrors("PRINT a == 1")
         assertEquals(listOf(PrintStatement(0, 0, listOf(expression))), program.statements)
     }
 
     @Test
     fun shouldParseIntendedNotEqualExpressionAfterReporting() {
-        val expression = NotEqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)), IL_1)
+        val expression = NotEqualExpression(0, 0, IdentifierDerefExpression(0, 0, Identifier("a", F32.INSTANCE)), ONE)
         val program = parseIgnoringErrors("PRINT a != 1")
         assertEquals(listOf(PrintStatement(0, 0, listOf(expression))), program.statements)
     }
@@ -619,7 +628,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
         // The function is defined under the name the message asks for, so the body is analysed
         val ident = Identifier("FNfoo", Fun.from(listOf(), F32.INSTANCE))
         val program = parseIgnoringErrors("DEF foo() = 1\n")
-        assertEquals(listOf(FunctionDefinitionStatement(0, 0, ident, listOf(), IL_1)), program.statements)
+        assertEquals(listOf(FunctionDefinitionStatement(0, 0, ident, listOf(), ONE)), program.statements)
     }
 
     @Test
@@ -653,7 +662,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     fun shouldCarryOnWithTypeOfLastSuffix() {
         val ine = IdentifierNameExpression(0, 0, Identifier("a$&", I32.INSTANCE))
         val program = parseIgnoringErrors("a$& = 1")
-        assertEquals(listOf(AssignStatement(0, 0, ine, IL_1)), program.statements)
+        assertEquals(listOf(AssignStatement(0, 0, ine, ONE)), program.statements)
     }
 
     @Test
@@ -779,7 +788,7 @@ class BasicSyntaxVisitorErrorTests : AbstractBasicSyntaxVisitorTests() {
     fun shouldCarryOnWithZeroAfterMalformedRadixLiteral() {
         val ine = IdentifierNameExpression(0, 0, IDENT_I64_A)
         val program = parseIgnoringErrors("a% = &H")
-        assertEquals(listOf(AssignStatement(0, 0, ine, IL_0)), program.statements)
+        assertEquals(listOf(AssignStatement(0, 0, ine, ZERO)), program.statements)
     }
 
     @Test

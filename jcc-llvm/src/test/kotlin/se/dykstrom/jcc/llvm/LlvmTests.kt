@@ -18,16 +18,8 @@
 package se.dykstrom.jcc.llvm
 
 import org.junit.jupiter.api.Assertions.assertTrue
-import se.dykstrom.jcc.common.ast.AstProgram
-import se.dykstrom.jcc.common.ast.FloatLiteral
-import se.dykstrom.jcc.common.ast.IdentifierDerefExpression
-import se.dykstrom.jcc.common.ast.IdentifierNameExpression
-import se.dykstrom.jcc.common.ast.IntegerLiteral
-import se.dykstrom.jcc.common.ast.Statement
-import se.dykstrom.jcc.common.types.F64
-import se.dykstrom.jcc.common.types.I32
-import se.dykstrom.jcc.common.types.I64
-import se.dykstrom.jcc.common.types.Identifier
+import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.types.*
 import se.dykstrom.jcc.llvm.code.FixedLabel
 import se.dykstrom.jcc.llvm.code.TestLlvmCodeGenerator
 import java.nio.file.Path
@@ -61,15 +53,8 @@ class LlvmTests {
             codeGenerator.generate(AstProgram(0, 0, statements.toList()).withSourcePath(Path.of("test.jcc"))).toText()
 
         // Literals
-        val FL_0_0 = FloatLiteral(0, 0, "0.0")
-        val FL_1_0 = FloatLiteral(0, 0, "1.0")
+        val IL_5 = IntegerLiteral(0, 0, "5", I64.INSTANCE)
 
-        val IL_M1 = IntegerLiteral(0, 0, "-1")
-        val IL_1 = IntegerLiteral(0, 0, "1")
-        val IL_2 = IntegerLiteral(0, 0, "2")
-        val IL_5 = IntegerLiteral(0, 0, "5")
-
-        val IL_I32_0 = IntegerLiteral(0, 0, "0", I32.INSTANCE)
         val IL_I32_3 = IntegerLiteral(0, 0, "3", I32.INSTANCE)
 
         // Labels
@@ -79,6 +64,7 @@ class LlvmTests {
         val LABEL_L3 = FixedLabel("L3")
 
         // Identifiers
+        val IDENT_F32_X = Identifier("x", F32.INSTANCE)
         val IDENT_F64_X = Identifier("x", F64.INSTANCE)
         val IDENT_F64_Y = Identifier("y", F64.INSTANCE)
         val IDENT_I32_K = Identifier("k", I32.INSTANCE)
@@ -89,6 +75,7 @@ class LlvmTests {
         val IDENT_I64_S = Identifier("s", I64.INSTANCE)
 
         // Identifier references
+        val INE_F32_X = IdentifierNameExpression(0, 0, IDENT_F32_X)
         val INE_F64_X = IdentifierNameExpression(0, 0, IDENT_F64_X)
         val INE_I32_K = IdentifierNameExpression(0, 0, IDENT_I32_K)
         val INE_I64_I = IdentifierNameExpression(0, 0, IDENT_I64_I)

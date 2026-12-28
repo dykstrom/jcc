@@ -22,9 +22,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_11
 import se.dykstrom.jcc.basic.ast.statement.OptionBaseStatement
@@ -32,11 +29,15 @@ import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_CINT_F64
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_VAL_STR
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE
 import se.dykstrom.jcc.common.error.Warning.UNUSED_VARIABLE
 import se.dykstrom.jcc.common.types.Arr
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.FixedStr
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Str
 import java.math.RoundingMode.HALF_EVEN
@@ -161,7 +162,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
 
         val program = parse("print 1")
 
-        assertEquals(listOf(PrintStatement(0, 0, listOf(IL_1))), program.statements)
+        assertEquals(listOf(PrintStatement(0, 0, listOf(ONE))), program.statements)
     }
 
     /**
@@ -244,7 +245,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         val arrayAccessExpression = printStatement.expressions[0] as ArrayAccessExpression
         assertEquals("a%", arrayAccessExpression.identifier.name())
         assertEquals(I64.INSTANCE, arrayAccessExpression.type())
-        assertEquals(IL_1, arrayAccessExpression.subscripts[0])
+        assertEquals(ONE, arrayAccessExpression.subscripts[0])
     }
 
     @Test
@@ -264,7 +265,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         val arrayAccessExpression = printStatement.expressions[0] as ArrayAccessExpression
         assertEquals("a%", arrayAccessExpression.identifier.name())
         assertEquals(I64.INSTANCE, arrayAccessExpression.type())
-        assertEquals(IL_1, arrayAccessExpression.subscripts[0])
+        assertEquals(ONE, arrayAccessExpression.subscripts[0])
     }
 
     @Test
@@ -284,7 +285,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         val arrayAccessExpression = printStatement.expressions[0] as ArrayAccessExpression
         assertEquals("a%", arrayAccessExpression.identifier.name())
         assertEquals(I64.INSTANCE, arrayAccessExpression.type())
-        assertEquals(listOf(IL_2), arrayAccessExpression.subscripts)
+        assertEquals(listOf(TWO), arrayAccessExpression.subscripts)
     }
 
     @Test
@@ -295,7 +296,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         val arrayAccessExpression = printStatement.expressions[0] as ArrayAccessExpression
         assertEquals("foo", arrayAccessExpression.identifier.name())
         assertEquals(Str.INSTANCE, arrayAccessExpression.type())
-        assertEquals(IL_0, arrayAccessExpression.subscripts[0])
+        assertEquals(ZERO, arrayAccessExpression.subscripts[0])
     }
 
     @Test
@@ -322,7 +323,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         assertEquals("foo", declaration.name())
         assertEquals(Arr.from(2, Str.INSTANCE), declaration.type())
         assertEquals(listOf(
-            IL_2,
+            TWO,
             IL_3
         ), declaration.subscripts)
 
@@ -331,7 +332,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         assertEquals("foo", arrayAccessExpression.identifier.name())
         assertEquals(Str.INSTANCE, arrayAccessExpression.type())
         assertEquals(2, arrayAccessExpression.subscripts.size)
-        assertEquals(listOf(IL_0, IL_1), arrayAccessExpression.subscripts)
+        assertEquals(listOf(ZERO, ONE), arrayAccessExpression.subscripts)
     }
 
     @Test
@@ -346,7 +347,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         assertEquals("foo", declaration.name())
         assertEquals(Arr.from(2, Str.INSTANCE), declaration.type())
         assertEquals(listOf(
-            IL_2,
+            TWO,
             IL_3
         ), declaration.subscripts)
 
@@ -355,7 +356,7 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         assertEquals("foo", arrayAccessExpression.identifier.name())
         assertEquals(Str.INSTANCE, arrayAccessExpression.type())
         assertEquals(2, arrayAccessExpression.subscripts.size)
-        assertEquals(listOf(IL_2, IL_1), arrayAccessExpression.subscripts)
+        assertEquals(listOf(TWO, ONE), arrayAccessExpression.subscripts)
     }
 
     @Test
@@ -459,6 +460,21 @@ class BasicSemanticsParserArrayTests : AbstractBasicSemanticsParserTests() {
         parseAndExpectException("dim a$(1) as integer", "type specifier string and type integer")
         parseAndExpectException("dim a%(1) as double", "type specifier integer and type double")
         parseAndExpectException("dim a#(1) as string", "type specifier double and type string")
+    }
+
+    @Test
+    fun shouldParseArrayOfFixedLengthStrings() {
+        val program = parse("const N = 3 : dim a(2) as string * 4, b(1, 2) as string * N : a(0) = \"x\" : print a(0); b(1, 2)")
+        val types = program.statements.filterIsInstance<VariableDeclarationStatement>().single().declarations.map { it.type() }
+        assertEquals(listOf(Arr.from(1, FixedStr.from(4)), Arr.from(2, FixedStr.from(3))), types)
+    }
+
+    @Test
+    fun shouldNotParseInvalidUseOfArrayOfFixedLengthStrings() {
+        parseAndExpectException("dim a$(2) as string * 4", "type specifier string and type string * 4")
+        parseAndExpectException("dim b(2) as string * 4 : dim b(2) as string * 5", "variable 'b' is already defined")
+        parseAndExpectException("dim c(2) as string * 4 : c(0) = 1", "you cannot assign a value of type integer")
+        parseAndExpectException("dim d(2) as string * 0", "string length must be an integer constant")
     }
 
     @Test

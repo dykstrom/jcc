@@ -22,12 +22,12 @@ import org.junit.jupiter.api.assertThrows
 import se.dykstrom.jcc.common.ast.AssignStatement
 import se.dykstrom.jcc.common.ast.BooleanLiteral.TRUE
 import se.dykstrom.jcc.common.ast.ForStatement
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.ast.LoopExitStatement
 import se.dykstrom.jcc.common.ast.WhileStatement
 import se.dykstrom.jcc.common.symbols.SymbolTable
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I64_I
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I64_J
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_1
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_5
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_I
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_J
@@ -45,7 +45,7 @@ class LoopExitCodeGeneratorTests {
         symbolTable.addGlobal(IDENT_I64_I, "0")
 
         // FOR labels: L0 = init, L1 = test, L2 = body, L3 = increment, L4 = after
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, listOf(EXIT_FOR)))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, listOf(EXIT_FOR)))
 
         assertContainsInOrder(result, listOf(
             "L2:",
@@ -75,7 +75,7 @@ class LoopExitCodeGeneratorTests {
         symbolTable.addGlobal(IDENT_I64_I, "0")
 
         // FOR labels: L0-L4, WHILE labels: L5 = before, L6 = inside, L7 = after
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, listOf(WhileStatement(TRUE, listOf(EXIT_FOR)))))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, listOf(WhileStatement(TRUE, listOf(EXIT_FOR)))))
 
         assertContainsInOrder(result, listOf(
             "L6:",
@@ -91,8 +91,8 @@ class LoopExitCodeGeneratorTests {
         symbolTable.addGlobal(IDENT_I64_J, "0")
 
         // Outer FOR labels: L0-L4, inner FOR labels: L5-L9
-        val inner = ForStatement(INE_I64_J, IL_1, IL_5, null, listOf(EXIT_FOR))
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, listOf(inner)))
+        val inner = ForStatement(INE_I64_J, ONE, IL_5, null, listOf(EXIT_FOR))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, listOf(inner)))
 
         assertContainsInOrder(result, listOf(
             "L7:",
@@ -109,8 +109,8 @@ class LoopExitCodeGeneratorTests {
         symbolTable.addGlobal(IDENT_I64_I, "0")
         symbolTable.addGlobal(IDENT_I64_J, "0")
 
-        val body = listOf(EXIT_FOR, AssignStatement(INE_I64_J, IL_1))
-        val result = generate(codeGenerator, ForStatement(INE_I64_I, IL_1, IL_5, null, body))
+        val body = listOf(EXIT_FOR, AssignStatement(INE_I64_J, ONE))
+        val result = generate(codeGenerator, ForStatement(INE_I64_I, ONE, IL_5, null, body))
 
         assertContainsInOrder(result, listOf(
             "br label %L4",
@@ -129,7 +129,7 @@ class LoopExitCodeGeneratorTests {
     @Test
     fun shouldRejectExitAfterLoop() {
         symbolTable.addGlobal(IDENT_I64_I, "0")
-        val loop = ForStatement(INE_I64_I, IL_1, IL_5, null, listOf())
+        val loop = ForStatement(INE_I64_I, ONE, IL_5, null, listOf())
         assertThrows<IllegalStateException> { generate(codeGenerator, loop, EXIT_FOR) }
     }
 

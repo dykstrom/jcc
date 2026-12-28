@@ -404,6 +404,68 @@ class BasicParserRecoveryTests : AbstractBasicParserTests() {
         }
     }
 
+    @Test
+    fun shouldReportStatementKeywordOrOperatorReadAsAVariable() {
+        val words = listOf(
+            "and", "cls", "const", "def", "defdbl", "defint", "deflng", "defsng", "defstr", "dim", "end", "eqv", "gosub",
+            "goto", "if", "imp", "let", "lset", "mid$", "mod", "on", "option", "or", "print", "randomize", "return", "rset",
+            "sleep", "swap", "system", "while", "xor"
+        )
+        words.forEach { word ->
+            listOf("PRINT $word\n", "x = $word - 1\n", "x = abs($word)\n", "IF $word THEN PRINT 1\n").forEach { text ->
+                val errors = parseCollectingErrors(text)
+                assertLines(errors, 1)
+                assertEquals("'$word' is a reserved word and cannot be used as a variable name", errors[0].msg(), text)
+                assertEquals(text.indexOf(word), errors[0].column(), text)
+            }
+        }
+    }
+
+    @Test
+    fun shouldReportMidReadAsAVariable() {
+        listOf("PRINT mid$; 1\n", "IF mid$ = \"a\" THEN PRINT 1\n", "SWAP mid$, a$\n", "LSET mid$ = \"a\"\n", "LINE INPUT mid$\n", "CONST mid$ = \"a\"\n").forEach { text ->
+            val errors = parseCollectingErrors(text)
+            assertLines(errors, 1)
+            assertEquals("'mid$' is a reserved word and cannot be used as a variable name", errors[0].msg(), text)
+            assertEquals(text.indexOf("mid$"), errors[0].column(), text)
+        }
+    }
+
+    @Test
+    fun shouldNotClaimAMissingSeparatorOrOperandIsAVariableName() {
+        listOf(
+            "PRINT \"a\"; CLS\n",
+            "PRINT \"a\"; PRINT \"b\"\n",
+            "PRINT \"a\" CLS\n",
+            "PRINT \"a\" MID$(a$, 1) = \"x\"\n",
+            "IF a = GOTO 10\n",
+            "IF THEN PRINT 1\n",
+            "x = 5 + AND 3\n",
+        ).forEach { text ->
+            val errors = parseCollectingErrors(text)
+            assertLines(errors, 1)
+            assertNoMessageContains(errors, "reserved word")
+        }
+    }
+
+    @Test
+    fun shouldReportInvalidTargetOfMidStatement() {
+        listOf("mid$(1) = \"y\"\n", "MID$(\"abc\", 1) = \"y\"\n", "MID$(a$ + \"b\", 1) = \"y\"\n", "MID$() = \"y\"\n").forEach { text ->
+            val errors = parseCollectingErrors(text)
+            assertLines(errors, 1)
+            assertEquals("the first argument of a MID$ statement must be a variable", errors[0].msg(), text)
+        }
+    }
+
+    @Test
+    fun shouldReportMidStatementWithoutStart() {
+        listOf("MID$(a$) = \"y\"\n", "MID$(a$(1)) = \"y\"\n").forEach { text ->
+            val errors = parseCollectingErrors(text)
+            assertLines(errors, 1)
+            assertMessageContains(errors, "a MID$ statement needs a start position after the variable")
+        }
+    }
+
     // A statement wrongly continued onto the next line:
 
     @Test

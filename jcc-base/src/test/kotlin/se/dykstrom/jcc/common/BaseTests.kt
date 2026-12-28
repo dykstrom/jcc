@@ -18,16 +18,13 @@
 package se.dykstrom.jcc.common
 
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.types.*
 
 class BaseTests {
 
     companion object {
 
-        // Literals
-        val IL_0 = IntegerLiteral(0, 0, "0")
-        val IL_1 = IntegerLiteral(0, 0, "1")
-        val IL_2 = IntegerLiteral(0, 0, "2")
         val IL_3 = IntegerLiteral(0, 0, "3")
         val IL_5 = IntegerLiteral(0, 0, "5")
         val IL_6 = IntegerLiteral(0, 0, "6")
@@ -35,12 +32,7 @@ class BaseTests {
         val IL_8 = IntegerLiteral(0, 0, "8")
         val IL_9 = IntegerLiteral(0, 0, "9")
         val IL_17 = IntegerLiteral(0, 0, "17")
-        val IL_M1 = IntegerLiteral(0, 0, "-1")
-        val IL_1_I32 = IntegerLiteral(0, 0, "1", I32.INSTANCE)
-        val IL_2_I32 = IntegerLiteral(0, 0, "2", I32.INSTANCE)
 
-        val FL_0_0 = FloatLiteral(0, 0, "0.0")
-        val FL_1_0 = FloatLiteral(0, 0, "1.0")
         val FL_2_0 = FloatLiteral(0, 0, "2.0")
         val FL_2_25 = FloatLiteral(0, 0, "2.25")
         val FL_3_14 = FloatLiteral(0, 0, "3.14")
@@ -48,7 +40,6 @@ class BaseTests {
         val FL_5_0 = FloatLiteral(0, 0, "5.0")
         val FL_M1_0 = FloatLiteral(0, 0, "-1.0")
         val FL_M3_14 = FloatLiteral(0, 0, "-3.14")
-        val FL_1_0_F32 = FloatLiteral(0, 0, "1.0", F32.INSTANCE)
         val FL_2_0_F32 = FloatLiteral(0, 0, "2.0", F32.INSTANCE)
 
         val SL_A = StringLiteral(0, 0, "a")
@@ -76,6 +67,6 @@ class BaseTests {
         val FUN_I64_TO_I64: Fun = Fun.from(listOf(I64.INSTANCE), I64.INSTANCE)
 
         // Function calls
-        val FCE_FOO = FunctionCallExpression(Identifier("foo", FUN_I64_TO_I64), listOf(IL_1))
+        val FCE_FOO = FunctionCallExpression(Identifier("foo", FUN_I64_TO_I64), listOf(ONE))
     }
 }

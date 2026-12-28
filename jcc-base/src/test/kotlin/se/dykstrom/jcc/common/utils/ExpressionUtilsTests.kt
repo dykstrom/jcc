@@ -20,28 +20,20 @@ package se.dykstrom.jcc.common.utils
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_0_0
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_1_0
 import se.dykstrom.jcc.common.BaseTests.Companion.IDE_I64_A
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_1
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_7
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_8
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_M1
 import se.dykstrom.jcc.common.ast.*
-import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
-import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_0_0
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
+import se.dykstrom.jcc.common.ast.IntegerLiteral.*
 import se.dykstrom.jcc.common.compiler.DefaultTypeManager
 import se.dykstrom.jcc.common.error.InvalidValueException
 import se.dykstrom.jcc.common.functions.ExternalFunction
 import se.dykstrom.jcc.common.functions.LibraryFunction
 import se.dykstrom.jcc.common.functions.UserDefinedFunction
 import se.dykstrom.jcc.common.symbols.SymbolTable
-import se.dykstrom.jcc.common.types.Arr
-import se.dykstrom.jcc.common.types.Fun
-import se.dykstrom.jcc.common.types.I128
-import se.dykstrom.jcc.common.types.I32
-import se.dykstrom.jcc.common.types.I64
-import se.dykstrom.jcc.common.types.Identifier
+import se.dykstrom.jcc.common.types.*
 import se.dykstrom.jcc.common.utils.ExpressionUtils.*
 
 class ExpressionUtilsTests {
@@ -70,11 +62,11 @@ class ExpressionUtilsTests {
     @Test
     fun allShouldBeIntegerExpressions() {
         val expressions = listOf(
-            IL_1,
+            ONE,
             IDE_I64_A,
-            AddExpression(IL_1, IDE_I64_A),
-            NegateExpression(IL_1),
-            OrExpression(IL_1, IL_7)
+            AddExpression(ONE, IDE_I64_A),
+            NegateExpression(ONE),
+            OrExpression(ONE, IL_7)
         )
         assertTrue(areAllIntegerExpressions(expressions, typeManager))
     }
@@ -82,26 +74,26 @@ class ExpressionUtilsTests {
     @Test
     fun shouldDetectDivisionByZero() {
         assertThrows<InvalidValueException> { checkDivisionByZero(IDivExpression(ONE, ZERO)) }
-        assertThrows<InvalidValueException> { checkDivisionByZero(DivExpression(FL_1_0, FL_0_0)) }
+        assertThrows<InvalidValueException> { checkDivisionByZero(DivExpression(FL_F64_1_0, FL_F64_0_0)) }
     }
 
     @Test
     fun shouldNotDetectDivisionByZero() {
-        val originalExpression = IDivExpression(ONE, IL_M1)
+        val originalExpression = IDivExpression(ONE, M_ONE)
         val returnedExpression = checkDivisionByZero(originalExpression)
         assertEquals(originalExpression, returnedExpression)
     }
 
     @Test
     fun shouldNotHaveFunctionCall() {
-        val negateExpression = NegateExpression(IL_1)
-        val nestedNegateExpression = NegateExpression(FL_0_0)
-        val mulExpression = MulExpression(FL_1_0, nestedNegateExpression)
+        val negateExpression = NegateExpression(ONE)
+        val nestedNegateExpression = NegateExpression(FL_F64_0_0)
+        val mulExpression = MulExpression(FL_F64_1_0, nestedNegateExpression)
         val addExpression = AddExpression(negateExpression, mulExpression)
         val identifier = Identifier("array", Arr.from(2, I64.INSTANCE))
-        val subExpression = SubExpression(FL_1_0, FL_1_0)
+        val subExpression = SubExpression(FL_F64_1_0, FL_F64_1_0)
         val arrayAccessExpression = ArrayAccessExpression(identifier, listOf(IL_7, subExpression))
-        val lessExpression = LessExpression(IL_M1, arrayAccessExpression)
+        val lessExpression = LessExpression(M_ONE, arrayAccessExpression)
         val expression = OrExpression(addExpression, lessExpression)
         assertTrue(hasNoFunctionCall(expression))
     }
@@ -111,15 +103,15 @@ class ExpressionUtilsTests {
         val functionIdentifier = Identifier("foo", Fun.from(listOf(I64.INSTANCE), I64.INSTANCE))
         val arrayIdentifier = Identifier("array", Arr.from(2, I64.INSTANCE))
 
-        assertFalse(hasNoFunctionCall(FunctionCallExpression(functionIdentifier, listOf(IL_1))))
+        assertFalse(hasNoFunctionCall(FunctionCallExpression(functionIdentifier, listOf(ONE))))
         assertFalse(hasNoFunctionCall(NegateExpression(
-            0, 0, FunctionCallExpression(functionIdentifier, listOf(IL_1)))
+            0, 0, FunctionCallExpression(functionIdentifier, listOf(ONE)))
         ))
         assertFalse(hasNoFunctionCall(SubExpression(
-            0, 0, IL_7, FunctionCallExpression(functionIdentifier, listOf(IL_1)))
+            0, 0, IL_7, FunctionCallExpression(functionIdentifier, listOf(ONE)))
         ))
         assertFalse(hasNoFunctionCall(ArrayAccessExpression(
-            0, 0, arrayIdentifier, listOf(IL_8, FunctionCallExpression(functionIdentifier, listOf(IL_1))))
+            0, 0, arrayIdentifier, listOf(IL_8, FunctionCallExpression(functionIdentifier, listOf(ONE))))
         ))
     }
 
@@ -127,7 +119,7 @@ class ExpressionUtilsTests {
     fun shouldNotHaveUdfFunctionCall() {
         val function = LibraryFunction("foo", listOf(I64.INSTANCE), I64.INSTANCE, ExternalFunction("foo"))
         val identifier = Identifier("foo", Fun.from(listOf(I64.INSTANCE), I64.INSTANCE))
-        val expression = FunctionCallExpression(identifier, listOf(IL_1))
+        val expression = FunctionCallExpression(identifier, listOf(ONE))
 
         symbolTable.addFunction(function)
 

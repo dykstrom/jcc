@@ -22,6 +22,7 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_B
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_B
+import se.dykstrom.jcc.basic.ast.expression.CastToStrExpression
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.symbols.Scope.GLOBAL
 import se.dykstrom.jcc.common.types.*
@@ -42,6 +43,8 @@ internal class BasicCodeGeneratorArrayTests : AbstractBasicCodeGeneratorTests() 
     private val identMat = Identifier("mat", Arr.from(2, I64.INSTANCE))
     private val identFvec = Identifier("fv", Arr.from(1, F64.INSTANCE))
     private val identSvec = Identifier("sv", Arr.from(1, Str.INSTANCE))
+
+    private val identFixed = Identifier("fs", Arr.from(1, FixedStr.from(4)))
 
     private fun il(value: Long) = IntegerLiteral(0, 0, value)
 
@@ -110,6 +113,21 @@ internal class BasicCodeGeneratorArrayTests : AbstractBasicCodeGeneratorTests() 
             "getelementptr i64, ptr @_vec_arr, i64 2",
             "store i64 42, ptr",
         ))
+    }
+
+    @Test
+    fun shouldReadAndWriteFixedLengthStringElementInPlace() {
+        // fs(2) = fs(1)
+        val target = ArrayAccessExpression(0, 0, identFixed, listOf(il(2)))
+        val source = CastToStrExpression(0, 0, ArrayAccessExpression(0, 0, identFixed, listOf(il(1))))
+        val result = assembleProgram(cg, listOf(dim(identFixed, 3), AssignStatement(target, source)))
+        assertContains(result, listOf(
+            "@_fs_arr = private global [3 x [5 x i8]] zeroinitializer",
+            "getelementptr [5 x i8], ptr @_fs_arr, i64 2",
+            "getelementptr [5 x i8], ptr @_fs_arr, i64 1",
+            "call void @bas_lset(ptr %",
+        ))
+        assertNotContains(result, listOf("load [5 x i8]", "store [5 x i8]"))
     }
 
     @Test

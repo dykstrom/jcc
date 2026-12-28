@@ -18,12 +18,14 @@
 package se.dykstrom.jcc.basic.compiler;
 
 import se.dykstrom.jcc.basic.ast.expression.AscExpression;
+import se.dykstrom.jcc.basic.ast.expression.CastToStrExpression;
 import se.dykstrom.jcc.basic.ast.expression.LboundExpression;
 import se.dykstrom.jcc.basic.ast.expression.UboundExpression;
 import se.dykstrom.jcc.basic.ast.expression.EqvExpression;
 import se.dykstrom.jcc.basic.ast.expression.ImpExpression;
 import se.dykstrom.jcc.basic.ast.expression.SgnExpression;
 import se.dykstrom.jcc.basic.ast.statement.*;
+import se.dykstrom.jcc.basic.code.StringUpdater;
 import se.dykstrom.jcc.basic.code.expression.*;
 import se.dykstrom.jcc.basic.code.statement.*;
 import se.dykstrom.jcc.common.ast.*;
@@ -216,8 +218,11 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
     }
 
     private Map<Class<?>, LlvmStatementCodeGenerator<? extends Statement>> buildStatementDictionary() {
+        final var conditionCodeGenerator = new BasicConditionCodeGenerator(this);
+        final var stringUpdater = new StringUpdater(this, gc(), GLOBAL);
+
         final var map = new HashMap<Class<?>, LlvmStatementCodeGenerator<? extends Statement>>();
-        map.put(AssignStatement.class, new AssignCodeGenerator(this, GLOBAL));
+        map.put(AssignStatement.class, new BasicAssignCodeGenerator(this, new AssignCodeGenerator(this, GLOBAL)));
         map.put(ClsStatement.class, new ClsCodeGenerator());
         map.put(DefDblStatement.class, new DefTypeCodeGenerator());
         map.put(DefIntStatement.class, new DefTypeCodeGenerator());
@@ -227,9 +232,11 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
         map.put(EndStatement.class, new EndCodeGenerator());
         map.put(ForStatement.class, new ForCodeGenerator(this, loopStack(), GLOBAL));
         map.put(GosubStatement.class, new GosubCodeGenerator());
-        map.put(IfStatement.class, new IfCodeGenerator(this, new BasicConditionCodeGenerator(this)));
+        map.put(IfStatement.class, new IfCodeGenerator(this, conditionCodeGenerator));
         map.put(InitCommandLineStatement.class, new InitCommandLineCodeGenerator(this));
+        map.put(JustifyStatement.class, new JustifyCodeGenerator(this, stringUpdater));
         map.put(LineInputStatement.class, new LineInputCodeGenerator(this, gc(), GLOBAL));
+        map.put(MidStatement.class, new MidCodeGenerator(this, stringUpdater));
         map.put(OnGotoStatement.class, new OnGotoCodeGenerator(this));
         map.put(OnGosubStatement.class, new OnGosubCodeGenerator(this));
         map.put(OptionBaseStatement.class, new OptionBaseCodeGenerator(this));
@@ -237,9 +244,9 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
         map.put(RandomizeStatement.class, new RandomizeCodeGenerator(this, gc()));
         map.put(ReturnFromGosubStatement.class, new ReturnFromGosubCodeGenerator(possibleReturnTargets));
         map.put(SleepStatement.class, new SleepCodeGenerator(this));
-        map.put(SwapStatement.class, new SwapCodeGenerator(this));
+        map.put(SwapStatement.class, new SwapCodeGenerator(this, gc(), GLOBAL));
         map.put(SystemStatement.class, new SystemCodeGenerator());
-        map.put(WhileStatement.class, new WhileCodeGenerator(this, new BasicConditionCodeGenerator(this), loopStack()));
+        map.put(WhileStatement.class, new WhileCodeGenerator(this, conditionCodeGenerator, loopStack()));
         return map;
     }
 
@@ -249,6 +256,7 @@ public class BasicCodeGenerator extends AbstractLlvmCodeGenerator {
         final var map = new HashMap<Class<?>, LlvmExpressionCodeGenerator<? extends Expression>>();
         map.put(AddExpression.class, new BasicAddCodeGenerator(this, addCodeGenerator, gc()));
         map.put(ArrayAccessExpression.class, new ArrayAccessCodeGenerator(this));
+        map.put(CastToStrExpression.class, new CastToStrCodeGenerator(this));
         map.put(EqualExpression.class, new BasicRelationalCodeGenerator(this, eqCodeGenerator));
         map.put(EqvExpression.class, new EqvCodeGenerator(this));
         map.put(FunctionCallExpression.class, new FunctionCallCodeGenerator(this, new BasicFunctions(), gc()));

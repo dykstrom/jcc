@@ -211,14 +211,11 @@ printBoard:
 PRINT separator
 y = 0
 WHILE y < HEIGHT
-    str = ""
+    ' Start with an empty row, and mark the live cells
+    str = space$(WIDTH)
     x = 0
     WHILE x < WIDTH
-        IF board(x, y) THEN
-            str = str + "O"
-        ELSE
-            str = str + " "
-        END IF
+        IF board(x, y) THEN MID$(str, x + 1, 1) = "O"
         x = x + 1
     WEND
     PRINT str

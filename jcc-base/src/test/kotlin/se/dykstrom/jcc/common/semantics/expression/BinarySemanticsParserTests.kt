@@ -19,20 +19,14 @@ package se.dykstrom.jcc.common.semantics.expression
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_0_0
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_1_0
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_1_0_F32
 import se.dykstrom.jcc.common.BaseTests.Companion.FL_2_0
 import se.dykstrom.jcc.common.BaseTests.Companion.FL_2_0_F32
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_0
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_1
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_17
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_1_I32
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_2
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_2_I32
 import se.dykstrom.jcc.common.BaseTests.Companion.SL_A
 import se.dykstrom.jcc.common.BaseTests.Companion.SL_B
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.*
 import se.dykstrom.jcc.common.compiler.AbstractSemanticsParser
 import se.dykstrom.jcc.common.compiler.AbstractTypeManager
 import se.dykstrom.jcc.common.compiler.TypeManager
@@ -70,14 +64,14 @@ class BinarySemanticsParserTests {
 
     @Test
     fun shouldParseBothOperands() {
-        parse(AddExpression(IL_1, IL_2), "add", NUMERIC)
-        assertEquals(listOf(IL_1, IL_2), visitedOperands)
+        parse(AddExpression(ONE, TWO), "add", NUMERIC)
+        assertEquals(listOf(ONE, TWO), visitedOperands)
     }
 
     @Test
     fun shouldReplaceOperandsWithParsedOnes() {
-        rewriteOperand = { if (it == IL_1) IL_17 else it }
-        assertEquals(AddExpression(IL_17, IL_2), parse(AddExpression(IL_1, IL_2), "add", NUMERIC))
+        rewriteOperand = { if (it == ONE) IL_17 else it }
+        assertEquals(AddExpression(IL_17, TWO), parse(AddExpression(ONE, TWO), "add", NUMERIC))
         assertNoErrors()
     }
 
@@ -85,25 +79,25 @@ class BinarySemanticsParserTests {
 
     @Test
     fun shouldAcceptOperandsSatisfyingRule() {
-        assertEquals(AddExpression(IL_1, IL_2), parse(AddExpression(IL_1, IL_2), "add", NUMERIC))
+        assertEquals(AddExpression(ONE, TWO), parse(AddExpression(ONE, TWO), "add", NUMERIC))
         assertNoErrors()
     }
 
     @Test
     fun shouldReportOperandsViolatingRule() {
-        parse(AndExpression(FL_1_0, FL_2_0), "bitwise-and", INTEGER)
+        parse(AndExpression(FL_F64_1_0, FL_2_0), "bitwise-and", INTEGER)
         assertError("cannot bitwise-and f64 and f64: both operands must be integers")
     }
 
     @Test
     fun shouldReportOperandsViolatingFloatRule() {
-        parse(DivExpression(IL_1, IL_2), "divide", FLOAT)
+        parse(DivExpression(ONE, TWO), "divide", FLOAT)
         assertError("cannot divide i64 and i64: both operands must be floating point")
     }
 
     @Test
     fun shouldReportOperandsViolatingBooleanRule() {
-        parse(LogicalAndExpression(IL_1, IL_2), "logical-and", BOOLEAN)
+        parse(LogicalAndExpression(ONE, TWO), "logical-and", BOOLEAN)
         assertError("cannot logical-and i64 and i64: both operands must be boolean")
     }
 
@@ -116,7 +110,7 @@ class BinarySemanticsParserTests {
     @Test
     fun shouldRequireAllTypeRules() {
         // NUMERIC accepts two floats, INTEGER does not
-        parse(AddExpression(FL_1_0, FL_2_0), "add", NUMERIC, INTEGER)
+        parse(AddExpression(FL_F64_1_0, FL_2_0), "add", NUMERIC, INTEGER)
         assertError("cannot add f64 and f64: both operands must be integers")
     }
 
@@ -138,13 +132,13 @@ class BinarySemanticsParserTests {
         // Reports NUMERIC's message, not STRINGS'. The promotion below the rule check complains
         // about the same operands in the same words at the same position, and the error listener
         // drops that repeat - the developer is told once.
-        parse(AddExpression(SL_A, IL_1), "add", NUMERIC.or(STRINGS))
+        parse(AddExpression(SL_A, ONE), "add", NUMERIC.or(STRINGS))
         assertEquals(listOf("cannot add string and i64"), errorListener.errors.map { it.msg })
     }
 
     @Test
     fun shouldReportErrorAtExpressionPosition() {
-        parse(AddExpression(3, 7, SL_A, IL_1), "add", NUMERIC)
+        parse(AddExpression(3, 7, SL_A, ONE), "add", NUMERIC)
         val error = errorListener.errors.first()
         assertEquals(3, error.line)
         assertEquals(7, error.column)
@@ -153,47 +147,47 @@ class BinarySemanticsParserTests {
     @Test
     fun shouldReturnExpressionAfterError() {
         // Analysis continues after an error, on an expression with its operands parsed
-        assertEquals(AddExpression(SL_A, IL_1), parse(AddExpression(SL_A, IL_1), "add", NUMERIC))
+        assertEquals(AddExpression(SL_A, ONE), parse(AddExpression(SL_A, ONE), "add", NUMERIC))
     }
 
     // Operand promotion
 
     @Test
     fun shouldNotPromoteEqualTypes() {
-        val result = parse(AddExpression(IL_1, IL_2), "add", NUMERIC) as AddExpression
-        assertSame(IL_1, result.left)
-        assertSame(IL_2, result.right)
+        val result = parse(AddExpression(ONE, TWO), "add", NUMERIC) as AddExpression
+        assertSame(ONE, result.left)
+        assertSame(TWO, result.right)
         assertNoErrors()
     }
 
     @Test
     fun shouldPromoteLeftIntegerOperand() {
-        val result = parse(AddExpression(IL_1_I32, IL_2), "add", NUMERIC) as AddExpression
-        assertCast(I64.INSTANCE, IL_1_I32, result.left)
-        assertSame(IL_2, result.right)
+        val result = parse(AddExpression(ONE_I32, TWO), "add", NUMERIC) as AddExpression
+        assertCast(I64.INSTANCE, ONE_I32, result.left)
+        assertSame(TWO, result.right)
         assertNoErrors()
     }
 
     @Test
     fun shouldPromoteRightIntegerOperand() {
-        val result = parse(AddExpression(IL_1, IL_2_I32), "add", NUMERIC) as AddExpression
-        assertSame(IL_1, result.left)
-        assertCast(I64.INSTANCE, IL_2_I32, result.right)
+        val result = parse(AddExpression(ONE, TWO_I32), "add", NUMERIC) as AddExpression
+        assertSame(ONE, result.left)
+        assertCast(I64.INSTANCE, TWO_I32, result.right)
         assertNoErrors()
     }
 
     @Test
     fun shouldPromoteLeftFloatOperand() {
-        val result = parse(AddExpression(FL_1_0_F32, FL_2_0), "add", NUMERIC) as AddExpression
-        assertCast(F64.INSTANCE, FL_1_0_F32, result.left)
+        val result = parse(AddExpression(FL_F32_1_0, FL_2_0), "add", NUMERIC) as AddExpression
+        assertCast(F64.INSTANCE, FL_F32_1_0, result.left)
         assertSame(FL_2_0, result.right)
         assertNoErrors()
     }
 
     @Test
     fun shouldPromoteRightFloatOperand() {
-        val result = parse(AddExpression(FL_1_0, FL_2_0_F32), "add", NUMERIC) as AddExpression
-        assertSame(FL_1_0, result.left)
+        val result = parse(AddExpression(FL_F64_1_0, FL_2_0_F32), "add", NUMERIC) as AddExpression
+        assertSame(FL_F64_1_0, result.left)
         assertCast(F64.INSTANCE, FL_2_0_F32, result.right)
         assertNoErrors()
     }
@@ -201,13 +195,13 @@ class BinarySemanticsParserTests {
     @Test
     fun shouldReportMixedIntegerAndFloatOperands() {
         // NUMERIC accepts an integer and a float, but only same-family operands can be promoted
-        parse(AddExpression(IL_1_I32, FL_2_0), "add", NUMERIC)
+        parse(AddExpression(ONE_I32, FL_2_0), "add", NUMERIC)
         assertError("cannot add i32 and f64")
     }
 
     @Test
     fun shouldReportUnrelatedTypesWithoutTypeRules() {
-        parse(EqualExpression(SL_A, IL_1), "compare")
+        parse(EqualExpression(SL_A, ONE), "compare")
         assertError("cannot compare string and i64")
     }
 
@@ -215,20 +209,20 @@ class BinarySemanticsParserTests {
 
     @Test
     fun shouldReportZeroIntegerDivisor() {
-        parse(IDivExpression(IL_1, IL_0), "divide", NON_ZERO_DIVISOR, INTEGER)
+        parse(IDivExpression(ONE, ZERO), "divide", NON_ZERO_DIVISOR, INTEGER)
         assertError("division by zero: 0")
         assertTrue(errorListener.errors.first().exception is InvalidValueException)
     }
 
     @Test
     fun shouldReportZeroFloatDivisor() {
-        parse(DivExpression(FL_1_0, FL_0_0), "divide", NON_ZERO_DIVISOR, FLOAT)
+        parse(DivExpression(FL_F64_1_0, FL_F64_0_0), "divide", NON_ZERO_DIVISOR, FLOAT)
         assertError("division by zero: 0.0")
     }
 
     @Test
     fun shouldAcceptZeroOperandWithoutValueRule() {
-        parse(MulExpression(IL_1, IL_0), "multiply", NUMERIC)
+        parse(MulExpression(ONE, ZERO), "multiply", NUMERIC)
         assertNoErrors()
     }
 

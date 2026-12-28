@@ -38,6 +38,7 @@ public class IntegerLiteral extends AbstractLiteralExpression {
     // I64 literals
     public static final IntegerLiteral ZERO = new IntegerLiteral(0, 0, "0", I64.INSTANCE);
     public static final IntegerLiteral ONE = new IntegerLiteral(0, 0, "1", I64.INSTANCE);
+    public static final IntegerLiteral TWO = new IntegerLiteral(0, 0, "2", I64.INSTANCE);
     public static final IntegerLiteral M_ONE = new IntegerLiteral(0, 0, "-1", I64.INSTANCE);
 
     public IntegerLiteral(int line, int column, long value) {

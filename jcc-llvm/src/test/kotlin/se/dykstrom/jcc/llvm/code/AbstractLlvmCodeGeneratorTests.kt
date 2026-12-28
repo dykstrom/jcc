@@ -22,10 +22,10 @@ import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.common.ast.AssignStatement
 import se.dykstrom.jcc.common.ast.CommentStatement
 import se.dykstrom.jcc.common.ast.GotoStatement
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.ast.LabelledStatement
 import se.dykstrom.jcc.common.symbols.SymbolTable
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I64_J
-import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_1
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_J
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.assertContainsInOrder
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.generate
@@ -39,7 +39,7 @@ class AbstractLlvmCodeGeneratorTests {
     fun shouldStartNewBlockForStatementAfterJump() {
         symbolTable.addGlobal(IDENT_I64_J, "0")
 
-        val result = generate(codeGenerator, GotoStatement("out"), AssignStatement(INE_I64_J, IL_1), LABELLED_OUT)
+        val result = generate(codeGenerator, GotoStatement("out"), AssignStatement(INE_I64_J, ONE), LABELLED_OUT)
 
         assertContainsInOrder(result, listOf(
             "br label %.out",

@@ -80,6 +80,8 @@ stmt
    | gotoStmt
    | ifStmt
    | lineInputStmt
+   | lsetStmt
+   | midStmt
    | nextStmt
    | onGosubStmt
    | onGotoStmt
@@ -87,6 +89,7 @@ stmt
    | printStmt
    | randomizeStmt
    | returnStmt
+   | rsetStmt
    | sleepStmt
    | swapStmt
    | systemStmt
@@ -134,6 +137,8 @@ reservedWord
    | IMP
    | INPUT
    | LINE
+   | LSET
+   | MID
    | MOD
    | NEXT
    | NOT
@@ -143,6 +148,7 @@ reservedWord
    | PRINT
    | RANDOMIZE
    | RETURN
+   | RSET
    | SLEEP
    | STEP
    | SWAP
@@ -225,10 +231,12 @@ subscriptBounds
 /*
  * Any identifier is accepted as a type name here, and the name is resolved during semantic
  * analysis. That way an unknown type name is named in the error message, and the type names
- * DOUBLE, INTEGER, LONG, SINGLE and STRING are not reserved words.
+ * DOUBLE, INTEGER, LONG, SINGLE and STRING are not reserved words. For the same reason, a length
+ * is accepted after any type name, although only STRING can have one, and the length is any
+ * expression, although only an integer literal and the name of a constant are valid.
  */
 typeName
-   : ident
+   : ident (STAR addSubExpr)?
    ;
 
 subscriptDecl
@@ -320,6 +328,14 @@ endIf
    : labelOrNumberDef? END IF
    ;
 
+lsetStmt
+   : LSET identExpr EQ expr
+   ;
+
+midStmt
+   : MID LPAREN identExpr COMMA expr (COMMA expr)? RPAREN EQ expr
+   ;
+
 nextStmt
    : NEXT (ident (COMMA ident)*)?
    ;
@@ -376,6 +392,10 @@ randomizeStmt
 
 returnStmt
    : RETURN
+   ;
+
+rsetStmt
+   : RSET identExpr EQ expr
    ;
 
 sleepStmt
@@ -525,8 +545,13 @@ literal
    | integer
    ;
 
+/*
+ * MID is accepted here because mid$ is a function as well as a statement. It is not an alternative
+ * of ident, because the statement 'MID$(s$, 2, 1) = "x"' would then also match an assignment to an
+ * element of an array named mid$.
+ */
 functionCall
-   : ident LPAREN (expr (COMMA expr)*)? RPAREN
+   : (ident | MID) LPAREN (expr (COMMA expr)*)? RPAREN
    ;
 
 identExpr
@@ -759,6 +784,14 @@ LOOP
    : 'LOOP' | 'Loop' | 'loop'
    ;
 
+LSET
+   : 'LSET' | 'Lset' | 'lset'
+   ;
+
+MID
+   : 'MID$' | 'Mid$' | 'mid$'
+   ;
+
 MOD
    : 'MOD' | 'Mod' | 'mod'
    ;
@@ -813,6 +846,10 @@ RESTORE
 
 RETURN
    : 'RETURN' | 'Return' | 'return'
+   ;
+
+RSET
+   : 'RSET' | 'Rset' | 'rset'
    ;
 
 SELECT

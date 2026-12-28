@@ -28,7 +28,6 @@ import se.dykstrom.jcc.col.ColTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.col.ColTests.Companion.IL_17
 import se.dykstrom.jcc.col.ColTests.Companion.IL_5
 import se.dykstrom.jcc.col.ColTests.Companion.IL_5_I128
-import se.dykstrom.jcc.col.ColTests.Companion.IL_M_1
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_I64
 import se.dykstrom.jcc.common.ast.CastToFloatExpression
 import se.dykstrom.jcc.common.ast.CastToIntExpression
@@ -36,6 +35,7 @@ import se.dykstrom.jcc.common.ast.Declaration
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
 import se.dykstrom.jcc.common.ast.IdentifierDerefExpression
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
 import se.dykstrom.jcc.common.functions.ReferenceFunction
 import se.dykstrom.jcc.common.functions.UserDefinedFunction
 import se.dykstrom.jcc.common.types.F32
@@ -168,7 +168,7 @@ internal class ColCodeGeneratorUserFunctionTests : AbstractColCodeGeneratorTests
         val fds = FunctionDefinitionStatement(0, 0, identifier, declarations, IL_17)
         val udf = UserDefinedFunction("foo", listOf("x"), listOf(I64.INSTANCE), I64.INSTANCE)
 
-        val fce = FunctionCallExpression(0, 0, identifier, listOf(IL_M_1), udf)
+        val fce = FunctionCallExpression(0, 0, identifier, listOf(M_ONE), udf)
         val ps = funCall(BF_PRINTLN_I64, fce)
 
         // When
@@ -189,7 +189,7 @@ internal class ColCodeGeneratorUserFunctionTests : AbstractColCodeGeneratorTests
         val fds = FunctionDefinitionStatement(0, 0, identifier, declarations, IL_17)
         val udf = UserDefinedFunction("foo", listOf("x", "y"), listOf(I128.INSTANCE, I64.INSTANCE), I64.INSTANCE)
 
-        val fce = FunctionCallExpression(0, 0, identifier, listOf(IL_5_I128, IL_M_1), udf)
+        val fce = FunctionCallExpression(0, 0, identifier, listOf(IL_5_I128, M_ONE), udf)
         val ps = funCall(BF_PRINTLN_I64, fce)
 
         // When
@@ -393,8 +393,8 @@ internal class ColCodeGeneratorUserFunctionTests : AbstractColCodeGeneratorTests
         val udf2 = UserDefinedFunction("foo", listOf("a", "b"), listOf(I64.INSTANCE, F64.INSTANCE), I64.INSTANCE)
 
         // Call functions
-        val ps1 = funCall(BF_PRINTLN_I64, FunctionCallExpression(identifier1, listOf(IL_M_1), udf1))
-        val ps2 = funCall(BF_PRINTLN_I64, FunctionCallExpression(identifier2, listOf(IL_M_1, FL_2_0), udf2))
+        val ps1 = funCall(BF_PRINTLN_I64, FunctionCallExpression(identifier1, listOf(M_ONE), udf1))
+        val ps2 = funCall(BF_PRINTLN_I64, FunctionCallExpression(identifier2, listOf(M_ONE, FL_2_0), udf2))
 
         // When
         val result = assembleProgram(cg, listOf(fds1, fds2, ps1, ps2))

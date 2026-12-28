@@ -29,7 +29,6 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_STR_TO_STR
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_TO_F32
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_TO_STR
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_STR_X
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.SL_A
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_ABS_I64
@@ -37,6 +36,7 @@ import se.dykstrom.jcc.common.ast.CastToFloatExpression
 import se.dykstrom.jcc.common.ast.Declaration
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.ast.VariableDeclarationStatement
 import se.dykstrom.jcc.common.error.Warning.UNDEFINED_VARIABLE
 import se.dykstrom.jcc.common.symbols.Scope
@@ -61,7 +61,7 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
         // Given
         val ident = Identifier("FNbar", FUN_TO_F32)
         // The integer body is promoted to the function's single return type (issue #52)
-        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
+        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, ONE, F32.INSTANCE))
         val expectedStatements = listOf(fds)
 
         // When
@@ -91,7 +91,7 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
         val ident = Identifier("FNfoo", FUN_F32_TO_F32)
         val args = listOf(Declaration(0, 0, "f", F32.INSTANCE))
         // The integer body is promoted to the function's single return type (issue #52)
-        val fds = FunctionDefinitionStatement(0, 0, ident, args, CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
+        val fds = FunctionDefinitionStatement(0, 0, ident, args, CastToFloatExpression(0, 0, ONE, F32.INSTANCE))
         val expectedStatements = listOf(fds)
 
         // When
@@ -166,7 +166,7 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
         // Given
         val ident = Identifier("FNbar", FUN_TO_F32)
         // The integer body is promoted to the function's single return type (issue #52)
-        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
+        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), CastToFloatExpression(0, 0, ONE, F32.INSTANCE))
         val fce = FunctionCallExpression(0, 0, ident, listOf())
         // PRINT widens the single result to double
         val ps = PrintStatement(0, 0, listOf(CastToFloatExpression(0, 0, fce, F64.INSTANCE)))
@@ -187,7 +187,7 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
         // Given
         val identBar = Identifier("FNbar", FUN_TO_F32)
         // The integer body is promoted to FNbar's single return type (issue #52)
-        val fdsBar = FunctionDefinitionStatement(0, 0, identBar, listOf(), CastToFloatExpression(0, 0, IL_1, F32.INSTANCE))
+        val fdsBar = FunctionDefinitionStatement(0, 0, identBar, listOf(), CastToFloatExpression(0, 0, ONE, F32.INSTANCE))
         val fce = FunctionCallExpression(0, 0, identBar, listOf())
         val identFoo = Identifier("FNfoo", FUN_TO_F32)
         // FNbar() already returns single, so FNfoo's body needs no cast
@@ -268,6 +268,14 @@ class BasicSemanticsParserUserFunctionTests : AbstractBasicSemanticsParserTests(
     @Test
     fun argumentsCannotHaveSameNames() {
         parseAndExpectException("DEF FNbar(x AS DOUBLE, x AS INTEGER) = 1.0", "parameter 'x' is already defined")
+    }
+
+    @Test
+    fun argumentsCannotBeFixedLengthStrings() {
+        parseAndExpectOneException(
+            "DEF FNbar$(x AS STRING * 5) = x + \"y\"",
+            "parameter 'x' cannot be a fixed-length string; use 'AS STRING'"
+        )
     }
 
     // Calls to FN functions that are not defined (issue #114):

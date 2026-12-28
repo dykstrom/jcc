@@ -18,7 +18,6 @@
 package se.dykstrom.jcc.col.compiler
 
 import org.junit.jupiter.api.Test
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
 import se.dykstrom.jcc.col.ColTests.Companion.IDE_UNK_A
 import se.dykstrom.jcc.col.ColTests.Companion.IDE_UNK_B
 import se.dykstrom.jcc.col.ColTests.Companion.NT_BOOL
@@ -27,6 +26,7 @@ import se.dykstrom.jcc.col.ColTests.Companion.NT_I64
 import se.dykstrom.jcc.col.ColTests.Companion.verify
 import se.dykstrom.jcc.common.ast.AddExpression
 import se.dykstrom.jcc.common.ast.Declaration
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
@@ -74,7 +74,7 @@ class ColSyntaxParserUserFunctionTests : AbstractColSyntaxParserTests() {
         )
         // We do not yet know the argument and return types of the called function
         val calledIdentifier = Identifier("bar_1", Fun.from(listOf(null), null))
-        val expression = FunctionCallExpression(0, 0, calledIdentifier, listOf(FL_1_0))
+        val expression = FunctionCallExpression(0, 0, calledIdentifier, listOf(FL_F64_1_0))
         val statement = FunctionDefinitionStatement(0, 0, definedIdentifier, declarations, expression)
 
         // When

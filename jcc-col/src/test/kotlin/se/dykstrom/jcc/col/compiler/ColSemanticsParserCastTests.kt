@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.col.compiler.ColSymbols.*
 import se.dykstrom.jcc.col.ColTests.Companion.CAST_1_0_F32
 import se.dykstrom.jcc.col.ColTests.Companion.CAST_1_I32
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
 import se.dykstrom.jcc.col.ColTests.Companion.verify
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I64
@@ -45,8 +45,8 @@ class ColSemanticsParserCastTests : AbstractColSemanticsParserTests() {
         verify(parse("call println(1i128 > 0)"), funCall(BF_PRINTLN_BOOL, GreaterExpression(ONE_I128, CastToIntExpression(ZERO, I128.INSTANCE))))
         
         // F32 -> F64
-        verify(parse("call println(f32(1.0) + 1.0)"), funCall(BF_PRINTLN_F64, AddExpression(CastToFloatExpression(CAST_1_0_F32, F64.INSTANCE), FL_1_0)))
-        verify(parse("call println(f32(1.0) > 1.0)"), funCall(BF_PRINTLN_BOOL, GreaterExpression(CastToFloatExpression(CAST_1_0_F32, F64.INSTANCE), FL_1_0)))
+        verify(parse("call println(f32(1.0) + 1.0)"), funCall(BF_PRINTLN_F64, AddExpression(CastToFloatExpression(CAST_1_0_F32, F64.INSTANCE), FL_F64_1_0)))
+        verify(parse("call println(f32(1.0) > 1.0)"), funCall(BF_PRINTLN_BOOL, GreaterExpression(CastToFloatExpression(CAST_1_0_F32, F64.INSTANCE), FL_F64_1_0)))
     }
 
     @Test
@@ -55,7 +55,7 @@ class ColSemanticsParserCastTests : AbstractColSemanticsParserTests() {
         // ordinary call to the same-type overload, and ColFunctions inlines it away to the
         // argument itself. Writing one is how a programmer pins a type without knowing whether a
         // conversion is actually needed, so rejecting it would be gratuitous.
-        verify(parse("call println(f64(1.0))"), funCall(BF_PRINTLN_F64, funCallExpr(BF_F64_F64, FL_1_0)))
+        verify(parse("call println(f64(1.0))"), funCall(BF_PRINTLN_F64, funCallExpr(BF_F64_F64, FL_F64_1_0)))
         verify(parse("call println(i64(0))"), funCall(BF_PRINTLN_I64, funCallExpr(BF_I64_I64, ZERO)))
         verify(parse("call println(f32(f32(1.0)))"), funCall(BF_PRINTLN_F32, funCallExpr(BF_F32_F32, CAST_1_0_F32)))
         verify(parse("call println(i32(i32(1)))"), funCall(BF_PRINTLN_I32, funCallExpr(BF_I32_I32, CAST_1_I32)))
@@ -63,7 +63,7 @@ class ColSemanticsParserCastTests : AbstractColSemanticsParserTests() {
 
     @Test
     fun shouldResolveCastBetweenEachPairOfNumericTypes() {
-        val sources = listOf("i32(1)" to CAST_1_I32, "0" to ZERO, "1i128" to ONE_I128, "f32(1.0)" to CAST_1_0_F32, "1.0" to FL_1_0)
+        val sources = listOf("i32(1)" to CAST_1_I32, "0" to ZERO, "1i128" to ONE_I128, "f32(1.0)" to CAST_1_0_F32, "1.0" to FL_F64_1_0)
         val casts = mapOf(
             "i32" to listOf(BF_I32_I32, BF_I32_I64, BF_I32_I128, BF_I32_F32, BF_I32_F64),
             "i64" to listOf(BF_I64_I32, BF_I64_I64, BF_I64_I128, BF_I64_F32, BF_I64_F64),

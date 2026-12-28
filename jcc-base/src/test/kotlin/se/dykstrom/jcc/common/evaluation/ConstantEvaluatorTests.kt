@@ -20,39 +20,29 @@ package se.dykstrom.jcc.common.evaluation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_1_0
-import se.dykstrom.jcc.common.BaseTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.common.BaseTests.Companion.IDENT_I64_A
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_0
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_1
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_2
+import se.dykstrom.jcc.common.BaseTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_3
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_5
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_M1
 import se.dykstrom.jcc.common.BaseTests.Companion.SL_A
 import se.dykstrom.jcc.common.BaseTests.Companion.SL_B
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
+import se.dykstrom.jcc.common.ast.IntegerLiteral
+import se.dykstrom.jcc.common.ast.IntegerLiteral.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
 import se.dykstrom.jcc.common.error.InvalidValueException
 import se.dykstrom.jcc.common.error.NonConstantException
 import se.dykstrom.jcc.common.evaluation.ConstantEvaluator.CallEvaluator
+import se.dykstrom.jcc.common.evaluation.ConstantEvaluatorTests.Companion.DOUBLE
 import se.dykstrom.jcc.common.functions.ExternalFunction
 import se.dykstrom.jcc.common.functions.Function
 import se.dykstrom.jcc.common.functions.LibraryFunction
 import se.dykstrom.jcc.common.symbols.SymbolTable
-import se.dykstrom.jcc.common.types.F64
-import se.dykstrom.jcc.common.types.Fun
-import se.dykstrom.jcc.common.types.F32
-import se.dykstrom.jcc.common.types.I128
-import se.dykstrom.jcc.common.types.I32
-import se.dykstrom.jcc.common.types.I64
-import se.dykstrom.jcc.common.types.Identifier
+import se.dykstrom.jcc.common.types.*
 import java.math.RoundingMode
-import java.math.RoundingMode.CEILING
-import java.math.RoundingMode.DOWN
-import java.math.RoundingMode.FLOOR
-import java.math.RoundingMode.HALF_EVEN
-import java.math.RoundingMode.HALF_UP
-import java.util.Optional
+import java.math.RoundingMode.*
+import java.util.*
 
 class ConstantEvaluatorTests {
 
@@ -65,30 +55,30 @@ class ConstantEvaluatorTests {
     @Test
     fun shouldEvaluateConstantReference() {
         symbols.addConstant(IDENT_I64_A, "3")
-        assertEquals(Optional.of(IntegerLiteral(0, 0, "5", I64.INSTANCE)), evaluate(AddExpression(IDE_I64_A, IL_2)))
+        assertEquals(Optional.of(IntegerLiteral(0, 0, "5", I64.INSTANCE)), evaluate(AddExpression(IDE_I64_A, TWO)))
     }
 
     @Test
     fun shouldNotEvaluateVariableReference() {
         symbols.addVariable(IDENT_I64_A)
-        assertThrows<NonConstantException> { evaluate(AddExpression(IDE_I64_A, IL_2)) }
+        assertThrows<NonConstantException> { evaluate(AddExpression(IDE_I64_A, TWO)) }
     }
 
     @Test
     fun shouldNotEvaluateConstantWithoutValue() {
         // A constant whose initializer failed, which has already been reported
         symbols.addConstant(IDENT_I64_A, null)
-        assertEquals(Optional.empty<LiteralExpression>(), evaluate(AddExpression(IDE_I64_A, IL_2)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluate(AddExpression(IDE_I64_A, TWO)))
     }
 
     @Test
     fun shouldNotEvaluateDivisionByZero() {
-        assertThrows<InvalidValueException> { evaluate(IDivExpression(IL_1, IL_0)) }
+        assertThrows<InvalidValueException> { evaluate(IDivExpression(ONE, ZERO)) }
     }
 
     @Test
     fun shouldIgnoreDivisionByZeroInBranchNotTaken() {
-        val expression = IfExpression(BooleanLiteral.TRUE, IL_5, IDivExpression(IL_1, IL_0))
+        val expression = IfExpression(BooleanLiteral.TRUE, IL_5, IDivExpression(ONE, ZERO))
         assertEquals(Optional.of(IL_5), evaluate(expression))
     }
 
@@ -97,8 +87,8 @@ class ConstantEvaluatorTests {
         val basicLike = ConstantEvaluator(CallEvaluator.NONE) { node, value ->
             IntegerLiteral(node.line(), node.column(), if (value) "-1" else "0", I64.INSTANCE)
         }
-        assertEquals(Optional.of(IL_M1), basicLike.evaluate(LessExpression(IL_1, IL_2), symbols))
-        assertEquals(Optional.of(IL_0), basicLike.evaluate(EqualExpression(IL_1, IL_2), symbols))
+        assertEquals(Optional.of(M_ONE), basicLike.evaluate(LessExpression(ONE, TWO), symbols))
+        assertEquals(Optional.of(ZERO), basicLike.evaluate(EqualExpression(ONE, TWO), symbols))
     }
 
     @Test
@@ -118,7 +108,7 @@ class ConstantEvaluatorTests {
 
     @Test
     fun shouldNotEvaluateUnresolvedCall() {
-        val unresolved = FunctionCallExpression(0, 0, Identifier("foo", FUN_I64_TO_I64), listOf(IL_1))
+        val unresolved = FunctionCallExpression(0, 0, Identifier("foo", FUN_I64_TO_I64), listOf(ONE))
         assertEquals(Optional.empty<LiteralExpression>(), evaluate(unresolved))
     }
 
@@ -126,7 +116,7 @@ class ConstantEvaluatorTests {
 
     @Test
     fun shouldFoldBinaryExpression() {
-        assertEquals(Optional.of(IntegerLiteral(0, 0, "3", I64.INSTANCE)), evaluator.fold(AddExpression(IL_1, IL_2)))
+        assertEquals(Optional.of(IntegerLiteral(0, 0, "3", I64.INSTANCE)), evaluator.fold(AddExpression(ONE, TWO)))
     }
 
     @Test
@@ -190,8 +180,8 @@ class ConstantEvaluatorTests {
 
     @Test
     fun shouldNotFoldOperandThatIsNotLiteral() {
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(AddExpression(IDE_I64_A, IL_2)))
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(AddExpression(AddExpression(IL_1, IL_2), IL_2)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(AddExpression(IDE_I64_A, TWO)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(AddExpression(AddExpression(ONE, TWO), TWO)))
     }
 
     @Test
@@ -203,26 +193,26 @@ class ConstantEvaluatorTests {
 
     @Test
     fun shouldNotFoldIfExpression() {
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(IfExpression(BooleanLiteral.TRUE, IL_1, IL_2)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(IfExpression(BooleanLiteral.TRUE, ONE, TWO)))
     }
 
     @Test
     fun shouldNotFoldDivisionByZero() {
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(IDivExpression(IL_1, IL_0)))
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(ModExpression(IL_1, IL_0)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(IDivExpression(ONE, ZERO)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(ModExpression(ONE, ZERO)))
     }
 
     @Test
     fun shouldNotFoldOverflowingDivision() {
         val min = IntegerLiteral(0, 0, Long.MIN_VALUE.toString(), I64.INSTANCE)
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(IDivExpression(min, IL_M1)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(IDivExpression(min, M_ONE)))
     }
 
     @Test
     fun shouldNotFoldCastOutOfRange() {
         val big = FloatLiteral(0, 0, "1.0E10", F64.INSTANCE)
         assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(CastToIntExpression(big, I32.INSTANCE)))
-        assertEquals(Optional.of(IntegerLiteral(0, 0, "1", I32.INSTANCE)), evaluator.fold(CastToIntExpression(FL_1_0, I32.INSTANCE)))
+        assertEquals(Optional.of(IntegerLiteral(0, 0, "1", I32.INSTANCE)), evaluator.fold(CastToIntExpression(FL_F64_1_0, I32.INSTANCE)))
     }
 
     @Test
@@ -246,9 +236,9 @@ class ConstantEvaluatorTests {
     @Test
     fun shouldNotFoldOperandOfWrongType() {
         assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(NegateExpression(SL_A)))
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(DivExpression(IL_1, IL_2)))
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(AndExpression(FL_1_0, FL_1_0)))
-        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(LessExpression(SL_A, IL_1)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(DivExpression(ONE, TWO)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(AndExpression(FL_F64_1_0, FL_F64_1_0)))
+        assertEquals(Optional.empty<LiteralExpression>(), evaluator.fold(LessExpression(SL_A, ONE)))
     }
 
     @Test

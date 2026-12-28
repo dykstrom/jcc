@@ -46,6 +46,7 @@ public enum LlvmOperator {
     PHI, // Phi function
     PTRTOINT, //Convert pointer to integer
     RET, // Return from function
+    SELECT, // Select one of two values
     SEXT, // Sign-extend
     SDIV, // Signed division
     SHL, // Shift left

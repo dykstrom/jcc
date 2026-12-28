@@ -18,10 +18,12 @@
 package se.dykstrom.jcc.basic.code.statement;
 
 import se.dykstrom.jcc.basic.ast.statement.LineInputStatement;
+import se.dykstrom.jcc.basic.code.FixedStrings;
 import se.dykstrom.jcc.common.ast.StringLiteral;
 import se.dykstrom.jcc.llvm.code.Line;
 import se.dykstrom.jcc.common.symbols.Scope;
 import se.dykstrom.jcc.common.symbols.SymbolTable;
+import se.dykstrom.jcc.common.types.FixedStr;
 import se.dykstrom.jcc.common.types.Identifier;
 import se.dykstrom.jcc.common.types.Ptr;
 import se.dykstrom.jcc.common.types.Str;
@@ -63,13 +65,17 @@ public record LineInputCodeGenerator(LlvmCodeGenerator cg, GcCodeGenerator gc, S
 
         // read_line returns a freshly malloc'd string; hand it to the collector. No synthetic
         // slot is needed because it is stored immediately into the destination variable, which
-        // is itself a registered root.
+        // is itself a registered root, or copied into the buffer of a fixed-length string.
         final var opRegistered = gc.register(opResult, lines, symbolTable);
 
         // Assign result to identifier
-        final var opDestination = new TempOperand(symbolTable.mapName(identifier), identifier.type());
-        // Store new value
-        lines.add(new StoreOperation(opRegistered, opDestination));
+        if (identifier.type() instanceof FixedStr fixedStr) {
+            final var opBuffer = FixedStrings.bufferAddress(cg, statement.identifierExpression(), lines, symbolTable);
+            lines.add(FixedStrings.write(opBuffer, fixedStr, opRegistered));
+        } else {
+            final var opDestination = new TempOperand(symbolTable.mapName(identifier), identifier.type());
+            lines.add(new StoreOperation(opRegistered, opDestination));
+        }
 
         // No newline is printed after reading input. When stdin is an interactive
         // terminal the newline is already echoed by the terminal, so emitting one

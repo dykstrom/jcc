@@ -19,7 +19,9 @@ package se.dykstrom.jcc.basic.compiler;
 
 import se.dykstrom.jcc.basic.ast.statement.AbstractOnJumpStatement;
 import se.dykstrom.jcc.basic.ast.statement.GosubStatement;
+import se.dykstrom.jcc.basic.ast.statement.JustifyStatement;
 import se.dykstrom.jcc.basic.ast.statement.LineInputStatement;
+import se.dykstrom.jcc.basic.ast.statement.MidStatement;
 import se.dykstrom.jcc.basic.ast.statement.OnGosubStatement;
 import se.dykstrom.jcc.basic.ast.statement.OnGotoStatement;
 import se.dykstrom.jcc.basic.ast.statement.OptionBaseStatement;
@@ -27,9 +29,11 @@ import se.dykstrom.jcc.basic.ast.statement.PrintStatement;
 import se.dykstrom.jcc.basic.ast.statement.RandomizeStatement;
 import se.dykstrom.jcc.basic.ast.statement.SleepStatement;
 import se.dykstrom.jcc.basic.ast.statement.SwapStatement;
+import se.dykstrom.jcc.basic.ast.expression.CastToStrExpression;
 import se.dykstrom.jcc.basic.ast.expression.EqvExpression;
 import se.dykstrom.jcc.basic.ast.expression.ImpExpression;
 import se.dykstrom.jcc.basic.type.BasicTypeManager;
+import se.dykstrom.jcc.basic.type.SizedNamedType;
 import se.dykstrom.jcc.common.ast.AbstractJumpStatement;
 import se.dykstrom.jcc.common.ast.AddExpression;
 import se.dykstrom.jcc.common.ast.AndExpression;
@@ -100,6 +104,7 @@ import se.dykstrom.jcc.common.symbols.SymbolTable;
 import se.dykstrom.jcc.common.types.Arr;
 import se.dykstrom.jcc.common.types.F32;
 import se.dykstrom.jcc.common.types.F64;
+import se.dykstrom.jcc.common.types.FixedStr;
 import se.dykstrom.jcc.common.types.Fun;
 import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.I64;
@@ -127,6 +132,8 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import static java.util.Map.entry;
+import static se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_LEFT_STR_I64;
+import static se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_LEN_STR;
 import static se.dykstrom.jcc.common.error.Warning.FLOAT_CONVERSION;
 import static se.dykstrom.jcc.common.error.Warning.FOR_COUNTER_CHANGE;
 import static se.dykstrom.jcc.common.error.Warning.INTEGER_CONVERSION;
@@ -162,6 +169,12 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
 
     /** Inclusive upper bound given to each dimension of an implicitly defined array, as in QuickBASIC. */
     private static final long IMPLICIT_ARRAY_UPPER_BOUND = 10;
+
+    /**
+     * The largest INTEGER in QuickBASIC, where it is 16-bit. It limits the length of a fixed-length
+     * string, and the start and length in a MID$ statement.
+     */
+    public static final int QB_MAX_INTEGER = 32767;
 
     /** Evaluates constant expressions. A BASIC comparison gives -1 for true and 0 for false. */
     private static final ConstantEvaluator EVALUATOR = new ConstantEvaluator(CallEvaluator.NONE, ConstantEvaluator::integerBoolean);
@@ -211,6 +224,9 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     /** Names the syntax visitor has already rejected, which are not warned about again. */
     private final Set<String> rejectedNames = new HashSet<>();
 
+    /** Names of the constants whose value could not be evaluated, which has already been reported. */
+    private final Set<String> failedConstants = new HashSet<>();
+
     /** Option base for arrays; null if not set. */
     private OptionBaseStatement optionBase;
 
@@ -229,9 +245,11 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         statementParsers.put(GosubStatement.class, s -> jumpStatement((GosubStatement) s));
         statementParsers.put(GotoStatement.class, s -> jumpStatement((GotoStatement) s));
         statementParsers.put(IfStatement.class, s -> ifStatement((IfStatement) s));
+        statementParsers.put(JustifyStatement.class, s -> justifyStatement((JustifyStatement) s));
         statementParsers.put(LabelledStatement.class, s -> labelledStatement((LabelledStatement) s));
         statementParsers.put(LineInputStatement.class, s -> lineInputStatement((LineInputStatement) s));
         statementParsers.put(LoopExitStatement.class, s -> loopExitStatement((LoopExitStatement) s));
+        statementParsers.put(MidStatement.class, s -> midStatement((MidStatement) s));
         statementParsers.put(OnGosubStatement.class, s -> onJumpStatement((OnGosubStatement) s, "on-gosub"));
         statementParsers.put(OnGotoStatement.class, s -> onJumpStatement((OnGotoStatement) s, "on-goto"));
         statementParsers.put(OptionBaseStatement.class, s -> optionBaseStatement((OptionBaseStatement) s));
@@ -248,6 +266,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         // Only arrays defined by this call may be declared in the program it returns
         implicitArrays.clear();
         rejectedNames.clear();
+        failedConstants.clear();
         errorListener.getErrors().stream()
                 .map(CompilationError::exception)
                 .filter(InvalidNameException.class::isInstance)
@@ -330,9 +349,12 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             checkConversion(rhsExpression, rhsType, lhsType);
         }
 
-        // Make any implicit numeric conversion to the variable type explicit (issue #52)
+        // Make any implicit conversion to the variable type explicit: a cast of a number (issue #52),
+        // or a copy of a fixed-length string
         if (types.isAssignableFrom(lhsType, rhsType)) {
-            return makeCastExplicit(rhsExpression, rhsType, lhsType);
+            final var converted = makeCastExplicit(rhsExpression, rhsType, lhsType);
+            // Writing to a fixed-length string copies the value anyway
+            return (lhsType instanceof FixedStr) ? converted : copyFixedString(converted);
         }
         return rhsExpression;
     }
@@ -372,10 +394,10 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
 
             // Add constant to symbol table
             final var value = evaluateConstant(statement, name, expression);
-            value.ifPresent(literal -> {
+            value.ifPresentOrElse(literal -> {
                 symbols.addConstant(new Identifier(name, type), literal.getValue());
                 declareUsage(name, declaration);
-            });
+            }, () -> failedConstants.add(name));
             // Return updated declaration with correct type and value
             return new DeclarationAssignment(declaration.line(), declaration.column(), name, type, value.orElse(IntegerLiteral.ZERO));
         })
@@ -462,15 +484,99 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
      * checks that follow have a type to work with.
      */
     private Declaration resolveDeclaredType(final Declaration declaration) {
-        if (declaration.type() instanceof Arr array && array.getElementType() instanceof NamedType namedType) {
-            final var elementType = resolveTypeName(declaration, namedType);
+        if (declaration.type() instanceof Arr array && isUnresolved(array.getElementType())) {
+            final var elementType = resolveType(declaration, array.getElementType());
             final var arrayDeclaration = (ArrayDeclaration) declaration;
             return new ArrayDeclaration(declaration.line(), declaration.column(), declaration.name(),
                     Arr.from(array.getDimensions(), elementType), arrayDeclaration.getSubscripts());
-        } else if (declaration.type() instanceof NamedType namedType) {
-            return declaration.withType(resolveTypeName(declaration, namedType));
+        } else if (isUnresolved(declaration.type())) {
+            return declaration.withType(resolveType(declaration, declaration.type()));
         }
         return declaration;
+    }
+
+    private static boolean isUnresolved(final Type type) {
+        return type instanceof NamedType || type instanceof SizedNamedType;
+    }
+
+    private Type resolveType(final Declaration declaration, final Type type) {
+        return switch (type) {
+            case SizedNamedType sizedNamedType -> resolveSizedType(declaration, sizedNamedType);
+            case NamedType namedType -> resolveTypeName(declaration, namedType);
+            default -> type;
+        };
+    }
+
+    /**
+     * Returns the fixed-length string type that a type name with a length stands for. An invalid
+     * length is reported here, and the declaration carries on with the type without a length.
+     */
+    private Type resolveSizedType(final Declaration declaration, final SizedNamedType sizedNamedType) {
+        final var typeName = sizedNamedType.namedType().name();
+        final var type = resolveTypeName(declaration, sizedNamedType.namedType());
+        if (types.getTypeFromName(typeName.toLowerCase(Locale.ROOT)).isEmpty()) {
+            // The unknown type name has been reported
+            return type;
+        }
+        final var length = sizedNamedType.length();
+        if (!(type instanceof Str)) {
+            final var msg = "type '" + typeName + "' cannot have a length; only STRING can";
+            reportError(length, msg, new InvalidTypeException(msg, type));
+            return type;
+        }
+        return stringLength(length).map(value -> (Type) FixedStr.from(value)).orElse(type);
+    }
+
+    /**
+     * Returns the value of the length of a fixed-length string, or an empty optional if it is not
+     * valid. Reports an error unless the length is a constant that has already been reported.
+     */
+    private Optional<Integer> stringLength(final Expression length) {
+        if (!(length instanceof LiteralExpression || length instanceof IdentifierDerefExpression)) {
+            final var msg = "string length cannot be an expression; use an integer literal or a constant";
+            reportError(length, msg, new InvalidValueException(msg, length.toString()));
+            return Optional.empty();
+        }
+        if (length instanceof IdentifierDerefExpression ide) {
+            final var name = ide.getIdentifier().name();
+            if (failedConstants.contains(name)) {
+                return Optional.empty();
+            }
+            usageTracker.use(name);
+        }
+        final var value = constantStringLength(length);
+        if (value.isEmpty()) {
+            final var msg = "string length must be an integer constant between 1 and " + QB_MAX_INTEGER;
+            reportError(length, msg, new InvalidValueException(msg, length.toString()));
+        }
+        return value;
+    }
+
+    private Optional<Integer> constantStringLength(final Expression length) {
+        if (length instanceof IdentifierDerefExpression ide && !isConstant(ide.getIdentifier().name())) {
+            return Optional.empty();
+        }
+        return EVALUATOR.evaluate(length, symbols)
+                .filter(IntegerLiteral.class::isInstance)
+                .map(value -> ((IntegerLiteral) value).asBigInteger())
+                .filter(value -> value.signum() > 0 && value.compareTo(BigInteger.valueOf(QB_MAX_INTEGER)) <= 0)
+                .map(BigInteger::intValue);
+    }
+
+    private boolean isConstant(final String name) {
+        return symbols.contains(name) && symbols.isConstant(name);
+    }
+
+    /**
+     * Returns the variable-length string type if {@code type} is a fixed-length string type, which
+     * is reported with {@code msg}. Returns any other type unchanged.
+     */
+    private Type withoutLength(final Type type, final Declaration declaration, final String msg) {
+        if (type instanceof FixedStr) {
+            reportError(declaration, msg, new InvalidTypeException(msg, type));
+            return Str.INSTANCE;
+        }
+        return type;
     }
 
     /**
@@ -564,7 +670,11 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
     private Statement functionDefinitionStatement(final FunctionDefinitionStatement statement) {
         return withLocalSymbolTable(() -> {
             final var functionName = statement.identifier().name();
-            final var declarations = statement.declarations().stream().map(this::resolveDeclaredType).toList();
+            final var declarations = statement.declarations().stream()
+                    .map(this::resolveDeclaredType)
+                    .map(d -> d.withType(withoutLength(d.type(), d,
+                            "parameter '" + d.name() + "' cannot be a fixed-length string; use 'AS STRING'")))
+                    .toList();
 
             // Save current tracking state for unused variable checks
             usageTracker.save();
@@ -601,9 +711,10 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
                 checkConversion(expression, expressionType, returnType);
             }
 
-            // Make any implicit numeric conversion to the return type explicit (issue #52)
+            // Make any implicit conversion to the return type explicit: a cast of a number (issue #52),
+            // or a copy of a fixed-length string
             if (types.isAssignableFrom(returnType, expressionType)) {
-                expression = makeCastExplicit(expression, expressionType, returnType);
+                expression = copyFixedString(makeCastExplicit(expression, expressionType, returnType));
             }
 
             // Create function
@@ -662,7 +773,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
 
         Identifier identifier = statement.identifier();
         Type type = identifier.type();
-        if (!type.equals(Str.INSTANCE)) {
+        if (!(type instanceof Str || type instanceof FixedStr)) {
             String msg = "expected identifier of type " + types.getTypeName(Str.INSTANCE) + ", not " + types.getTypeName(type);
             reportError(statement.line(), statement.column(), msg, new InvalidTypeException(msg, type));
         }
@@ -781,6 +892,75 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         }
 
         return statement.withFirst(first).withSecond(second);
+    }
+
+    private JustifyStatement justifyStatement(final JustifyStatement statement) {
+        final var target = (IdentifierExpression) expression(statement.target());
+        final var value = expression(statement.value());
+        checkStringUpdate(statement, statement.keyword(), target, value);
+        return statement.withTarget(target).withValue(value);
+    }
+
+    private MidStatement midStatement(final MidStatement statement) {
+        final var target = (IdentifierExpression) expression(statement.target());
+        final var start = midArgument("start", statement.start());
+        final var length = (statement.length() == null) ? null : midArgument("length", statement.length());
+        final var value = expression(statement.value());
+        checkStringUpdate(statement, "MID$", target, value);
+        return statement.withTarget(target).withStart(start).withLength(length).withValue(value);
+    }
+
+    /**
+     * Checks the target and the value of a statement that changes a string in place. The library
+     * function copies the value, so a fixed-length string needs no copy here.
+     */
+    private void checkStringUpdate(final Statement statement,
+                                   final String keyword,
+                                   final IdentifierExpression target,
+                                   final Expression value) {
+        final var targetType = target.type();
+        final var valueType = getType(value);
+        if (target instanceof IdentifierNameExpression ine && symbols.isConstant(ine.getIdentifier().name())) {
+            checkNotConstant(statement, target, valueType);
+        } else if (Type.isKnown(targetType) && !(targetType instanceof Str || targetType instanceof FixedStr)) {
+            final var msg = "expected variable of type string in " + keyword + ", not " + types.getTypeName(targetType);
+            reportError(target, msg, new InvalidTypeException(msg, targetType));
+        }
+        if (Type.isKnown(valueType) && !(valueType instanceof Str)) {
+            final var msg = "expected value of type string in " + keyword + ", not " + types.getTypeName(valueType);
+            reportError(value, msg, new InvalidTypeException(msg, valueType));
+        }
+    }
+
+    /**
+     * Checks the start or length of a MID$ statement, and returns it converted to INTEGER. A
+     * constant that is too large is an error, as in QuickBASIC. The generated code checks any
+     * other value.
+     */
+    private Expression midArgument(final String name, final Expression expression) {
+        final var parsed = expression(expression);
+        final var type = getType(parsed);
+        if (isNonNumeric(type)) {
+            final var msg = name + " in MID$ must be numeric, not " + types.getTypeName(type);
+            reportError(parsed, msg, new InvalidTypeException(msg, type));
+            return parsed;
+        }
+        if (constantNumber(parsed).filter(value -> Math.rint(value) > QB_MAX_INTEGER).isPresent()) {
+            final var msg = name + " in MID$ must be at most " + QB_MAX_INTEGER;
+            reportError(parsed, msg, new InvalidValueException(msg, parsed.toString()));
+            return parsed;
+        }
+        checkConversion(parsed, type, I64.INSTANCE);
+        return makeCastExplicit(parsed, type, I64.INSTANCE);
+    }
+
+    /** Returns the value of {@code expression} if it is a numeric constant expression. */
+    private Optional<Double> constantNumber(final Expression expression) {
+        try {
+            return EVALUATOR.evaluate(expression, symbols).map(literal -> Double.valueOf(literal.getValue()));
+        } catch (NonConstantException | InvalidValueException _) {
+            return Optional.empty();
+        }
     }
 
     /** Checks that the variable assigned to is not a constant. */
@@ -945,7 +1125,8 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             // If the identifier is actually an array identifier
             Type arrayType = symbols.getArrayType(name);
             // Evaluate as array access expression with original arguments
-            return expression(new ArrayAccessExpression(fce.line(), fce.column(), identifier.withType(arrayType), fce.getArgs()));
+            return convertRead((IdentifierDerefExpression) expression(new ArrayAccessExpression(fce.line(), fce.column(),
+                    identifier.withType(arrayType), fce.getArgs())));
         } else if (symbols.containsFunction(name)) {
             // If the identifier is a function identifier
             try {
@@ -966,17 +1147,8 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
                     identifier = function.getIdentifier();
                 }
 
-                // For each argument, warn about a lossy conversion, and make any implicit
-                // numeric conversion to the formal parameter type explicit (issue #52)
-                final var resolvedArgs = new ArrayList<Expression>(args.size());
-                for (int i = 0; i < argTypes.size(); i++) {
-                    final var actualType = argTypes.get(i);
-                    final var formalType = function.getArgTypes().get(i);
-                    checkConversion(args.get(i), actualType, formalType);
-                    resolvedArgs.add(makeCastExplicit(args.get(i), actualType, formalType));
-                }
-
-                return fce.withIdentifier(identifier).withArgs(resolvedArgs).withFunction(function);
+                final var resolvedArgs = convertArgs(args, argTypes, function);
+                return foldLength(fce.withIdentifier(identifier).withArgs(resolvedArgs).withFunction(function));
             } catch (SemanticsException e) {
                 reportUnmatchedCall(fce, argTypes, e);
             }
@@ -1000,6 +1172,37 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
         }
 
 	    return unresolvedCall(fce);
+    }
+
+    /**
+     * Returns the arguments of a call to {@code function}, converted to its parameter types. Warns
+     * about a lossy conversion, and makes any implicit conversion explicit: a cast of a number
+     * (issue #52), or a copy of a fixed-length string passed to a user-defined function.
+     */
+    private List<Expression> convertArgs(final List<Expression> args, final List<Type> argTypes, final Function function) {
+        final var convertedArgs = new ArrayList<Expression>(args.size());
+        for (int i = 0; i < argTypes.size(); i++) {
+            final var actualType = argTypes.get(i);
+            final var formalType = function.getArgTypes().get(i);
+            checkConversion(args.get(i), actualType, formalType);
+            final var arg = makeCastExplicit(args.get(i), actualType, formalType);
+            // A user-defined function may return its argument, which may then be stored
+            convertedArgs.add((function instanceof UserDefinedFunction) ? copyFixedString(arg) : arg);
+        }
+        return convertedArgs;
+    }
+
+    /**
+     * Replaces a call to LEN with the length, if the argument is a fixed-length string. Calling
+     * strlen would give the wrong length for a string that contains a NUL.
+     */
+    private static Expression foldLength(final Expression call) {
+        if (call instanceof FunctionCallExpression fce
+                && BF_LEN_STR.equals(fce.function())
+                && fce.getArgs().getFirst() instanceof CastToStrExpression cast) {
+            return new IntegerLiteral(fce.line(), fce.column(), cast.length());
+        }
+        return call;
     }
 
     /**
@@ -1107,6 +1310,10 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
      * in the IDE.
      */
     private Expression replaceSingleIdeWithIne(final Expression expression, SymbolTable symbols) {
+        if (expression instanceof CastToStrExpression cast) {
+            final var replaced = replaceSingleIdeWithIne(cast.getExpression(), symbols);
+            return (replaced instanceof IdentifierNameExpression) ? replaced : expression;
+        }
         if (expression instanceof IdentifierDerefExpression ide) {
             final var name = ide.getIdentifier().name();
             if (symbols.containsArray(name)) {
@@ -1179,7 +1386,8 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
      * Parses an identifier dereference expression. An IDE may also turn out be a function call
      * to a function with no arguments, in which case this method will instead return a function
      * call expression. An IDE may also turn out to be a reference to an array (not to an array
-     * element), in which case this method will return an identifier name expression.
+     * element), in which case this method will return an identifier name expression. A read of a
+     * fixed-length string is explicitly converted to a string value.
      */
     private Expression identifierDerefExpression(IdentifierDerefExpression ide) {
         String name = ide.getIdentifier().name();
@@ -1192,7 +1400,7 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
             }
             // If the identifier is present in the symbol table, reuse that one
             Identifier definedIdentifier = symbols.getIdentifier(name);
-            return ide.withIdentifier(definedIdentifier);
+            return convertRead(ide.withIdentifier(definedIdentifier));
         } else if (symbols.containsArray(name)) {
             usageTracker.use(name);
             // Identifier is a reference to an array (not an array access expression),
@@ -1387,6 +1595,27 @@ public class BasicSemanticsParser extends AbstractSemanticsParser<BasicTypeManag
      */
     private static Expression makeCastExplicit(final Expression expression, final Type sourceType, final Type destType) {
         return BasicTypeManager.castTo(expression, sourceType, destType);
+    }
+
+    /**
+     * Converts a read of a fixed-length string variable or array element to a string value.
+     * Returns a read of any other type unchanged.
+     */
+    private static Expression convertRead(final IdentifierDerefExpression read) {
+        return (read.type() instanceof FixedStr) ? new CastToStrExpression(read.line(), read.column(), read) : read;
+    }
+
+    /**
+     * Returns an expression that copies the value of a fixed-length string, which would otherwise
+     * change with the variable it was read from. Returns any other expression unchanged.
+     */
+    private static Expression copyFixedString(final Expression expression) {
+        if (expression instanceof CastToStrExpression cast) {
+            final var length = new IntegerLiteral(cast.line(), cast.column(), cast.length());
+            return new FunctionCallExpression(cast.line(), cast.column(), BF_LEFT_STR_I64.getIdentifier(),
+                    List.of(cast, length), BF_LEFT_STR_I64);
+        }
+        return expression;
     }
 
     /**

@@ -40,11 +40,11 @@ import java.util.Set;
  * strategy resynchronizes on the statement terminator instead, and reports at most one error per
  * line, so one mistake produces one message.
  *
- * <p>It also replaces ANTLR's token dump in the six cases where the parser has enough context to
+ * <p>It also replaces ANTLR's token dump in the seven cases where the parser has enough context to
  * name the mistake: a block left without its terminator, a terminator with no block open for it to
  * close, END used as a variable name, a statement a programmer expected to continue onto the next
- * line, an expression that runs off the end of its line, and a string literal whose closing quote
- * is missing.
+ * line, an expression that runs off the end of its line, a string literal whose closing quote is
+ * missing, and a MID$ statement without a variable or a start position.
  *
  * @author Johan Dykstrom
  */
@@ -69,7 +69,8 @@ public class BasicErrorStrategy extends DefaultErrorStrategy {
      * keyword is a statement of its own, however badly the line before it ended.
      *
      * <p>The soft keywords are here because they are identifiers too, and so begin an expression
-     * as readily as ID does. Keep them in step with the softKeyword rule in Basic.g4.
+     * as readily as ID does. Keep them in step with the softKeyword rule in Basic.g4. MID is here
+     * because it begins a call to the mid$ function.
      */
     private static final Set<Integer> EXPRESSION_START_TOKENS = Set.of(
             BasicParser.FLOATNUMBER,
@@ -77,6 +78,7 @@ public class BasicErrorStrategy extends DefaultErrorStrategy {
             BasicParser.ID,
             BasicParser.UNDERSCORE_ID,
             BasicParser.MALFORMED_RADIXNUMBER,
+            BasicParser.MID,
             BasicParser.MINUS,
             BasicParser.NOT,
             BasicParser.NUMBER,
@@ -142,6 +144,46 @@ public class BasicErrorStrategy extends DefaultErrorStrategy {
             BasicParser.PLUS,
             BasicParser.SLASH,
             BasicParser.STAR,
+            BasicParser.XOR
+    );
+
+    /**
+     * Reserved words that start a statement, or join two operands. One of these in the place of an
+     * operand was meant as a variable name, unless an expression follows it. THEN is left out,
+     * because it more likely means that the operand in front of it is missing. The words that
+     * {@code isOutOfPlace} handles one by one are left out too.
+     */
+    private static final Set<Integer> NEVER_OPERAND_TOKENS = Set.of(
+            BasicParser.AND,
+            BasicParser.CLS,
+            BasicParser.CONST,
+            BasicParser.DEF,
+            BasicParser.DEFDBL,
+            BasicParser.DEFINT,
+            BasicParser.DEFLNG,
+            BasicParser.DEFSNG,
+            BasicParser.DEFSTR,
+            BasicParser.DIM,
+            BasicParser.END,
+            BasicParser.EQV,
+            BasicParser.GOSUB,
+            BasicParser.GOTO,
+            BasicParser.IF,
+            BasicParser.IMP,
+            BasicParser.LET,
+            BasicParser.LSET,
+            BasicParser.MOD,
+            BasicParser.ON,
+            BasicParser.OPTION,
+            BasicParser.OR,
+            BasicParser.PRINT,
+            BasicParser.RANDOMIZE,
+            BasicParser.RETURN,
+            BasicParser.RSET,
+            BasicParser.SLEEP,
+            BasicParser.SWAP,
+            BasicParser.SYSTEM,
+            BasicParser.WHILE,
             BasicParser.XOR
     );
 
@@ -232,6 +274,7 @@ public class BasicErrorStrategy extends DefaultErrorStrategy {
                 || reportOrphanTerminator(recognizer, offendingToken, e)
                 || reportBlockOpenAtEndIf(recognizer, offendingToken, e, previousReportedLine)
                 || reportReservedWordAsVariable(recognizer, offendingToken, e)
+                || reportInvalidMidStatement(recognizer, offendingToken, e)
                 || reportUnterminatedBlock(recognizer, offendingToken, e, previousReportedLine)
                 || reportExpressionRunOffLine(recognizer, offendingToken, e)
                 || swallowedAtEndOfFile(recognizer, offendingToken, previousReportedLine);
@@ -327,15 +370,20 @@ public class BasicErrorStrategy extends DefaultErrorStrategy {
      * operator, a '(' or a keyword an expression follows. EXIT, FOR and NEXT also start statements,
      * so after any other token they more likely mean a missing separator. TO or STEP followed by an expression
      * is a FOR header with a missing value, as in 'FOR i = TO 10'.
+     *
+     * <p>MID$ is found by the missing '(' after it. The other reserved words, see
+     * {@code NEVER_OPERAND_TOKENS}, are found only where an operand belongs, and only if no
+     * expression follows. 'x = 5 + AND 3' is missing an operand. A print separator does not count
+     * as such a place, since 'PRINT a; CLS' is missing a ':'.
      */
     private static Token reservedWordUsedAsVariable(final Parser recognizer, final Token offendingToken) {
+        final Token previous = tokenBefore(recognizer, offendingToken);
+        final int previousType = (previous == null) ? Token.INVALID_TYPE : previous.getType();
+        if (previousType == BasicParser.MID && offendingToken.getType() != BasicParser.LPAREN) {
+            return previous;
+        }
         if (offendingToken.getType() == BasicParser.EQ) {
-            final int index = offendingToken.getTokenIndex() - 1;
-            if (index < 0) {
-                return null;
-            }
-            final Token previous = recognizer.getInputStream().get(index);
-            return previous.getType() == BasicParser.END ? previous : null;
+            return previousType == BasicParser.END ? previous : null;
         }
         return isOutOfPlace(recognizer, offendingToken) ? offendingToken : null;
     }
@@ -351,18 +399,69 @@ public class BasicErrorStrategy extends DefaultErrorStrategy {
             // An expression after TO or STEP shows the value in front of it is missing
             case BasicParser.TO, BasicParser.STEP -> followsOperandPosition(recognizer, token)
                     && !EXPRESSION_START_TOKENS.contains(tokenAfter(recognizer.getInputStream(), token.getTokenIndex()).getType());
-            default -> false;
+            case BasicParser.MID ->
+                    tokenAfter(recognizer.getInputStream(), token.getTokenIndex()).getType() != BasicParser.LPAREN;
+            default -> NEVER_OPERAND_TOKENS.contains(token.getType()) && replacesOperand(recognizer, token);
         };
+    }
+
+    /**
+     * Returns whether the token stands where an operand belongs, with no expression after it. A
+     * MINUS after it is read as a subtraction.
+     */
+    private static boolean replacesOperand(final Parser recognizer, final Token token) {
+        final Token previous = tokenBefore(recognizer, token);
+        if (previous == null || previous.getType() == BasicParser.SEMICOLON || previous.getType() == BasicParser.COMMA) {
+            return false;
+        }
+        final int next = tokenAfter(recognizer.getInputStream(), token.getTokenIndex()).getType();
+        return followsOperandPosition(recognizer, token)
+                && (next == BasicParser.MINUS || !EXPRESSION_START_TOKENS.contains(next));
     }
 
     /** Returns whether the token comes right after a token that an operand follows. */
     private static boolean followsOperandPosition(final Parser recognizer, final Token token) {
+        final Token previous = tokenBefore(recognizer, token);
+        return previous != null
+                && (OPERATOR_TOKENS.contains(previous.getType()) || TOKENS_BEFORE_OPERAND.contains(previous.getType()));
+    }
+
+    /** Returns the token before the given one, or {@code null} if it is the first. */
+    private static Token tokenBefore(final Parser recognizer, final Token token) {
         final int index = token.getTokenIndex() - 1;
-        if (index < 0) {
+        return (index < 0) ? null : recognizer.getInputStream().get(index);
+    }
+
+    /**
+     * Reports a MID$ statement whose first argument is not a variable, or that has no start
+     * position. Returns {@code true} if it did report.
+     */
+    private boolean reportInvalidMidStatement(final Parser recognizer,
+                                              final Token offendingToken,
+                                              final RecognitionException e) {
+        if (offendingToken.getType() == BasicParser.NEWLINE || !isInMidTarget(recognizer.getContext())) {
             return false;
         }
-        final int previous = recognizer.getInputStream().get(index).getType();
-        return OPERATOR_TOKENS.contains(previous) || TOKENS_BEFORE_OPERAND.contains(previous);
+        final Token previous = tokenBefore(recognizer, offendingToken);
+        final boolean hasTarget = previous != null && previous.getType() != BasicParser.LPAREN;
+        final String message = hasTarget && offendingToken.getType() == BasicParser.RPAREN
+                ? "a MID$ statement needs a start position after the variable, as in 'MID$(a$, 1) = \"x\"'"
+                : "the first argument of a MID$ statement must be a variable";
+        beginErrorCondition(recognizer);
+        recognizer.notifyErrorListeners(offendingToken, message, e);
+        return true;
+    }
+
+    /**
+     * Returns whether the parser is in the first argument of a MID$ statement, but not in the
+     * subscript of an array element there.
+     */
+    private static boolean isInMidTarget(final RuleContext context) {
+        RuleContext current = context;
+        while (current instanceof BasicParser.IdentContext || current instanceof BasicParser.IdentExprContext) {
+            current = current.getParent();
+        }
+        return current instanceof BasicParser.MidStmtContext mid && mid.COMMA().isEmpty();
     }
 
     /**

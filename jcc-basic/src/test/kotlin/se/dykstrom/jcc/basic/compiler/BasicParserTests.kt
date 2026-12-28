@@ -160,6 +160,26 @@ class BasicParserTests : AbstractBasicParserTests() {
     }
 
     @Test
+    fun shouldParseDimStatementsWithLength() {
+        parse("dim a as string * 10")
+        parse("DIM a AS STRING*10, b AS STRING * &H10, c AS STRING * 10%")
+        parse("DIM a AS STRING * MAX, b AS INTEGER")
+        parse("DIM a(5) AS STRING * 10")
+    }
+
+    /** An invalid length is named in semantic analysis. */
+    @Test
+    fun shouldParseDimStatementsWithInvalidLength() {
+        parse("DIM a AS STRING * -1, b AS STRING * 1.5, c AS STRING * \"5\"")
+        parse("DIM a AS STRING * 2 + 3, b AS STRING * N * 2")
+    }
+
+    @Test
+    fun shouldNotParseDimStatementWithMissingLength() {
+        assertThrows<IllegalStateException> { parse("dim a as string *") }
+    }
+
+    @Test
     fun shouldParseConstStatements() {
         parse("const a = 5")
         parse("CONST FOO = 2.56")

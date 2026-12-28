@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.col.compiler.ColSymbols.BF_PRINTLN_I64
-import se.dykstrom.jcc.col.ColTests.Companion.FL_1_0
 import se.dykstrom.jcc.col.ColTests.Companion.FUN_F64_TO_I64
 import se.dykstrom.jcc.col.ColTests.Companion.FUN_SUM0
 import se.dykstrom.jcc.col.ColTests.Companion.FUN_SUM1
@@ -33,6 +32,7 @@ import se.dykstrom.jcc.col.ColTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.col.ColTests.Companion.IDE_I64_B
 import se.dykstrom.jcc.col.ColTests.Companion.verify
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.types.F64
@@ -135,7 +135,7 @@ class ColSemanticsParserUserFunctionTests : AbstractColSemanticsParserTests() {
         val fdsFoo = FunctionDefinitionStatement(0, 0, identifierFoo, declarationsFoo, ZERO)
 
         val identifierBar = Identifier("bar", Fun.from(listOf(), F64.INSTANCE))
-        val fdsBar = FunctionDefinitionStatement(0, 0, identifierBar, listOf(), FL_1_0)
+        val fdsBar = FunctionDefinitionStatement(0, 0, identifierBar, listOf(), FL_F64_1_0)
 
         val args = listOf(IdentifierDerefExpression(0, 0, identifierBar))
         val fcs = funCall(BF_PRINTLN_I64, FunctionCallExpression(0, 0, identifierFoo, args))
@@ -161,11 +161,11 @@ class ColSemanticsParserUserFunctionTests : AbstractColSemanticsParserTests() {
         val fdsFoo = FunctionDefinitionStatement(0, 0, identifierFoo, declarationsFoo, ZERO)
 
         val identifierBar0 = Identifier("bar", Fun.from(listOf(), F64.INSTANCE))
-        val fdsBar0 = FunctionDefinitionStatement(0, 0, identifierBar0, listOf(), FL_1_0)
+        val fdsBar0 = FunctionDefinitionStatement(0, 0, identifierBar0, listOf(), FL_F64_1_0)
 
         val identifierBar1 = Identifier("bar", Fun.from(listOf(I64.INSTANCE), F64.INSTANCE))
         val declarationsBar1 = listOf(Declaration(0, 0, "b", I64.INSTANCE))
-        val fdsBar1 = FunctionDefinitionStatement(0, 0, identifierBar1, declarationsBar1, FL_1_0)
+        val fdsBar1 = FunctionDefinitionStatement(0, 0, identifierBar1, declarationsBar1, FL_F64_1_0)
 
         val args = listOf(IdentifierDerefExpression(0, 0, identifierBar0))
         val fcs = funCall(BF_PRINTLN_I64, FunctionCallExpression(0, 0, identifierFoo, args))

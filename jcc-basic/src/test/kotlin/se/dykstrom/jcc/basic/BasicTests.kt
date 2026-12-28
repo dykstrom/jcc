@@ -95,7 +95,6 @@ class BasicTests {
 
         // Literals
         val FL_0_3 = FloatLiteral(0, 0, "0.3", F32.INSTANCE)
-        val FL_1_0 = FloatLiteral(0, 0, "1.0", F32.INSTANCE)
         val FL_0_5 = FloatLiteral(0, 0, "0.5", F32.INSTANCE)
         val FL_1_2 = FloatLiteral(0, 0, "1.2", F32.INSTANCE)
         val FL_2_0 = FloatLiteral(0, 0, "2.0", F32.INSTANCE)
@@ -108,16 +107,12 @@ class BasicTests {
         val FL_1_2_F64 = FloatLiteral(0, 0, "1.2", F64.INSTANCE)
         val FL_2_0_F64 = FloatLiteral(0, 0, "2.0", F64.INSTANCE)
 
-        val IL_0 = IntegerLiteral(0, 0, "0")
-        val IL_1 = IntegerLiteral(0, 0, "1")
-        val IL_2 = IntegerLiteral(0, 0, "2")
         val IL_3 = IntegerLiteral(0, 0, "3")
         val IL_4 = IntegerLiteral(0, 0, "4")
         val IL_5 = IntegerLiteral(0, 0, "5")
         val IL_10 = IntegerLiteral(0, 0, "10")
         val IL_11 = IntegerLiteral(0, 0, "11")
         val IL_255 = IntegerLiteral(0, 0, "255")
-        val IL_M1 = IntegerLiteral(0, 0, "-1")
         val IL_M3 = IntegerLiteral(0, 0, "-3")
 
         val SL_A = StringLiteral(0, 0, "A")
@@ -135,6 +130,7 @@ class BasicTests {
         val IDENT_F64_F = Identifier("f#", F64.INSTANCE)
         val IDENT_F64_G = Identifier("g#", F64.INSTANCE)
         val IDENT_F32_X = Identifier("x", F32.INSTANCE)
+        val IDENT_FIXED_F = Identifier("f", FixedStr.from(5))
         val IDENT_I64_A = Identifier("a%", I64.INSTANCE)
         val IDENT_I64_B = Identifier("b%", I64.INSTANCE)
         val IDENT_I64_H = Identifier("h%", I64.INSTANCE)
@@ -154,6 +150,7 @@ class BasicTests {
         val IDE_I64_H = IdentifierDerefExpression(0, 0, IDENT_I64_H)
         val IDE_F64_F = IdentifierDerefExpression(0, 0, IDENT_F64_F)
         val IDE_F32_X = IdentifierDerefExpression(0, 0, IDENT_F32_X)
+        val IDE_FIXED_F = IdentifierDerefExpression(0, 0, IDENT_FIXED_F)
         val IDE_STR_S = IdentifierDerefExpression(0, 0, IDENT_STR_S)
         val IDE_STR_X = IdentifierDerefExpression(0, 0, IDENT_STR_X)
 

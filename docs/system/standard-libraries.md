@@ -167,6 +167,20 @@ libjccbas 4.0.0 added the `SINGLE` (`float`) and `LONG` (`int32_t`) functions th
 `bas_rnd_f64(double)` became `bas_rnd_f32(float)`. So `rnd` and `timer` return `SINGLE`, as
 in QuickBASIC. `bas_randomize_f64` and `bas_sleep_f64` still take a `double`.
 
+## Functions that write in place in libjccbas 4.1.0
+
+libjccbas 4.1.0 added `bas_lset`, `bas_rset` and `bas_mid_set`. They return nothing and write into a
+buffer that the caller owns, unlike the other string functions, which return a new block. JCC calls
+`bas_lset(dst, len, src)` (`JF_LSET`) to write to a fixed-length string, in an assignment, `SWAP` and `LINE INPUT`. It writes exactly `len` bytes
+and no NUL, and `src` can be the same buffer as `dst`.
+
+The `LSET`, `RSET` and `MID$` statements call `bas_lset`, `bas_rset` (`JF_RSET`) and `bas_mid_set`
+(`JF_MID_SET`). `bas_mid_set(dst, dst_len, start, length, src)` stops the program with "Illegal function
+call" when `start` is less than 1 or greater than `dst_len`, or when `length` is negative. It has no upper limit of 32767, so
+`MidCodeGenerator` checks that limit. See "Statements that change a string in place" in `basic-language.md`.
+
+## Strings with a zero byte
+
 A BASIC string is a C string, so it ends at the first zero byte, and `len` calls `strlen`.
 The strings that `mki$`, `mkl$`, `mks$` and `mkd$` return hold the raw bytes of the number,
 so they often contain a zero byte. `len` and the other string functions stop at that byte,

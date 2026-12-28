@@ -9,9 +9,11 @@ developers writing `.bas` programs, tests, or examples.
 ## Keywords are case-insensitive; built-in function names are not
 
 Statement keywords parse in any case (`DIM`, `dim`, `WHILE`, `while`). Built-in
-function names must be lowercase: `str$(n)` and `ltrim$(s)` resolve, but `STR$(n)`
-fails semantic analysis with "undefined function: STR$". Every BASIC integration
-test writes built-in calls in lowercase; follow that.
+function names must be lowercase. `LEN(s$)` fails semantic analysis with "undefined
+function: LEN", but `STR$(n)` compiles without a message: numeric arguments make it
+an element of an implicit array, so it returns an empty string, and a subscript above
+10 reads outside the array. `-Wundefined-variable` warns about it. Every BASIC
+integration test writes built-in calls in lowercase; follow that.
 
 ## `PRINT` does not use QuickBASIC's number format
 
@@ -62,7 +64,8 @@ so a mixed-case `DaTa` lexes as an identifier and is not named. That is #68, not
 
 ## The type name in an `AS` clause is resolved in semantics, not in the grammar
 
-`varDecl` and `paramDecl` take `AS typeName`, and `typeName` is any `ident`. The grammar
+`varDecl` and `paramDecl` take `AS typeName`, and `typeName` is any `ident`, with an optional
+length that the subsection below describes. The grammar
 has no type tokens at all: `TYPE_DOUBLE`, `TYPE_INTEGER` and `TYPE_STRING` are gone, so
 `double`, `integer`, `long`, `single` and `string` are ordinary identifiers everywhere else, and
 any name may be written after `AS`.
@@ -96,6 +99,76 @@ Four consequences:
   `functionDefinitionStatement` then rebuilds the `Fun` type on the statement's identifier
   from them. The identifier is what code generation reads, so leaving it unresolved would
   carry a `NamedType` into the backend.
+
+### A length after the type name
+
+`typeName` takes an optional `* addSubExpr`. The grammar accepts any expression after any type
+name, so that `AS INTEGER * 5`, `AS STRING * -1` and `AS STRING * 2 + 3` can be refused by name.
+Only an integer literal and the name of a constant are valid, as in QuickBASIC. Parentheses leave no
+trace in the AST, so `AS STRING * (5)` is accepted.
+
+- **`declaredType` wraps the `NamedType` in a `SizedNamedType`**, which holds the length as an
+  expression. It is a BASIC type and not a field in `NamedType`, because COL uses `NamedType` too.
+- **`resolveSizedType` replaces it with a `FixedStr`.** `ConstantEvaluator` evaluates the length,
+  so a `CONST` works. An expression, or a value that is not an integer between 1 and 32767, is an
+  error at the length, and the variable carries on as a plain `STRING`.
+- **A constant that failed to evaluate is not in the symbol table**, so its name looks undefined.
+  `failedConstants` remembers it, so that a length using it does not give a second error.
+- **A `DEF FN` parameter cannot have a length**, as in QuickBASIC.
+
+### Reads and writes of a fixed-length string
+
+A `STRING * n` variable or array element is a global `[n+1 x i8]` buffer that is changed in place. Other strings in JCC
+never change, so the semantics parser decides where the value must be copied:
+
+- **A read is a `CastToStrExpression`**, which `convertRead` adds. Its code is the address of the buffer,
+  with no load and no copy.
+- **Only `functionCall` converts an array element**, because `a(1)` in an expression is parsed as a
+  function call. `arrayAccessExpression` must not convert it: assignment targets and `SWAP` operands
+  pass through it too, and must stay variables.
+- **A read that is stored is copied**, by `copyFixedString`, which wraps it in a call to `left$`. This
+  covers assignment to a `STRING` variable or array element, an argument of a `DEF FN` function, and
+  the result of one. The argument matters because the function may return it: without the copy,
+  `v$ = FNid$(f)` would make `v$` change with `f`. New code that stores a string must call it too.
+- **An assignment to a fixed-length string calls `bas_lset`**, from `BasicAssignCodeGenerator`. It copies
+  the value, so `convertForAssignment` adds no copy of its own.
+- **`len` is folded to the literal `n`** in `foldLength`, also at `-O0`. `strlen` would return 0 for a
+  variable that has not been assigned. The subscript in `len(a(i))` is therefore not evaluated.
+- **`replaceSingleIdeWithIne` looks inside the node**, so that `ubound(x)` finds the array when a
+  fixed-length scalar has the same name.
+- **`SWAP` copies one value in the code generator**, in `SwapCodeGenerator.swapFixed`, because its operands
+  are variables and not reads, so `copyFixedString` never sees them. It copies a fixed-length value with
+  `bas_left_str_i64` before it writes to either side. The copy also becomes the new value of a `STRING` operand.
+- **`LINE INPUT` calls `bas_lset`** with the line it read. The target is a plain name in the grammar, so it
+  cannot be an array element of any type.
+
+### Statements that change a string in place
+
+`LSET`, `RSET` and the `MID$` statement work on a `STRING` and on a `STRING * n`. `StringUpdater` generates
+the code they share. The library function changes a fixed-length buffer directly. A `STRING` never
+changes in JCC, and other variables can point to it, so the generated code copies it, changes the
+copy, and stores the copy in the target.
+
+- **The value needs no `copyFixedString`**, because the library function copies the bytes.
+- **`LSET`, `MID$` and `RSET` are reserved words**, as in QuickBASIC. `mid$` is also a function, so
+  `functionCall` accepts the token `MID` besides `ident`. Do not add `MID` to `ident` or `softKeyword`:
+  `mid$(a$, 2) = "x"` would then also parse as an assignment to an array element.
+  `BasicErrorStrategy.reportInvalidMidStatement` names a first argument that is not a variable, as in
+  `mid$(1) = "x"`, and a missing start position.
+- **`start` and `length` cannot be greater than 32767**, although JCC's `INTEGER` has 64 bits. This is
+  QuickBASIC's limit, kept because `INTEGER` is planned to become 16-bit. `BasicSemanticsParser.midArgument`
+  reports a constant above the limit. `MidCodeGenerator` replaces any other value above it with -1, which
+  `bas_mid_set` refuses, so the error text shows -1 and not the original value. The `mid$` function has no such limit.
+- **Without `length`, the length of the target is passed**, with no limit check.
+
+`BasicCompileAndRunFixedStringsIT` pins the behaviour, and its `assertExactOutput` compares whole lines:
+the shared `assertOutput` only compares the start of each line, so it does not see missing truncation.
+
+### A name with and without its type suffix
+
+A name with and without its type suffix are two variables, for `STRING * n` as for every other
+type. QuickBASIC has one variable after `DIM f AS STRING * 5`, and the other types are not measured;
+see issue [#133](https://github.com/dykstrom/jcc/issues/133).
 
 `BasicSyntaxVisitorTests` pins that the visitor leaves the name unresolved;
 `BasicSemanticsParserTypeNameTests` pins the messages and the multi-error case.
@@ -332,6 +405,12 @@ per-method lifecycle makes it fresh for each test method — but every `parse()`
 `parse()` in a method distinct names (`dim a(10)`, `dim b%(10)`, `dim c$(10)`), as the
 existing tests do.
 
+The `errorListener` field is shared in the same way, so errors add up within a method.
+`parseAndExpectOneException` fails if an earlier call in the method reported an error. Call it
+once per test method, and before any other call that expects an error. `parseAndExpectException`
+looks for its message among all errors so far, so it can pass on an error from an earlier call.
+Two calls that expect the same message prove only the first.
+
 ## A `$` in a BASIC identifier needs no escaping in a Kotlin test string
 
 Kotlin only starts a string template when `$` is followed by an identifier character or
@@ -547,7 +626,7 @@ Most reserved words are named through the `reservedWord` rule, an alternative of
 the variable the programmer meant, so the statement still reaches the AST and the rest of the
 program is analysed.
 
-`BasicErrorStrategy.reportReservedWordAsVariable` covers the three cases that rule cannot reach:
+`BasicErrorStrategy.reportReservedWordAsVariable` covers the five cases that rule cannot reach:
 
 - **`END`**, found by the `=` after it. It cannot join `reservedWord`, because making it start a
   statement changes what the parser expects at a block boundary, and that is where an unterminated
@@ -556,8 +635,8 @@ program is analysed.
   = 5` already reads `ELSE without matching IF`, which says more.
 - **A reserved word read as an operand**, such as `PRINT line`. The grammar cannot accept one:
   adding `reservedWord` to `factor` lets an unfinished expression swallow the keyword on the line
-  after it, which breaks two recovery tests. The check is deliberately narrow — `AS`, `BASE`,
-  `INPUT` and `LINE` only, each a keyword in one position and so unmistakable anywhere else. A
+  after it, which breaks two recovery tests. Only `AS`, `BASE`, `INPUT` and `LINE` are claimed
+  wherever they turn up, because each is a keyword in one position and so unmistakable anywhere else. A
   wider set would claim `PRINT "a" PRINT "b"` is a variable name, when the mistake is a missing
   separator.
 - **`EXIT`, `FOR`, `NEXT`, `TO` or `STEP` read as an operand**, such as `PRINT next` or
@@ -565,6 +644,12 @@ program is analysed.
   member, or one of `TOKENS_BEFORE_OPERAND`. `EXIT`, `FOR` and `NEXT` start statements, so after any other token they mean a
   missing separator, as in `PRINT i NEXT` or `CLS NEXT`. `TO` or `STEP` followed by an expression
   is not claimed either: `FOR i = TO 10` is a FOR header with a missing value.
+- **The other reserved words read as an operand**, such as `PRINT while` or `x = 1 + mod`. The set is
+  `NEVER_OPERAND_TOKENS`. They need a token an operand follows in front of them, but not `;` or `,`,
+  because `PRINT a; CLS` is missing a `:`. They are not claimed if an expression follows, because
+  `x = 5 + AND 3` and `IF a = GOTO 10` are missing an operand. `THEN` is left out for the same reason.
+- **`MID$` without a `(` after it**, such as `PRINT mid$`. The parser reports the token after `mid$`, so
+  the check looks at the token before the reported one.
 
 `LET` is left out of `reservedWord` for a third reason: with the optional `LET` in front of an
 assignment, `LET = 7` would read as an assignment to a variable named `LET`, naming the wrong
@@ -782,3 +867,17 @@ one level, and the bug is latent: left-to-right examples like `5 * 10 \ 2` read
 the same either way — it only shows when the weaker operator comes first
 (`10 \ 4 * 2`, `a XOR b OR c`). `BasicSyntaxVisitorTests` guards the divergent
 cases; keep a weaker-operator-first test for any new precedence level.
+
+## QuickBASIC 4.5 behaviour is measured with `BC.EXE` in DOSBox-X
+
+When an issue needs QuickBASIC 4.5's exact behaviour, a spike measures it. The
+spike is a working note plus a folder with a `.BAS` program, a `run.sh` and the
+saved `OUT.TXT`. The note `docs/working-notes/qb45-lset-rset-mid.md` is an example. `run.sh`
+compiles with `BC /X /O`, which allows `RESUME NEXT` and leaves out the `BC /D`
+checks, so integer overflow wraps silently. If `BC` reports an error, `run.sh`
+hangs, because `LINK` then waits for input. To see the error, run `BC` alone in
+DOSBox-X and send its output to a file. `BC` needs CRLF line endings. It reads
+a file with LF line endings as one comment line and reports no error, and git
+can store the program with LF line endings. `run.sh` must therefore convert the
+program to CRLF when it copies it. The folder is deleted when the ticket that
+uses it ships. Git history keeps it only if it reached `dev` in an earlier merge.

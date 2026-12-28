@@ -27,9 +27,6 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_FUN_FNFOO_F32
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_FUN_FOO_F32
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_F64_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_4
 import se.dykstrom.jcc.basic.BasicTests.Companion.NT_DOUBLE
@@ -39,6 +36,9 @@ import se.dykstrom.jcc.basic.ast.statement.PrintStatement
 import se.dykstrom.jcc.common.ast.Declaration
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.Fun
@@ -72,7 +72,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseCallWithArg() {
-        val fe = FunctionCallExpression(0, 0, IDENT_FUN_FOO_F32, listOf(IL_1))
+        val fe = FunctionCallExpression(0, 0, IDENT_FUN_FOO_F32, listOf(ONE))
         val ps = PrintStatement(0, 0, listOf(fe))
 
         parseAndAssert("print foo(1)", listOf(ps))
@@ -80,7 +80,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseCallWithSeveralArgs() {
-        val expressions = listOf(IL_1, SL_A, IL_0)
+        val expressions = listOf(ONE, SL_A, ZERO)
         val fe = FunctionCallExpression(0, 0, IDENT_FUN_FOO_F32, expressions)
         val ps = PrintStatement(0, 0, listOf(fe))
 
@@ -89,7 +89,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseCallWithFunCallArgs() {
-        val feBar12 = FunctionCallExpression(0, 0, IDENT_FUN_BAR_I64, listOf(IL_1, IL_2))
+        val feBar12 = FunctionCallExpression(0, 0, IDENT_FUN_BAR_I64, listOf(ONE, TWO))
         val feBar34 = FunctionCallExpression(0, 0, IDENT_FUN_BAR_I64, listOf(IL_3, IL_4))
         val feFoo = FunctionCallExpression(0, 0, IDENT_FUN_FOO_F32, listOf(feBar12, feBar34))
         val ps = PrintStatement(0, 0, listOf(feFoo))
@@ -100,7 +100,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseNoArgDefFnExpression() {
         val ident = Identifier("FNbar", FUN_TO_F32)
-        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), IL_1)
+        val fds = FunctionDefinitionStatement(0, 0, ident, listOf(), ONE)
 
         parseAndAssert("DEF FNbar() = 1", listOf(fds))
     }
@@ -116,7 +116,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseOneArgDefaultDefFnExpression() {
         val args = listOf(Declaration(0, 0, "f", F32.INSTANCE))
-        val fds = FunctionDefinitionStatement(0, 0, IDENT_FUN_FNFOO_F32, args, IL_1)
+        val fds = FunctionDefinitionStatement(0, 0, IDENT_FUN_FNFOO_F32, args, ONE)
 
         parseAndAssert("DEF FNfoo(f) = 1", listOf(fds))
     }
@@ -134,7 +134,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
         val type = Fun.from(listOf(NT_DOUBLE), F32.INSTANCE)
         val ident = Identifier("FNfoo", type)
         val args = listOf(Declaration(0, 0, "f", NT_DOUBLE))
-        val fds = FunctionDefinitionStatement(0, 0, ident, args, IL_1)
+        val fds = FunctionDefinitionStatement(0, 0, ident, args, ONE)
 
         parseAndAssert("DEF FNfoo(f AS DOUBLE) = 1", listOf(fds))
     }
@@ -144,7 +144,7 @@ class BasicSyntaxVisitorFunctionTests : AbstractBasicSyntaxVisitorTests() {
         val type = Fun.from(listOf(NT_INTEGER), F32.INSTANCE)
         val ident = Identifier("FNfoo", type)
         val args = listOf(Declaration(0, 0, "b", NT_INTEGER))
-        val fds = FunctionDefinitionStatement(0, 0, ident, args, IL_1)
+        val fds = FunctionDefinitionStatement(0, 0, ident, args, ONE)
 
         parseAndAssert("DEF FNfoo(b AS INTEGER) = 1", listOf(fds))
     }

@@ -27,6 +27,7 @@ import se.dykstrom.jcc.basic.ast.expression.ImpExpression;
 import se.dykstrom.jcc.basic.ast.statement.*;
 import se.dykstrom.jcc.basic.compiler.BasicParser.*;
 import se.dykstrom.jcc.basic.type.BasicTypeManager;
+import se.dykstrom.jcc.basic.type.SizedNamedType;
 import se.dykstrom.jcc.common.ast.*;
 import se.dykstrom.jcc.common.error.CompilationErrorListener;
 import se.dykstrom.jcc.common.error.InvalidNameException;
@@ -375,13 +376,18 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
      * Returns the type of a declaration with the given AS clause. The type name is not resolved
      * here, but carried into the AST as a {@link NamedType}, and resolved in semantic analysis
      * where an unknown or unsupported name can be reported by name. Without an AS clause, the
-     * identifier itself decides the type.
+     * identifier itself decides the type. A length after the type name is carried along unresolved
+     * in a {@link SizedNamedType}.
      */
-    private static Type declaredType(final TypeNameContext ctx, final Identifier identifier) {
+    private Type declaredType(final TypeNameContext ctx, final Identifier identifier) {
         if (!isValid(ctx)) {
             return identifier.type();
         }
-        return new NamedType(ctx.getText(), ctx.getStart().getLine(), ctx.getStart().getCharPositionInLine());
+        final var namedType = new NamedType(ctx.ident().getText(), ctx.getStart().getLine(), ctx.getStart().getCharPositionInLine());
+        if (!isValid(ctx.addSubExpr())) {
+            return namedType;
+        }
+        return new SizedNamedType(namedType, (Expression) ctx.addSubExpr().accept(this));
     }
 
     @Override
@@ -587,6 +593,38 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
             expression = (Expression) ctx.addSubExpr().accept(this);
         }
         return new RandomizeStatement(line, column, expression);
+    }
+
+    @Override
+    public Node visitLsetStmt(LsetStmtContext ctx) {
+        return justifyStatement(ctx, JustifyStatement.Side.LEFT, ctx.identExpr(), ctx.expr());
+    }
+
+    @Override
+    public Node visitRsetStmt(RsetStmtContext ctx) {
+        return justifyStatement(ctx, JustifyStatement.Side.RIGHT, ctx.identExpr(), ctx.expr());
+    }
+
+    private JustifyStatement justifyStatement(final ParserRuleContext ctx,
+                                              final JustifyStatement.Side side,
+                                              final IdentExprContext targetCtx,
+                                              final ExprContext valueCtx) {
+        final var line = ctx.getStart().getLine();
+        final var column = ctx.getStart().getCharPositionInLine();
+        final var target = (IdentifierExpression) targetCtx.accept(this);
+        final var value = (Expression) valueCtx.accept(this);
+        return new JustifyStatement(line, column, side, target, value);
+    }
+
+    @Override
+    public Node visitMidStmt(MidStmtContext ctx) {
+        final var line = ctx.getStart().getLine();
+        final var column = ctx.getStart().getCharPositionInLine();
+        final var target = (IdentifierExpression) ctx.identExpr().accept(this);
+        // The expressions are the start, the length unless it is left out, and the value
+        final var expressions = ctx.expr().stream().map(e -> (Expression) e.accept(this)).toList();
+        final var length = (expressions.size() == 3) ? expressions.get(1) : null;
+        return new MidStatement(line, column, target, expressions.getFirst(), length, expressions.getLast());
     }
 
     @Override
@@ -1369,12 +1407,15 @@ public class BasicSyntaxVisitor extends BasicBaseVisitor<Node> {
 
     @Override
     public Node visitFunctionCall(FunctionCallContext ctx) {
-        IdentifierExpression identifier = (IdentifierExpression) ctx.ident().accept(this);
+        int line = ctx.getStart().getLine();
+        int column = ctx.getStart().getCharPositionInLine();
+        // MID$ is a reserved word, not an ident, so a call to the mid$ function has its own token
+        IdentifierExpression identifier = isValid(ctx.MID())
+                ? new IdentifierExpression(line, column, new Identifier(ctx.MID().getText(), Str.INSTANCE))
+                : (IdentifierExpression) ctx.ident().accept(this);
         List<Expression> expressions = ctx.expr().stream()
                 .map(c -> (Expression) c.accept(this))
                 .toList();
-        int line = ctx.getStart().getLine();
-        int column = ctx.getStart().getCharPositionInLine();
         // We know the identifier is a function, and we know its return type,
         // but we do not yet know the argument types
         final var functionType = Fun.from(List.of(), identifier.type());

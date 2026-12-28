@@ -3,13 +3,13 @@ package se.dykstrom.jcc.basic.compiler
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_5_F64
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.ast.statement.*
 import se.dykstrom.jcc.common.ast.*
 import se.dykstrom.jcc.common.ast.BooleanLiteral.FALSE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.utils.FormatUtils.EOL
 
@@ -121,7 +121,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
     fun ifWithIntCondition() {
         val result = assembleProgram(cg, listOf(
             IfStatement.builder(IL_5, PrintStatement(listOf(IL_3)))
-                .elseStatements(PrintStatement(listOf(IL_0)))
+                .elseStatements(PrintStatement(listOf(ZERO)))
                 .build(),
         ))
         assertContains(result, listOf(
@@ -186,7 +186,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
     @Test
     fun onGoto() {
         val result = assembleProgram(cg, listOf(
-            OnGotoStatement(AddExpression(IL_3, IL_0), listOf("10", "20", "30")),
+            OnGotoStatement(AddExpression(IL_3, ZERO), listOf("10", "20", "30")),
             LabelledStatement("10", EndStatement()),
             LabelledStatement("20", EndStatement()),
             LabelledStatement("30", EndStatement()),
@@ -204,7 +204,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
         // A source label called L0 must not land on the generated label of the same name:
         // generated labels are unprefixed, source labels are prefixed. See Label.getMappedName.
         val result = assembleProgram(cg, listOf(
-            OnGotoStatement(AddExpression(IL_3, IL_0), listOf("L0", "20")),
+            OnGotoStatement(AddExpression(IL_3, ZERO), listOf("L0", "20")),
             LabelledStatement("L0", EndStatement()),
             LabelledStatement("20", EndStatement()),
         ))
@@ -379,7 +379,7 @@ internal class BasicCodeGeneratorControlStructuresTests : AbstractBasicCodeGener
     @Test
     fun onGosub() {
         val result = assembleProgram(cg, listOf(
-            OnGosubStatement(AddExpression(IL_3, IL_0), listOf("10", "20", "30")).withNextLabel("00"),
+            OnGosubStatement(AddExpression(IL_3, ZERO), listOf("10", "20", "30")).withNextLabel("00"),
             LabelledStatement("00", EndStatement()),
             LabelledStatement("10", ReturnFromGosubStatement()),
             LabelledStatement("20", ReturnFromGosubStatement()),

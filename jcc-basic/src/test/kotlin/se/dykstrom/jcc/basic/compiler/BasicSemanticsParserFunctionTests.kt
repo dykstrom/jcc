@@ -22,11 +22,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_F32_X
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_STR_S
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
 import se.dykstrom.jcc.common.error.Warning.FLOAT_CONVERSION
 import se.dykstrom.jcc.common.ast.AssignStatement
 import se.dykstrom.jcc.common.ast.Expression
@@ -113,7 +113,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldParseCallAndFindType() {
         // Given
-        val expression = FunctionCallExpression(0, 0, BF_ABS_I64.identifier, listOf(IL_1))
+        val expression = FunctionCallExpression(0, 0, BF_ABS_I64.identifier, listOf(ONE))
         val statement = AssignStatement(0, 0, INE_I64_A, expression)
         val expectedStatements = listOf(statement)
 
@@ -130,7 +130,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldParseCallWithFunCallArgs() {
         // Given
-        val fe1 = FunctionCallExpression(0, 0, BF_ABS_I64.identifier, listOf(IL_1))
+        val fe1 = FunctionCallExpression(0, 0, BF_ABS_I64.identifier, listOf(ONE))
         val fe2 = FunctionCallExpression(0, 0, BF_ABS_I64.identifier, listOf<Expression>(fe1))
         val fe3 = FunctionCallExpression(0, 0, BF_ABS_I64.identifier, listOf<Expression>(fe2))
         val assignStatement = AssignStatement(0, 0, INE_I64_A, fe3)
@@ -176,7 +176,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     fun shouldReplaceSeveralIdesWithInes() {
         // Given
         symbolTable.addArray(IDENT_ARR_I64_X, DECL_ARR_I64_X)
-        val originalArgs = listOf(IDE_F32_X, IL_2, INE_ARR_I64_X)
+        val originalArgs = listOf(IDE_F32_X, TWO, INE_ARR_I64_X)
 
         // When
         val updatedArgs = semanticsParser.replaceIdesWithInesForArrays(originalArgs, symbolTable)
@@ -184,7 +184,7 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
         // Then
         assertEquals(3, updatedArgs.size)
         assertEquals(INE_ARR_I64_X, updatedArgs[0])
-        assertEquals(IL_2, updatedArgs[1])
+        assertEquals(TWO, updatedArgs[1])
         assertEquals(INE_ARR_I64_X, updatedArgs[2])
     }
 
@@ -231,11 +231,25 @@ class BasicSemanticsParserFunctionTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun shouldParseCallWithArrayWhenFixedLengthStringHasSameName() {
+        val program = parse(
+            """
+            dim x as string * 5
+            dim x(3) as integer
+            a% = lbound(x)
+            """
+        )
+
+        val call = (program.statements.last() as AssignStatement).rhsExpression as FunctionCallExpression
+        assertEquals(listOf(INE_ARR_I64_X), call.args)
+    }
+
+    @Test
     fun shouldParseCallWithArrayAndIntegerArguments() {
         // Given
         val dimStatement0 = VariableDeclarationStatement(listOf(DECL_STR_X), Scope.GLOBAL)
         val dimStatement1 = VariableDeclarationStatement(listOf(DECL_ARR_I64_X), Scope.GLOBAL)
-        val functionCallExpression = FunctionCallExpression(0, 0, BF_LBOUND_ARR_I64.identifier, listOf(INE_ARR_I64_X, IL_1))
+        val functionCallExpression = FunctionCallExpression(0, 0, BF_LBOUND_ARR_I64.identifier, listOf(INE_ARR_I64_X, ONE))
         val assignStatement = AssignStatement(0, 0, INE_I64_A, functionCallExpression)
         val expectedStatements = listOf(dimStatement0, dimStatement1, assignStatement)
 

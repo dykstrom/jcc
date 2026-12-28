@@ -23,19 +23,29 @@ import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_2_0
 import se.dykstrom.jcc.basic.BasicTests.Companion.castToInt
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_3_14
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
+import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_FIXED_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_F64_F
+import se.dykstrom.jcc.basic.ast.expression.CastToStrExpression
+import se.dykstrom.jcc.basic.ast.statement.MidStatement
+import se.dykstrom.jcc.basic.ast.statement.PrintStatement
+import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_LEFT_STR_I64
+import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_LEN_STR
+import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_MID_STR_I64
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_MKL_I32
 import se.dykstrom.jcc.basic.compiler.BasicSymbols.BF_MKS_F32
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.error.InvalidValueException
 import se.dykstrom.jcc.common.error.SemanticsException
 import se.dykstrom.jcc.common.error.Warning.*
+import se.dykstrom.jcc.common.types.Arr
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
+import se.dykstrom.jcc.common.types.FixedStr
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
+import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.Str
 import se.dykstrom.jcc.common.types.Type
 import se.dykstrom.jcc.common.utils.FormatUtils.EOL
@@ -853,9 +863,9 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
         assertConstant("FALSE", I64.INSTANCE, "0")
         assertConstant("TRUE", I64.INSTANCE, "-1")
         val constStatement = program.statements[0] as ConstDeclarationStatement
-        assertEquals(DeclarationAssignment(0, 0, "FALSE", I64.INSTANCE, IL_0), constStatement.declarations[0])
+        assertEquals(DeclarationAssignment(0, 0, "FALSE", I64.INSTANCE, ZERO), constStatement.declarations[0])
         // The semantics parser should have reduced the not expression to an integer literal
-        assertEquals(DeclarationAssignment(0, 0, "TRUE", I64.INSTANCE, IL_M1), constStatement.declarations[1])
+        assertEquals(DeclarationAssignment(0, 0, "TRUE", I64.INSTANCE, M_ONE), constStatement.declarations[1])
     }
 
     @Test
@@ -1172,6 +1182,202 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     }
 
     @Test
+    fun shouldUseFixedLengthStrings() {
+        defineFunction(BF_LEN_STR)
+        parse("""
+            DIM f AS STRING * 5, g AS STRING * 3
+            f = "abc"
+            g = f
+            v$ = f
+            f = v$
+            PRINT f; len(f)
+            """)
+        assertFalse(errorListener.hasErrors())
+    }
+
+    @Test
+    fun shouldConvertFixedLengthStringOnRead() {
+        val program = parse("DIM f AS STRING * 5 : PRINT f; f + \"x\"")
+        val print = program.statements.filterIsInstance<PrintStatement>().single()
+        assertEquals(CastToStrExpression(0, 0, IDE_FIXED_F), print.expressions[0])
+        assertEquals(CastToStrExpression(0, 0, IDE_FIXED_F), (print.expressions[1] as AddExpression).left)
+    }
+
+    @Test
+    fun shouldConvertFixedLengthArrayElementOnReadOnly() {
+        val program = parse("DIM a(2) AS STRING * 5 : a(1) = a(2) : v$ = a(2)")
+        val (toElement, toVariable) = program.statements.filterIsInstance<AssignStatement>()
+        val identifier = Identifier("a", Arr.from(1, FixedStr.from(5)))
+        val read = CastToStrExpression(0, 0, ArrayAccessExpression(0, 0, identifier, listOf(IntegerLiteral(0, 0, 2))))
+        assertEquals(ArrayAccessExpression(0, 0, identifier, listOf(IntegerLiteral(0, 0, 1))), toElement.lhsExpression)
+        assertEquals(read, toElement.rhsExpression)
+        val copy = FunctionCallExpression(0, 0, BF_LEFT_STR_I64.identifier, listOf(read, IntegerLiteral(0, 0, 5)))
+        assertEquals(copy, toVariable.rhsExpression)
+    }
+
+    @Test
+    fun shouldCopyFixedLengthStringStoredInVariableLengthString() {
+        val program = parse("""
+            DIM f AS STRING * 5, g AS STRING * 3, a$(3)
+            v$ = f
+            a$(1) = f
+            g = f
+            """)
+        val values = program.statements.filterIsInstance<AssignStatement>().map { it.rhsExpression }
+        assertEquals(COPY_OF_F, values[0])
+        assertEquals(COPY_OF_F, values[1])
+        // Writing to a fixed-length string copies the value anyway
+        assertEquals(CastToStrExpression(0, 0, IDE_FIXED_F), values[2])
+    }
+
+    @Test
+    fun shouldCopyFixedLengthStringPassedToOrReturnedFromUserFunction() {
+        val program = parse("""
+            DIM f AS STRING * 5
+            DEF FNid$(x AS STRING) = x
+            DEF FNget$(x AS STRING) = f
+            v$ = FNid$(f)
+            """)
+        val functions = program.statements.filterIsInstance<FunctionDefinitionStatement>()
+        assertEquals(COPY_OF_F, functions[1].expression())
+        val call = program.statements.filterIsInstance<AssignStatement>().single().rhsExpression as FunctionCallExpression
+        assertEquals(listOf(COPY_OF_F), call.args)
+    }
+
+    @Test
+    fun shouldFoldLengthOfFixedLengthString() {
+        defineFunction(BF_LEN_STR)
+        val program = parse("DIM f AS STRING * 5, a(2) AS STRING * 4 : PRINT len(f); len(f + \"x\"); len(a(1))")
+        val print = program.statements.filterIsInstance<PrintStatement>().single()
+        assertEquals(IntegerLiteral(0, 0, 5), print.expressions[0])
+        assertTrue(print.expressions[1] is FunctionCallExpression)
+        assertEquals(IntegerLiteral(0, 0, 4), print.expressions[2])
+    }
+
+    @Test
+    fun shouldSwapFixedLengthStrings() {
+        parse("DIM f AS STRING * 5, g AS STRING * 3 : SWAP f, g")
+        parse("DIM h AS STRING * 5 : SWAP h, v$ : SWAP v$, h")
+    }
+
+    @Test
+    fun shouldSwapFixedLengthArrayElements() {
+        parse("DIM a(2) AS STRING * 5, f AS STRING * 3 : SWAP a(0), a(1) : SWAP a(0), f : SWAP a(0), v$")
+    }
+
+    @Test
+    fun shouldNotSwapFixedLengthStringAndInteger() {
+        val msg = "cannot swap variables with types string * 5 and integer"
+        parseAndExpectOneException("DIM f AS STRING * 5 : SWAP f, n%", msg)
+    }
+
+    @Test
+    fun shouldJustifyStrings() {
+        parse("DIM f AS STRING * 5, a(2) AS STRING * 3, s$(2) : LSET f = \"x\" : RSET a(1) = f : LSET s$(1) = a(1) : RSET v$ = s$(1)")
+    }
+
+    @Test
+    fun shouldNotJustifyInvalidTypes() {
+        parseAndExpectExactly(
+            "DIM f AS STRING * 5 : LSET n% = \"x\" : RSET v$ = 1 : LSET f = 1",
+            "expected variable of type string in LSET, not integer",
+            "expected value of type string in RSET, not integer",
+            "expected value of type string in LSET, not integer",
+        )
+    }
+
+    @Test
+    fun shouldNotChangeConstantInPlace() {
+        parseAndExpectExactly(
+            "CONST C$ = \"abc\", N = 1 : LSET C$ = \"x\" : MID$(C$, 1) = \"x\" : RSET N = \"x\"",
+            "you cannot assign a new value to constant 'C$'",
+            "you cannot assign a new value to constant 'C$'",
+            "you cannot assign a new value to constant 'N'",
+        )
+    }
+
+    @Test
+    fun shouldParseMidStatement() {
+        defineFunction(BF_MID_STR_I64)
+        parse("DIM f AS STRING * 5, s$(2) : MID$(f, 2) = \"x\" : MID$(s$(1), 1, 32767) = f : mid$(v$, 1) = mid$(v$, 2)")
+    }
+
+    @Test
+    fun shouldRoundArgumentsOfMidStatement() {
+        val program = parse("MID$(v$, x, n&) = \"x\"")
+        val mid = program.statements.single() as MidStatement
+        assertEquals(castToInt(IdentifierDerefExpression(0, 0, Identifier("x", F32.INSTANCE))), mid.start())
+        assertEquals(I64.INSTANCE, (mid.length() as CastToIntExpression).type())
+        parseAndExpectWarning("MID$(v$, 2.5) = \"x\"", "implicit conversion turns floating-point number into integer", FLOAT_CONVERSION)
+    }
+
+    @Test
+    fun shouldNotParseInvalidMidStatement() {
+        parseAndExpectExactly(
+            "MID$(n%, 1) = \"x\" : MID$(v$, 1) = 5 : MID$(v$, \"a\") = \"x\" : MID$(v$, 1, \"a\") = \"x\"",
+            "expected variable of type string in MID$, not integer",
+            "expected value of type string in MID$, not integer",
+            "start in MID$ must be numeric, not string",
+            "length in MID$ must be numeric, not string",
+        )
+    }
+
+    @Test
+    fun shouldLimitConstantArgumentsOfMidStatement() {
+        val values = listOf("32768", "32768&", "32767.5", "1E30", "N")
+        val statements = values.map { "MID$(v$, $it) = \"x\" : MID$(v$, 1, $it) = \"x\"" }
+        val messages = values.flatMap {
+            listOf("start in MID$ must be at most 32767", "length in MID$ must be at most 32767")
+        }
+        parseAndExpectExactly("CONST N = 32768 : " + statements.joinToString(" : "), *messages.toTypedArray())
+    }
+
+    private fun parseAndExpectExactly(text: String, vararg expectedMessages: String) {
+        assertThrows(SemanticsException::class.java) { parse(text) }
+        assertEquals(expectedMessages.toList(), errorListener.errors.map { it.msg })
+    }
+
+    /** A name with and without its type suffix are two variables, unlike in QuickBASIC (issue #133). */
+    @Test
+    fun shouldKeepNameWithSuffixApartFromFixedLengthString() {
+        parse("DIM f AS STRING * 5 : f$ = \"x\"")
+        assertEquals(FixedStr.from(5), symbolTable.getType("f"))
+        assertEquals(Str.INSTANCE, symbolTable.getType("f$"))
+    }
+
+    @Test
+    fun shouldNotAssignNumberToFixedLengthString() {
+        parseAndExpectOneException(
+            "DIM f AS STRING * 5 : f = 1",
+            "you cannot assign a value of type integer to a variable of type string * 5"
+        )
+    }
+
+    @Test
+    fun shouldNotDeclareFixedLengthStringWithTypeSpecifier() {
+        parseAndExpectOneException(
+            "DIM s$ AS STRING * 5",
+            "variable 's$' is defined with type specifier string and type string * 5"
+        )
+    }
+
+    @Test
+    fun shouldNotRedeclareFixedLengthString() {
+        parseAndExpectOneException(
+            "DIM f AS STRING * 5 : DIM f AS STRING * 5",
+            "variable 'f' is already defined, with type string * 5"
+        )
+    }
+
+    @Test
+    fun shouldNotRedeclareFixedLengthStringWithAnotherLength() {
+        parseAndExpectOneException(
+            "DIM f AS STRING * 5 : DIM f AS STRING * 6",
+            "variable 'f' is already defined, with type string * 5"
+        )
+    }
+
+    @Test
     fun testReAssignmentWithDifferentType() {
         parseAndExpectException("10 let a% = 5" + EOL + "20 let a% = \"foo\"", "a value of type string")
         parseAndExpectException("70 let f$ = \"foo\"" + EOL + "80 let f$ = 0 <> 1", "a value of type integer")
@@ -1461,5 +1667,12 @@ class BasicSemanticsParserTests : AbstractBasicSemanticsParserTests() {
     @Test
     fun shouldNotAssignToConstant() {
         parseAndExpectException("CONST a = 1 : LET a = 2", "cannot assign a new value to constant")
+    }
+
+    companion object {
+        private val COPY_OF_F = FunctionCallExpression(
+            0, 0, BF_LEFT_STR_I64.identifier,
+            listOf(CastToStrExpression(0, 0, IDE_FIXED_F), IntegerLiteral(0, 0, 5))
+        )
     }
 }

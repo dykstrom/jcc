@@ -200,9 +200,9 @@ reports a mistake that needs a name looked up first, as BASIC's type name after 
 BASIC still has many token dumps left;
 rewording them construct by construct is issue #86, which uses the liberal-parse route. The error
 strategy owns only what the parser alone can see: recovery, the token dump ANTLR would add at the
-end of a file that already carries an error, and the six structural mistakes it can name — an unterminated block, a terminator with no block open for it to close, a reserved word used
+end of a file that already carries an error, and the seven structural mistakes it can name — an unterminated block, a terminator with no block open for it to close, a reserved word used
 as a variable name where the grammar cannot accept one, a statement continued
-onto the next line after a trailing `;` or `,`, an expression that runs off the end of its line, and
-an unterminated string literal in the one position the grammar's own alternative for it cannot
+onto the next line after a trailing `;` or `,`, an expression that runs off the end of its line,
+a `MID$` statement without a variable or a start position, and an unterminated string literal in the one position the grammar's own alternative for it cannot
 reach. The continued statement and the run-off expression are the same mistake from either
 side, and both point at `_`; see [basic-language.md](basic-language.md).

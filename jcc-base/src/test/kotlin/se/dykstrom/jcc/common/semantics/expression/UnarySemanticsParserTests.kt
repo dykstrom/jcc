@@ -20,11 +20,11 @@ package se.dykstrom.jcc.common.semantics.expression
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import se.dykstrom.jcc.common.BaseTests.Companion.FL_1_0
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_1
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_17
 import se.dykstrom.jcc.common.BaseTests.Companion.SL_A
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.compiler.AbstractSemanticsParser
 import se.dykstrom.jcc.common.compiler.AbstractTypeManager
 import se.dykstrom.jcc.common.compiler.TypeManager
@@ -59,20 +59,20 @@ class UnarySemanticsParserTests {
 
     @Test
     fun shouldParseOperand() {
-        parse(NegateExpression(IL_1), "negate", NUMERIC)
-        assertEquals(listOf<Expression>(IL_1), visitedOperands)
+        parse(NegateExpression(ONE), "negate", NUMERIC)
+        assertEquals(listOf<Expression>(ONE), visitedOperands)
     }
 
     @Test
     fun shouldReplaceOperandWithParsedOne() {
         rewriteOperand = { IL_17 }
-        assertEquals(NegateExpression(IL_17), parse(NegateExpression(IL_1), "negate", NUMERIC))
+        assertEquals(NegateExpression(IL_17), parse(NegateExpression(ONE), "negate", NUMERIC))
         assertNoErrors()
     }
 
     @Test
     fun shouldAcceptOperandSatisfyingRule() {
-        assertEquals(NegateExpression(IL_1), parse(NegateExpression(IL_1), "negate", NUMERIC))
+        assertEquals(NegateExpression(ONE), parse(NegateExpression(ONE), "negate", NUMERIC))
         assertNoErrors()
     }
 
@@ -86,13 +86,13 @@ class UnarySemanticsParserTests {
 
     @Test
     fun shouldReportIntegerRuleWithRequirementClause() {
-        parse(NotExpression(FL_1_0), "bitwise-not", INTEGER)
+        parse(NotExpression(FL_F64_1_0), "bitwise-not", INTEGER)
         assertError("cannot bitwise-not f64: the operand must be an integer")
     }
 
     @Test
     fun shouldReportBooleanRuleWithRequirementClause() {
-        parse(LogicalNotExpression(0, 0, IL_1), "logical-not", BOOLEAN)
+        parse(LogicalNotExpression(0, 0, ONE), "logical-not", BOOLEAN)
         assertError("cannot logical-not i64: the operand must be boolean")
     }
 

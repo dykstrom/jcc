@@ -17,8 +17,8 @@
 
 package se.dykstrom.jcc.common.optimization
 
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,13 +26,11 @@ import se.dykstrom.jcc.common.BaseTests.Companion.FUN_I64_TO_I64
 import se.dykstrom.jcc.common.BaseTests.Companion.IDENT_I64_A
 import se.dykstrom.jcc.common.BaseTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.common.BaseTests.Companion.IDE_I64_B
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_1
-import se.dykstrom.jcc.common.BaseTests.Companion.IL_2
 import se.dykstrom.jcc.common.BaseTests.Companion.IL_3
 import se.dykstrom.jcc.common.BaseTests.Companion.INE_I64_A
 import se.dykstrom.jcc.common.BaseTests.Companion.INE_I64_B
 import se.dykstrom.jcc.common.ast.*
-import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
+import se.dykstrom.jcc.common.ast.IntegerLiteral.*
 import se.dykstrom.jcc.common.compiler.DefaultTypeManager
 import se.dykstrom.jcc.common.optimization.DefaultAstOptimizer.StatementComponent
 import se.dykstrom.jcc.common.symbols.SymbolTable
@@ -73,7 +71,7 @@ class DefaultAstOptimizerTests {
         OptimizationOptions.INSTANCE.level = 0
 
         // Given
-        val addExpression = AddExpression(0, 0, IL_1, IL_2)
+        val addExpression = AddExpression(0, 0, ONE, TWO)
         val assignStatement = AssignStatement(0, 0, INE_I64_A, addExpression)
         val program = AstProgram(0, 0, listOf(assignStatement))
 
@@ -90,7 +88,7 @@ class DefaultAstOptimizerTests {
     fun shouldAddConstantToSymbolTable() {
         // Given: semantic analysis has already replaced the initializer with its value
         val name = IDENT_I64_A.name()
-        val declarations = listOf(DeclarationAssignment(0, 0, name, IDENT_I64_A.type(), IL_2))
+        val declarations = listOf(DeclarationAssignment(0, 0, name, IDENT_I64_A.type(), TWO))
         val constDeclarationStatement = ConstDeclarationStatement(0, 0, declarations)
         val program = AstProgram(0, 0, listOf(constDeclarationStatement))
 
@@ -106,7 +104,7 @@ class DefaultAstOptimizerTests {
     @Test
     fun shouldOptimizeExpressionWithConstant() {
         // Given
-        val declarations = listOf(DeclarationAssignment(0, 0, IDENT_I64_A.name(), IDENT_I64_A.type(), IL_1))
+        val declarations = listOf(DeclarationAssignment(0, 0, IDENT_I64_A.name(), IDENT_I64_A.type(), ONE))
         val constDeclarationStatement = ConstDeclarationStatement(0, 0, declarations)
         // b is an integer variable, while a is an integer constant
         val addExpression = AddExpression(0, 0, IDE_I64_B, IDE_I64_A)
@@ -118,7 +116,7 @@ class DefaultAstOptimizerTests {
         )
 
         // Since a is a constant with value 1, "b = b + a" becomes "b = b + 1"
-        val expectedStatement = AssignStatement(0, 0, INE_I64_B, AddExpression(0, 0, IDE_I64_B, IL_1))
+        val expectedStatement = AssignStatement(0, 0, INE_I64_B, AddExpression(0, 0, IDE_I64_B, ONE))
 
         // When
         val optimizedProgram = optimizer.program(program)
@@ -135,7 +133,7 @@ class DefaultAstOptimizerTests {
         // Given
         val ident = Identifier("FNbar%", FUN_I64_TO_I64)
         val declarations = listOf(Declaration(0, 0, "x", I64.INSTANCE))
-        val expression = AddExpression(0, 0, IL_1, IL_2)
+        val expression = AddExpression(0, 0, ONE, TWO)
         val originalFds = FunctionDefinitionStatement(0, 0, ident, declarations, expression)
         val optimizedFds = FunctionDefinitionStatement(0, 0, ident, declarations, IL_3)
         val program = AstProgram(0, 0, listOf(originalFds))
@@ -152,10 +150,12 @@ class DefaultAstOptimizerTests {
     @Test
     fun shouldNotReplaceParameterThatShadowsConstant() {
         // Given: a constant and a function parameter with the same name
-        val constDeclarationStatement = ConstDeclarationStatement(0, 0, listOf(DeclarationAssignment(0, 0, "x", I64.INSTANCE, IL_2)))
+        val constDeclarationStatement = ConstDeclarationStatement(0, 0, listOf(DeclarationAssignment(0, 0, "x", I64.INSTANCE,
+            TWO
+        )))
         val ident = Identifier("FNbar%", FUN_I64_TO_I64)
         val declarations = listOf(Declaration(0, 0, "x", I64.INSTANCE))
-        val expression = AddExpression(0, 0, ideX, IL_1)
+        val expression = AddExpression(0, 0, ideX, ONE)
         val fds = FunctionDefinitionStatement(0, 0, ident, declarations, expression)
         val program = AstProgram(0, 0, listOf(constDeclarationStatement, fds))
 
@@ -170,13 +170,15 @@ class DefaultAstOptimizerTests {
     @Test
     fun shouldReplaceConstantInFunctionBody() {
         // Given
-        val constDeclarationStatement = ConstDeclarationStatement(0, 0, listOf(DeclarationAssignment(0, 0, IDENT_I64_A.name(), IDENT_I64_A.type(), IL_2)))
+        val constDeclarationStatement = ConstDeclarationStatement(0, 0, listOf(DeclarationAssignment(0, 0, IDENT_I64_A.name(), IDENT_I64_A.type(),
+            TWO
+        )))
         val ident = Identifier("FNbar%", FUN_I64_TO_I64)
         val declarations = listOf(Declaration(0, 0, "x", I64.INSTANCE))
         val fds = FunctionDefinitionStatement(0, 0, ident, declarations, AddExpression(0, 0, ideX, IDE_I64_A))
         val program = AstProgram(0, 0, listOf(constDeclarationStatement, fds))
 
-        val expectedStatement = FunctionDefinitionStatement(0, 0, ident, declarations, AddExpression(0, 0, ideX, IL_2))
+        val expectedStatement = FunctionDefinitionStatement(0, 0, ident, declarations, AddExpression(0, 0, ideX, TWO))
 
         // When
         val optimizedProgram = optimizer.program(program)
@@ -190,7 +192,7 @@ class DefaultAstOptimizerTests {
         // A function type has no default value
         val ident = Identifier("bar", FUN_I64_TO_I64)
         val declarations = listOf(Declaration(0, 0, "f", FUN_I64_TO_I64))
-        val fds = FunctionDefinitionStatement(0, 0, ident, declarations, AddExpression(0, 0, IL_1, IL_2))
+        val fds = FunctionDefinitionStatement(0, 0, ident, declarations, AddExpression(0, 0, ONE, TWO))
 
         val optimizedProgram = optimizer.program(AstProgram(0, 0, listOf(fds)))
 
@@ -200,12 +202,12 @@ class DefaultAstOptimizerTests {
     @Test
     fun shouldOptimizeStatementsInWhile() {
         // Given
-        val subExpression = SubExpression(0, 0, IL_3, IL_1)
+        val subExpression = SubExpression(0, 0, IL_3, ONE)
         val assignStatement = AssignStatement(0, 0, INE_I64_A, subExpression)
-        val whileStatement = WhileStatement(0, 0, IL_2, listOf(assignStatement))
+        val whileStatement = WhileStatement(0, 0, TWO, listOf(assignStatement))
         val program = AstProgram(0, 0, listOf(whileStatement))
 
-        val expectedStatement = AssignStatement(0, 0, INE_I64_A, IL_2)
+        val expectedStatement = AssignStatement(0, 0, INE_I64_A, TWO)
 
         // When
         val optimizedProgram = optimizer.program(program)
@@ -222,7 +224,7 @@ class DefaultAstOptimizerTests {
     fun shouldKeepExprNotEqualToZeroInWhile() {
         // The rewrite to just 'x' relies on integer conditions, which only BASIC has
         val expression = NotEqualExpression(0, 0, ZERO, IDE_I64_B)
-        val whileStatement = WhileStatement(0, 0, expression, listOf(AssignStatement(0, 0, IDE_I64_A, IL_1)))
+        val whileStatement = WhileStatement(0, 0, expression, listOf(AssignStatement(0, 0, IDE_I64_A, ONE)))
 
         val optimizedProgram = optimizer.program(AstProgram(0, 0, listOf(whileStatement)))
 
@@ -234,7 +236,7 @@ class DefaultAstOptimizerTests {
         // The strategy sees the folded condition, 3, and replaces it
         val strategy = { e: Expression -> if (e == IL_3) IDE_I64_B else e }
         val conditionOptimizer = DefaultAstOptimizer(expressionOptimizer, strategy, listOf(), symbolTable)
-        val whileStatement = WhileStatement(0, 0, AddExpression(0, 0, IL_1, IL_2), listOf(AssignStatement(0, 0, IDE_I64_A, IL_1)))
+        val whileStatement = WhileStatement(0, 0, AddExpression(0, 0, ONE, TWO), listOf(AssignStatement(0, 0, IDE_I64_A, ONE)))
 
         val optimizedProgram = conditionOptimizer.program(AstProgram(0, 0, listOf(whileStatement)))
 
@@ -246,7 +248,7 @@ class DefaultAstOptimizerTests {
         // The language's component replaces the built-in one for assignments
         val component = StatementComponent(AssignStatement::class.java) { s, _ -> s.withRhsExpression(IL_3) }
         val languageOptimizer = DefaultAstOptimizer(expressionOptimizer, { it }, listOf(component), symbolTable)
-        val program = AstProgram(0, 0, listOf(AssignStatement(0, 0, INE_I64_A, AddExpression(0, 0, IL_1, IL_1))))
+        val program = AstProgram(0, 0, listOf(AssignStatement(0, 0, INE_I64_A, AddExpression(0, 0, ONE, ONE))))
 
         val optimizedProgram = languageOptimizer.program(program)
 
@@ -259,29 +261,29 @@ class DefaultAstOptimizerTests {
         class Copy(rhs: Expression) : AssignStatement(0, 0, INE_I64_A, rhs) {
             override fun withRhsExpression(expression: Expression) = Copy(expression)
         }
-        val program = AstProgram(0, 0, listOf(Copy(AddExpression(0, 0, IL_1, IL_1))))
+        val program = AstProgram(0, 0, listOf(Copy(AddExpression(0, 0, ONE, ONE))))
 
         val optimizedProgram = optimizer.program(program)
 
         val optimizedStatement = optimizedProgram.statements[0]
         assertTrue(optimizedStatement is Copy)
-        assertEquals(IL_2, (optimizedStatement as Copy).rhsExpression)
+        assertEquals(TWO, (optimizedStatement as Copy).rhsExpression)
     }
 
     @Test
     fun shouldOptimizeExpressionsAndStatementsInFor() {
         // Given
-        val assignStatement = AssignStatement(0, 0, INE_I64_B, SubExpression(0, 0, IL_3, IL_1))
+        val assignStatement = AssignStatement(0, 0, INE_I64_B, SubExpression(0, 0, IL_3, ONE))
         val forStatement = ForStatement(
             INE_I64_A,
-            SubExpression(0, 0, IL_2, IL_1),
-            AddExpression(0, 0, IL_1, IL_2),
-            AddExpression(0, 0, IL_1, IL_1),
+            SubExpression(0, 0, TWO, ONE),
+            AddExpression(0, 0, ONE, TWO),
+            AddExpression(0, 0, ONE, ONE),
             listOf(assignStatement)
         )
         val program = AstProgram(0, 0, listOf(forStatement))
 
-        val expectedStatement = ForStatement(INE_I64_A, IL_1, IL_3, IL_2, listOf(AssignStatement(0, 0, INE_I64_B, IL_2)))
+        val expectedStatement = ForStatement(INE_I64_A, ONE, IL_3, TWO, listOf(AssignStatement(0, 0, INE_I64_B, TWO)))
 
         // When
         val optimizedProgram = optimizer.program(program)
@@ -294,10 +296,10 @@ class DefaultAstOptimizerTests {
     @Test
     fun shouldOptimizeForWithoutStep() {
         // Given
-        val forStatement = ForStatement(INE_I64_A, IL_1, AddExpression(0, 0, IL_1, IL_2), null, listOf())
+        val forStatement = ForStatement(INE_I64_A, ONE, AddExpression(0, 0, ONE, TWO), null, listOf())
         val program = AstProgram(0, 0, listOf(forStatement))
 
-        val expectedStatement = ForStatement(INE_I64_A, IL_1, IL_3, null, listOf())
+        val expectedStatement = ForStatement(INE_I64_A, ONE, IL_3, null, listOf())
 
         // When
         val optimizedProgram = optimizer.program(program)
@@ -309,12 +311,12 @@ class DefaultAstOptimizerTests {
     @Test
     fun shouldOptimizeLabelledStatement() {
         // Given
-        val subExpression = SubExpression(IL_2, IL_1)
+        val subExpression = SubExpression(TWO, ONE)
         val assignStatement = AssignStatement(0, 0, INE_I64_A, subExpression)
         val labelledStatement = LabelledStatement("label", assignStatement)
         val program = AstProgram(0, 0, listOf(labelledStatement))
 
-        val expectedStatement = LabelledStatement("label", AssignStatement(0, 0, INE_I64_A, IL_1))
+        val expectedStatement = LabelledStatement("label", AssignStatement(0, 0, INE_I64_A, ONE))
 
         // When
         val optimizedProgram = optimizer.program(program)

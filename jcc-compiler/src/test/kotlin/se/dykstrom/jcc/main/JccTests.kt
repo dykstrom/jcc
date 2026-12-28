@@ -567,6 +567,12 @@ class JccTests {
     }
 
     @Test
+    fun shouldCheckFixedLengthString() {
+        val sourcePath = createSourceFile("DIM f AS STRING * 5 : f = \"ab\"")
+        assertEquals(0, Jcc(arrayOf("-fsyntax-only", sourcePath.toString())).run())
+    }
+
+    @Test
     fun shouldSetOptimizationLevel() {
         assertOptimizationLevel(0)
         assertOptimizationLevel(0, "-O0")

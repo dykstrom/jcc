@@ -23,22 +23,30 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.basic.BasicTests.Companion.FUN_STR_TO_STR
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDENT_STR_S
+import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_STR_S
 import se.dykstrom.jcc.basic.BasicTests.Companion.SL_BAR
 import se.dykstrom.jcc.basic.BasicTests.Companion.SL_FOO
+import se.dykstrom.jcc.basic.ast.expression.CastToStrExpression
+import se.dykstrom.jcc.basic.ast.statement.JustifyStatement
 import se.dykstrom.jcc.basic.ast.statement.LineInputStatement
+import se.dykstrom.jcc.basic.ast.statement.MidStatement
 import se.dykstrom.jcc.basic.ast.statement.PrintStatement
+import se.dykstrom.jcc.basic.ast.statement.SwapStatement
 import se.dykstrom.jcc.common.ast.AddExpression
 import se.dykstrom.jcc.common.ast.ArrayDeclaration
 import se.dykstrom.jcc.common.ast.AssignStatement
 import se.dykstrom.jcc.common.ast.Declaration
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.FunctionDefinitionStatement
+import se.dykstrom.jcc.common.ast.IdentifierDerefExpression
+import se.dykstrom.jcc.common.ast.IdentifierNameExpression
 import se.dykstrom.jcc.common.ast.IntegerLiteral
 import se.dykstrom.jcc.common.ast.VariableDeclarationStatement
 import se.dykstrom.jcc.common.functions.UserDefinedFunction
 import se.dykstrom.jcc.common.symbols.Scope.GLOBAL
 import se.dykstrom.jcc.common.types.Arr
+import se.dykstrom.jcc.common.types.FixedStr
 import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.Str
 import se.dykstrom.jcc.common.utils.GcOptions
@@ -153,6 +161,25 @@ internal class BasicCodeGeneratorGcTests : AbstractBasicCodeGeneratorTests() {
     }
 
     @Test
+    fun shouldNotEmitGlobalRootForFixedLengthString() {
+        // dim f as string * 5 : f = "foo"  ->  f is a buffer outside the heap, written in place
+        val identifier = Identifier("f", FixedStr.from(5))
+        val dim = VariableDeclarationStatement(0, 0, listOf(Declaration(0, 0, "f", identifier.type())), GLOBAL)
+        val assign = AssignStatement(IdentifierNameExpression(0, 0, identifier), SL_FOO)
+        val print = PrintStatement(0, 0, listOf(CastToStrExpression(0, 0, IdentifierDerefExpression(0, 0, identifier))))
+
+        val result = assembleProgram(cg, listOf(dim, assign, print))
+
+        assertContains(result, listOf(
+            "@_f = private global [6 x i8] zeroinitializer",
+            "@jcc.gc.global.roots = private global [1 x { ptr, i64 }] [{ ptr, i64 } { ptr null, i64 0 }]",
+            "call void @bas_lset(ptr @_f, i64 5, ptr @",
+        ))
+        // Reading uses the address of the buffer
+        assertNotContains(result, listOf("load [6 x i8]", "load ptr, ptr @_f"))
+    }
+
+    @Test
     fun shouldEmitGlobalRootRangeForStringArray() {
         // dim sa$(3)  ->  a string array's element region is one range spanning all elements.
         val identStrArr = Identifier("sa$", Arr.from(1, Str.INSTANCE))
@@ -165,6 +192,20 @@ internal class BasicCodeGeneratorGcTests : AbstractBasicCodeGeneratorTests() {
         val result = assembleProgram(cg, listOf(dim))
 
         assertContains(result, listOf("{ ptr, i64 } { ptr @_sa.do_arr, i64 3 }"))
+    }
+
+    @Test
+    fun shouldNotEmitGlobalRootForFixedLengthStringArray() {
+        // dim fs(2) as string * 5  ->  the elements are buffers outside the heap
+        val type = Arr.from(1, FixedStr.from(5))
+        val declaration = ArrayDeclaration(0, 0, "fs", type, listOf(IntegerLiteral(0, 0, 3)))
+
+        val result = assembleProgram(cg, listOf(VariableDeclarationStatement(0, 0, listOf(declaration), GLOBAL)))
+
+        assertContains(result, listOf(
+            "@_fs_arr = private global [3 x [6 x i8]] zeroinitializer",
+            "@jcc.gc.global.roots = private global [1 x { ptr, i64 }] [{ ptr, i64 } { ptr null, i64 0 }]",
+        ))
     }
 
     @Test
@@ -237,4 +278,111 @@ internal class BasicCodeGeneratorGcTests : AbstractBasicCodeGeneratorTests() {
         // The register-into-rooted-destination variant creates no .gc.slot.
         assertNotContains(result, listOf(".gc.slot"))
     }
+
+    @Test
+    fun shouldWriteLineInputResultIntoFixedLengthString() {
+        val identifier = Identifier("f", FixedStr.from(5))
+
+        val result = assembleProgram(cg, listOf(dimFixed("f", 5), LineInputStatement.builder(identifier).build()))
+
+        assertContains(result, listOf(
+            "%4 = call ptr @bas_read_line()",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "call void @bas_lset(ptr @_f, i64 5, ptr %5)",
+        ))
+        assertNotContains(result, listOf(".gc.slot", "ptr %5, ptr @_f"))
+    }
+
+    @Test
+    fun shouldSwapFixedLengthStringsThroughRootedCopy() {
+        val swap = SwapStatement(ineFixed("f", 5), ineFixed("g", 3))
+
+        val result = assembleProgram(cg, listOf(dimFixed("f", 5), dimFixed("g", 3), swap))
+
+        assertContains(result, listOf(
+            "%4 = call ptr @bas_left_str_i64(ptr @_f, i64 5)",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "store ptr %5, ptr %_.gc.slot.0",
+            "call void @bas_lset(ptr @_f, i64 5, ptr @_g)",
+            "call void @bas_lset(ptr @_g, i64 3, ptr %5)",
+        ))
+    }
+
+    @Test
+    fun shouldSwapFixedAndVariableLengthStrings() {
+        assertSwapsFixedAndVariable(SwapStatement(ineFixed("f", 5), INE_STR_S))
+    }
+
+    @Test
+    fun shouldSwapVariableAndFixedLengthStrings() {
+        assertSwapsFixedAndVariable(SwapStatement(INE_STR_S, ineFixed("f", 5)))
+    }
+
+    private fun assertSwapsFixedAndVariable(swap: SwapStatement) {
+        val result = assembleProgram(cg, listOf(dimFixed("f", 5), swap))
+
+        assertContains(result, listOf(
+            "%4 = call ptr @bas_left_str_i64(ptr @_f, i64 5)",
+            "%5 = call ptr @jcc_gc_register(ptr %4)",
+            "%6 = load ptr, ptr @_s.do",
+            "call void @bas_lset(ptr @_f, i64 5, ptr %6)",
+            "store ptr %5, ptr @_s.do",
+        ))
+    }
+
+    @Test
+    fun shouldJustifyFixedLengthStringInPlace() {
+        val rset = JustifyStatement(0, 0, JustifyStatement.Side.RIGHT, ineFixed("f", 5), SL_FOO)
+
+        val result = assembleProgram(cg, listOf(dimFixed("f", 5), rset))
+
+        assertContains(result, listOf("call void @bas_rset(ptr @_f, i64 5, ptr @"))
+        assertNotContains(result, listOf("@bas_left_str_i64", ".gc.slot"))
+    }
+
+    @Test
+    fun shouldJustifyRootedCopyOfVariableLengthString() {
+        val lset = JustifyStatement(0, 0, JustifyStatement.Side.LEFT, INE_STR_S, SL_FOO)
+
+        val result = assembleProgram(cg, listOf(lset))
+
+        assertContains(result, listOf(
+            "%4 = load ptr, ptr @_s.do",
+            "%5 = call i64 @strlen(ptr %4)",
+            "%6 = call ptr @bas_left_str_i64(ptr %4, i64 %5)",
+            "%7 = call ptr @jcc_gc_register(ptr %6)",
+            "store ptr %7, ptr %_.gc.slot.0",
+            "call void @bas_lset(ptr %7, i64 %5, ptr @",
+            "store ptr %7, ptr @_s.do",
+        ))
+    }
+
+    @Test
+    fun shouldLimitArgumentsOfMidStatement() {
+        val mid = MidStatement(0, 0, ineFixed("f", 5), IDE_I64_A, IntegerLiteral(0, 0, 2), SL_FOO)
+
+        val result = assembleProgram(cg, listOf(dimFixed("f", 5), mid))
+
+        assertContains(result, listOf(
+            "%5 = icmp sgt i64 %4, 32767",
+            "%6 = select i1 %5, i64 -1, i64 %4",
+            "call void @bas_mid_set(ptr @_f, i64 5, i64 %6, i64 2, ptr @",
+        ))
+    }
+
+    @Test
+    fun shouldPassLengthOfTargetInMidStatementWithoutLength() {
+        val mid = MidStatement(0, 0, INE_STR_S, IntegerLiteral(0, 0, 2), null, SL_FOO)
+
+        val result = assembleProgram(cg, listOf(mid))
+
+        assertContains(result, listOf("call void @bas_mid_set(ptr %7, i64 %5, i64 2, i64 %5, ptr @"))
+        assertNotContains(result, listOf("select"))
+    }
+
+    private fun ineFixed(name: String, length: Int) =
+        IdentifierNameExpression(0, 0, Identifier(name, FixedStr.from(length)))
+
+    private fun dimFixed(name: String, length: Int) =
+        VariableDeclarationStatement(0, 0, listOf(Declaration(0, 0, name, FixedStr.from(length))), GLOBAL)
 }

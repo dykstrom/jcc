@@ -49,7 +49,9 @@ public final class LibJccBasBuiltIns {
     public static final Function JF_INSTR_STR_STR = new LibraryFunction(".instr", List.of(Str.INSTANCE, Str.INSTANCE), I64.INSTANCE, new ExternalFunction("bas_instr_str_str"));
     public static final Function JF_LCASE_STR = new LibraryFunction(".lcase$", List.of(Str.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_lcase_str"));
     public static final Function JF_LEFT_STR_I64 = new LibraryFunction(".left$", List.of(Str.INSTANCE, I64.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_left_str_i64"));
+    public static final Function JF_LSET = new LibraryFunction(".lset", List.of(Ptr.INSTANCE, I64.INSTANCE, Str.INSTANCE), Void.INSTANCE, new ExternalFunction("bas_lset"));
     public static final Function JF_LTRIM_STR = new LibraryFunction(".ltrim$", List.of(Str.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_ltrim_str"));
+    public static final Function JF_MID_SET = new LibraryFunction(".mid_set", List.of(Ptr.INSTANCE, I64.INSTANCE, I64.INSTANCE, I64.INSTANCE, Str.INSTANCE), Void.INSTANCE, new ExternalFunction("bas_mid_set"));
     public static final Function JF_MID_STR_I64 = new LibraryFunction(".mid$", List.of(Str.INSTANCE, I64.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_mid_str_i64"));
     public static final Function JF_MID_STR_I64_I64 = new LibraryFunction(".mid$", List.of(Str.INSTANCE, I64.INSTANCE, I64.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_mid_str_i64_i64"));
     public static final Function JF_MKD_F64 = new LibraryFunction(".mkd$", List.of(F64.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_mkd_f64"));
@@ -64,6 +66,7 @@ public final class LibJccBasBuiltIns {
     public static final Function JF_RIGHT_STR_I64 = new LibraryFunction(".right$", List.of(Str.INSTANCE, I64.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_right_str_i64"));
     public static final Function JF_RND = new LibraryFunction(".rnd", List.of(), F32.INSTANCE, new ExternalFunction("bas_rnd"));
     public static final Function JF_RND_F32 = new LibraryFunction(".rnd", List.of(F32.INSTANCE), F32.INSTANCE, new ExternalFunction("bas_rnd_f32"));
+    public static final Function JF_RSET = new LibraryFunction(".rset", List.of(Ptr.INSTANCE, I64.INSTANCE, Str.INSTANCE), Void.INSTANCE, new ExternalFunction("bas_rset"));
     public static final Function JF_RTRIM_STR = new LibraryFunction(".rtrim$", List.of(Str.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_rtrim_str"));
     public static final Function JF_SLEEP_F64 = new LibraryFunction(".sleep", List.of(F64.INSTANCE), Void.INSTANCE, new ExternalFunction("bas_sleep_f64"));
     public static final Function JF_SPACE_I64 = new LibraryFunction(".space$", List.of(I64.INSTANCE), Str.INSTANCE, new ExternalFunction("bas_space_i64"));

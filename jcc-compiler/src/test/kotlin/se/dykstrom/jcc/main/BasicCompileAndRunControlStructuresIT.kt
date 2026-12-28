@@ -264,6 +264,13 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun forLoopWithoutStepForEachCounterType() {
+        val sourcePath = createSourceFile(FOR_LOOPS_WITHOUT_STEP, BASIC)
+        compileAndAssertSuccess(sourcePath, BASIC)
+        runAndAssertSuccess(listOf(), FOR_LOOPS_WITHOUT_STEP_OUTPUT)
+    }
+
+    @Test
     fun forLoopWithZeroIterations() {
         val source = listOf(
             "FOR i% = 5 TO 1",
@@ -839,6 +846,22 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "1.000000", "0.500000", "0.000000",
             "1", "2", "3",
             "2", "4",
+        )
+
+        // A counter with no type suffix is SINGLE
+        val FOR_LOOPS_WITHOUT_STEP = listOf(
+            "FOR i = 1 TO 3: PRINT i: NEXT",
+            "FOR i! = 1.5 TO 3: PRINT i!: NEXT",
+            "FOR i% = 1 TO 3: PRINT i%: NEXT",
+            "FOR i& = 4 TO 6: PRINT i&: NEXT",
+            "FOR i# = 0.25 TO 2: PRINT i#: NEXT",
+        )
+        val FOR_LOOPS_WITHOUT_STEP_OUTPUT = listOf(
+            "1.000000", "2.000000", "3.000000",
+            "1.500000", "2.500000",
+            "1", "2", "3",
+            "4", "5", "6",
+            "0.250000", "1.250000",
         )
     }
 }

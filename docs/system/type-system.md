@@ -1,6 +1,6 @@
 # Type system
 
-Types are defined in `jcc-base` under `common/types/` as immutable value objects implementing the `Type` interface: numeric types (`I8`, `I32`, `I64`, `I128`, `F32`, `F64` under `IntegerType`/`FloatType`/`NumericType`), plus `Bool`, `Str`, `Arr`, `Fun`, `Opaque`, `Ptr`, `Void`, and helpers (`AmbiguousType`, `NamedType`, `Varargs`). `Str` extends `AbstractType` directly, not a numeric type.
+Types are defined in `jcc-base` under `common/types/` as immutable value objects implementing the `Type` interface: numeric types (`I8`, `I32`, `I64`, `I128`, `F32`, `F64` under `IntegerType`/`FloatType`/`NumericType`), plus `Bool`, `Str`, `FixedStr`, `Arr`, `Fun`, `Opaque`, `Ptr`, `Void`, and helpers (`AmbiguousType`, `NamedType`, `Varargs`). `Str` extends `AbstractType` directly, not a numeric type.
 
 Type checking and inference run through a `TypeManager` hierarchy: the `TypeManager` interface, `AbstractTypeManager`, and `DefaultTypeManager` in `jcc-base/common/compiler/`, with per-language subclasses — `BasicTypeManager` (`jcc-basic/type/`), `ColTypeManager` (`jcc-col/type/`), `AssembunnyTypeManager` (`jcc-assembunny/types/`). Tiny uses the base `DefaultTypeManager` directly. The `TypeManager` is created by `CompilerFactory` and used by both the semantics parser and the code generators.
 
@@ -14,7 +14,7 @@ In COL the call must follow the `become` tail-position check. A `become` must re
 
 There is one cast node per category, `CastToIntExpression` and `CastToFloatExpression`, each taking the destination type as a constructor argument. That type is part of node equality, so casts to `i32` and to `i64` over the same subexpression are different nodes. A typed AST node has to override `equals` and `hashCode` to get that: `UnaryExpression.equals` compares the concrete class and the subexpression only, so a subclass that adds a destination type inherits an equality that ignores it, and two nodes differing only in width compare equal. Nothing in the build catches the omission.
 
-`BasicSemanticsParser` makes every implicit numeric conversion explicit, not just widening — at assignment, function arguments and return, array subscripts, mixed binary/relational operands, and SLEEP/RANDOMIZE. The cast comes from `BasicTypeManager.castTo`, which `SwapCodeGenerator` also calls for a `SWAP` of two types:
+`BasicSemanticsParser` makes every implicit conversion explicit. A read of a fixed-length string gets a `CastToStrExpression` (see "FixedStr" below). Numeric conversions get a cast, not just widening — at assignment, function arguments and return, array subscripts, mixed binary/relational operands, and SLEEP/RANDOMIZE. The cast comes from `BasicTypeManager.castTo`, which `SwapCodeGenerator` also calls for a `SWAP` of two types:
 
 | From | To | Cast |
 |------|----|------|
@@ -48,13 +48,21 @@ holds `K` cast to `F32`. Two literal operands keep their types, so `1 / 3` is st
 
 Overload resolution adds up a cost per argument cast, from the protected hook `AbstractTypeManager.castCost`, and picks the cheapest overload. A tie is ambiguous. The default cost is 1, which counts casts, and COL keeps it. `BasicTypeManager` overrides it, because any BASIC number converts to any other, so counting casts made `str$(x!)` ambiguous. From cheapest: a wider type of the same kind (1), an integer to `F64` (2), an integer to `F32` (3), a narrower type of the same kind (4), a float to `I64` (5), and a float to `I32` (6). The last step keeps `hex$(x!)` from being a tie between the `I64` and `I32` overloads.
 
-Assignability (`isAssignableFrom`) is language-specific: `BasicTypeManager` allows any numeric ↔ numeric; `ColTypeManager` allows integer and float widening (and exact match otherwise); `DefaultTypeManager`/`AssembunnyTypeManager` return `true` (permissive).
+Assignability (`isAssignableFrom`) is language-specific: `BasicTypeManager` allows any numeric ↔ numeric, and `Str` and `FixedStr` of any length both ways; `ColTypeManager` allows integer and float widening (and exact match otherwise); `DefaultTypeManager`/`AssembunnyTypeManager` return `true` (permissive).
 
 `isAssignableFrom` and `canPromote` must agree on which widenings exist. `resolveFunction` ranks candidates with `isAssignableFrom`, while `resolveArgs` inserts the cast only when `canPromote` holds, so a widening that one accepts and the other rejects makes the call unresolvable rather than silently wrong: with float widening missing from `ColTypeManager`, an `f32` argument did not match an `f64` parameter even though `canPromote` calls the conversion lossless.
 
 ## AmbiguousType
 
 Created in `IdentifierDerefSemanticsParser` when an identifier name resolves to more than one overloaded function — its type becomes an `AmbiguousType` holding the set of candidate `Fun` types. Resolved later in `AbstractTypeManager.resolveFunction`/`resolveArgs`: when the ambiguous set contains the formal parameter type, the identifier is narrowed to that type (`withType`); a `SemanticsException` is thrown if none matches.
+
+## FixedStr
+
+`FixedStr` is the type of BASIC's `STRING * n`. It carries the length, and two values are equal only when their lengths are equal. `BasicTypeManager.getTypeName` returns `string * n`.
+
+`FixedStr` is not a subclass of `Str`. A fixed-length string is a buffer outside the garbage-collected heap, so the `instanceof Str` filters that find garbage collector roots must skip it. Its LLVM type is `[n+1 x i8]`, where the extra byte is a NUL that is never overwritten.
+
+Only a variable or an array element has type `FixedStr`, never a value. `BasicSemanticsParser` wraps every read of one in a `CastToStrExpression`, which has type `Str`. The operator rules, overload resolution and `PRINT` therefore see an ordinary string, and an error message about a value says `string`, not `string * 5`. See "Reads and writes of a fixed-length string" in `basic-language.md`.
 
 ## Opaque
 

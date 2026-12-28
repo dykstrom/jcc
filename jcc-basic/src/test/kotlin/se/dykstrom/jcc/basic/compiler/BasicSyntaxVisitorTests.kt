@@ -17,6 +17,7 @@
 
 package se.dykstrom.jcc.basic.compiler
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_3
@@ -27,15 +28,11 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_F64_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_A
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_I64_B
 import se.dykstrom.jcc.basic.BasicTests.Companion.IDE_STR_S
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_0
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_10
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_255
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_4
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_5
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M1
 import se.dykstrom.jcc.basic.BasicTests.Companion.IL_M3
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_F64_F
 import se.dykstrom.jcc.basic.BasicTests.Companion.INE_F64_G
@@ -48,14 +45,21 @@ import se.dykstrom.jcc.basic.BasicTests.Companion.SL_C
 import se.dykstrom.jcc.basic.ast.expression.EqvExpression
 import se.dykstrom.jcc.basic.ast.expression.ImpExpression
 import se.dykstrom.jcc.basic.ast.statement.*
+import se.dykstrom.jcc.basic.type.SizedNamedType
 import se.dykstrom.jcc.common.ast.*
+import se.dykstrom.jcc.common.ast.IntegerLiteral.M_ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
+import se.dykstrom.jcc.common.ast.IntegerLiteral.TWO
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ZERO
 import se.dykstrom.jcc.common.symbols.Scope.GLOBAL
+import se.dykstrom.jcc.common.types.Arr
 import se.dykstrom.jcc.common.types.F32
 import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.common.types.I32
 import se.dykstrom.jcc.common.types.I64
 import se.dykstrom.jcc.common.types.Identifier
 import se.dykstrom.jcc.common.types.NamedType
+import se.dykstrom.jcc.common.types.Str
 import se.dykstrom.jcc.common.utils.FormatUtils.EOL
 
 class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
@@ -152,7 +156,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun shouldParseCommentTrailingAStatement() {
         // The trailing comment becomes a statement of its own, after the statement it trails
-        val ps = PrintStatement(0, 0, listOf(IL_1))
+        val ps = PrintStatement(0, 0, listOf(ONE))
         val cs = CommentStatement(0, 0)
         parseAndAssert("PRINT 1 ' why not", listOf(ps, cs))
     }
@@ -249,8 +253,8 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         parseAndAssert("deflng n : defsng s : n = 1 : s = 1", listOf(
             DefLngStatement(0, 0, setOf('n')),
             DefSngStatement(0, 0, setOf('s')),
-            AssignStatement(0, 0, ineN, IL_1),
-            AssignStatement(0, 0, ineS, IL_1)
+            AssignStatement(0, 0, ineN, ONE),
+            AssignStatement(0, 0, ineS, ONE)
         ))
     }
 
@@ -286,6 +290,18 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         val declaration3 = Declaration("s", NamedType("String"))
         val expectedStatements = listOf(VariableDeclarationStatement(listOf(declaration1, declaration2, declaration3), GLOBAL))
         parseAndAssert("Dim i As Integer, d As Double, s As String", expectedStatements)
+    }
+
+    /**
+     * The length is carried into the AST as it is written, like the type name in front of it.
+     */
+    @Test
+    fun shouldParseDimWithLength() {
+        val length = IdentifierDerefExpression(0, 0, Identifier("MAX", F32.INSTANCE))
+        val declaration1 = Declaration("a", SizedNamedType(NamedType("String"), IL_5))
+        val declaration2 = Declaration("b", SizedNamedType(NamedType("STRING"), length))
+        val expectedStatements = listOf(VariableDeclarationStatement(listOf(declaration1, declaration2), GLOBAL))
+        parseAndAssert("DIM a AS String * 5, b AS STRING * MAX", expectedStatements)
     }
 
     /**
@@ -326,7 +342,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
             0,
             0,
             IL_10,
-            MulExpression(0, 0, IL_5, SubExpression(0, 0, IL_1, IL_1))
+            MulExpression(0, 0, IL_5, SubExpression(0, 0, ONE, ONE))
         )
         val declaration = DeclarationAssignment(0, 0, "foo", null, expression)
         val declarations = listOf(declaration)
@@ -356,7 +372,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun shouldParseMultiConstStatement() {
         val xorExpression = XorExpression(0, 0, IL_10, IL_4)
         val xorDeclaration = DeclarationAssignment(0, 0, "foo", null, xorExpression)
-        val subExpression = SubExpression(0, 0, IL_0, IL_4)
+        val subExpression = SubExpression(0, 0, ZERO, IL_4)
         val subDeclaration = DeclarationAssignment(0, 0, "bar", null, subExpression)
         val declarations = listOf(xorDeclaration, subDeclaration)
         val expectedStatement = ConstDeclarationStatement(0, 0, declarations)
@@ -365,7 +381,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseMultiConstStatementWithDifferentTypes() {
-        val subExpression = SubExpression(0, 0, IL_1, FL_7_5_E10)
+        val subExpression = SubExpression(0, 0, ONE, FL_7_5_E10)
         val subDeclaration = DeclarationAssignment(0, 0, "foo", null, subExpression)
         val addExpression = AddExpression(0, 0, SL_B, SL_C)
         val addDeclaration = DeclarationAssignment(0, 0, "bar", null, addExpression)
@@ -376,11 +392,11 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun shouldParseConstStatementWithConstant() {
-        val subExpression = SubExpression(0, 0, IL_1, IL_4)
+        val subExpression = SubExpression(0, 0, ONE, IL_4)
         val subDeclaration = DeclarationAssignment(0, 0, "foo", null, subExpression)
         // Since the syntax visitor does not know the type of foo, it will be assigned the default type F32
         val identifierExpression = IdentifierDerefExpression(0, 0, Identifier("foo", F32.INSTANCE))
-        val addExpression = AddExpression(0, 0, identifierExpression, IL_0)
+        val addExpression = AddExpression(0, 0, identifierExpression, ZERO)
         val addDeclaration = DeclarationAssignment(0, 0, "bar", null, addExpression)
         val declarations = listOf(subDeclaration, addDeclaration)
         val expectedStatement = ConstDeclarationStatement(0, 0, declarations)
@@ -553,7 +569,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun testRandomizeAndAssign() {
         val randomizeStatement = RandomizeStatement(0, 0)
-        val assignStatement = AssignStatement(0, 0, INE_I64_A, IL_2)
+        val assignStatement = AssignStatement(0, 0, INE_I64_A, TWO)
         val expectedStatements = listOf(randomizeStatement, assignStatement)
 
         parseAndAssert(
@@ -578,6 +594,40 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         val ineX = IdentifierNameExpression(0, 0, Identifier("x!", F32.INSTANCE))
         val ineN = IdentifierNameExpression(0, 0, Identifier("n&", I32.INSTANCE))
         parseAndAssert("swap x!, n&", SwapStatement(0, 0, ineX, ineN))
+    }
+
+    @Test
+    fun testLsetAndRset() {
+        parseAndAssert("lset s$ = \"A\"", JustifyStatement(0, 0, JustifyStatement.Side.LEFT, INE_STR_S, SL_A))
+        parseAndAssert("RSET s$ = \"A\"", JustifyStatement(0, 0, JustifyStatement.Side.RIGHT, INE_STR_S, SL_A))
+    }
+
+    @Test
+    fun testLsetArrayElement() {
+        val element = ArrayAccessExpression(0, 0, Identifier("s$", Arr.from(1, Str.INSTANCE)), listOf(IL_3))
+        parseAndAssert("LSET s$(3) = \"A\"", JustifyStatement(0, 0, JustifyStatement.Side.LEFT, element, SL_A))
+    }
+
+    @Test
+    fun testMidStatement() {
+        listOf("MID$", "Mid$", "mid$").forEach { word ->
+            parseAndAssert("$word(s$, 3) = \"A\"", MidStatement(0, 0, INE_STR_S, IL_3, null, SL_A))
+            parseAndAssert("$word(s$, 3, 4) = \"A\"", MidStatement(0, 0, INE_STR_S, IL_3, IL_4, SL_A))
+        }
+    }
+
+    @Test
+    fun testMidStatementAfterThen() {
+        val mid = MidStatement(0, 0, INE_STR_S, IL_3, null, SL_A)
+        val statement = parse("IF a% THEN MID$(s$, 3) = \"A\"").statements.single() as IfStatement
+        assertEquals(listOf(mid), statement.thenStatements)
+    }
+
+    @Test
+    fun testMidFunctionInCondition() {
+        val statement = parse("IF mid$(s$, 3) = \"A\" THEN PRINT").statements.single() as IfStatement
+        val call = (statement.expression as EqualExpression).left as FunctionCallExpression
+        assertEquals("mid$", call.identifier.name())
     }
 
     @Test
@@ -614,7 +664,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun testPrintAndRem() {
-        val ps = PrintStatement(0, 0, listOf(IL_1))
+        val ps = PrintStatement(0, 0, listOf(ONE))
         val cs = CommentStatement(0, 0, null)
         val expectedStatements = listOf(ps, cs)
 
@@ -758,7 +808,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun testNegatedNegativeLiterals() {
         testPrintOneExpression("-(-5)", IntegerLiteral(0, 0, 5))
         testPrintOneExpression("- -5", IntegerLiteral(0, 0, 5))
-        testPrintOneExpression("-&HFFFFFFFFFFFFFFFF", IL_1)
+        testPrintOneExpression("-&HFFFFFFFFFFFFFFFF", ONE)
         testPrintOneExpression("-(-1.5)", FloatLiteral(0, 0, "1.5", F32.INSTANCE))
     }
 
@@ -813,7 +863,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun testNegativeDereference() = testPrintOneExpression("-a%", NegateExpression(0, 0, IDE_I64_A))
 
     @Test
-    fun testNegativeSubExpr() = testPrintOneExpression("-(1+a%)", NegateExpression(0, 0, AddExpression(0, 0, IL_1, IDE_I64_A)))
+    fun testNegativeSubExpr() = testPrintOneExpression("-(1+a%)", NegateExpression(0, 0, AddExpression(0, 0, ONE, IDE_I64_A)))
 
     @Test
     fun testNegativeHexadecimalExpr() = testPrintOneExpression("-(&HFF + -&H3)", NegateExpression(0, 0, AddExpression(0, 0, IL_255, IL_M3)))
@@ -831,19 +881,19 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun testAddWithOctal() = testPrintOneExpression("3 + &H03", AddExpression(0, 0, IL_3, IL_3))
 
     @Test
-    fun testSub() = testPrintOneExpression("1-4", SubExpression(0, 0, IL_1, IL_4))
+    fun testSub() = testPrintOneExpression("1-4", SubExpression(0, 0, ONE, IL_4))
 
     @Test
-    fun testSubFromNegativeNumber() = testPrintOneExpression("-1-4", SubExpression(0, 0, IL_M1, IL_4))
+    fun testSubFromNegativeNumber() = testPrintOneExpression("-1-4", SubExpression(0, 0, M_ONE, IL_4))
 
     @Test
-    fun testMul() = testPrintOneExpression("1*2", MulExpression(0, 0, IL_1, IL_2))
+    fun testMul() = testPrintOneExpression("1*2", MulExpression(0, 0, ONE, TWO))
 
     @Test
-    fun testMulWithFloat() = testPrintOneExpression("1*.3", MulExpression(0, 0, IL_1, FL_0_3))
+    fun testMulWithFloat() = testPrintOneExpression("1*.3", MulExpression(0, 0, ONE, FL_0_3))
 
     @Test
-    fun testExpWithFloat() = testPrintOneExpression("1^.3", PowExpression(0, 0, IL_1, FL_0_3))
+    fun testExpWithFloat() = testPrintOneExpression("1^.3", PowExpression(0, 0, ONE, FL_0_3))
 
     @Test
     fun testDiv() = testPrintOneExpression("10/5", DivExpression(0, 0, IL_10, IL_5))
@@ -859,28 +909,28 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun testAddAndSub() {
-        val ae = AddExpression(0, 0, IL_1, IL_2)
+        val ae = AddExpression(0, 0, ONE, TWO)
         val se = SubExpression(0, 0, ae, IL_3)
         testPrintOneExpression("1 + 2 - 3", se)
     }
 
     @Test
     fun testAddAndMul() {
-        val me = MulExpression(0, 0, IL_10, IL_2)
+        val me = MulExpression(0, 0, IL_10, TWO)
         val ae = AddExpression(0, 0, IL_5, me)
         testPrintOneExpression("5 + 10 * 2", ae)
     }
 
     @Test
     fun testAddAndMulWitFloat() {
-        val me = MulExpression(0, 0, IL_10, IL_2)
+        val me = MulExpression(0, 0, IL_10, TWO)
         val ae = AddExpression(0, 0, FL_7_5_E10, me)
         testPrintOneExpression("7.5E10 + 10 * 2", ae)
     }
 
     @Test
     fun testAddAndMod() {
-        val me = ModExpression(0, 0, IL_10, IL_2)
+        val me = ModExpression(0, 0, IL_10, TWO)
         val ae = AddExpression(0, 0, IL_5, me)
         testPrintOneExpression("5 + 10 MOD 2", ae)
     }
@@ -888,14 +938,14 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun testMulAndIDiv() {
         val me = MulExpression(0, 0, IL_5, IL_10)
-        val ie = IDivExpression(0, 0, me, IL_2)
+        val ie = IDivExpression(0, 0, me, TWO)
         testPrintOneExpression("5 * 10 \\ 2", ie)
     }
 
     // Integer division binds looser than * and /: 10 \ 4 * 2 == 10 \ (4 * 2)
     @Test
     fun testIDivAndMul() {
-        val me = MulExpression(0, 0, IL_4, IL_2)
+        val me = MulExpression(0, 0, IL_4, TWO)
         val ie = IDivExpression(0, 0, IL_10, me)
         testPrintOneExpression("10 \\ 4 * 2", ie)
     }
@@ -903,7 +953,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     // MOD binds looser than integer division: 10 MOD 4 \ 2 == 10 MOD (4 \ 2)
     @Test
     fun testModAndIDiv() {
-        val ie = IDivExpression(0, 0, IL_4, IL_2)
+        val ie = IDivExpression(0, 0, IL_4, TWO)
         val me = ModExpression(0, 0, IL_10, ie)
         testPrintOneExpression("10 MOD 4 \\ 2", me)
     }
@@ -911,7 +961,7 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     // MOD binds looser than *: 5 MOD 4 * 2 == 5 MOD (4 * 2)
     @Test
     fun testModAndMul() {
-        val mul = MulExpression(0, 0, IL_4, IL_2)
+        val mul = MulExpression(0, 0, IL_4, TWO)
         val mod = ModExpression(0, 0, IL_5, mul)
         testPrintOneExpression("5 MOD 4 * 2", mod)
     }
@@ -919,41 +969,41 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun testAddAndMulWithPar() {
         val ae = AddExpression(0, 0, IL_5, IL_10)
-        val me = MulExpression(0, 0, ae, IL_2)
+        val me = MulExpression(0, 0, ae, TWO)
         testPrintOneExpression("(5 + 10) * 2", me)
     }
 
     @Test
     fun testMulAndAddWithPar() {
         val ae = AddExpression(0, 0, IL_5, IL_10)
-        val me = MulExpression(0, 0, IL_2, ae)
+        val me = MulExpression(0, 0, TWO, ae)
         testPrintOneExpression("2 * (5 + 10)", me)
     }
 
     @Test
     fun testAddAndMulAndSubWithPar() {
         val ae = AddExpression(0, 0, IL_5, IL_10)
-        val se = SubExpression(0, 0, IL_1, IL_2)
+        val se = SubExpression(0, 0, ONE, TWO)
         val me = MulExpression(0, 0, ae, se)
         testPrintOneExpression("(5 + 10) * (1 - 2)", me)
     }
 
     @Test
     fun testExpAndSub() {
-        val ee = PowExpression(0, 0, IL_1, IL_2)
+        val ee = PowExpression(0, 0, ONE, TWO)
         val se = SubExpression(0, 0, ee, IL_3)
         testPrintOneExpression("1 ^ 2 - 3", se)
     }
 
     @Test
     fun testExpWithNegativeExponent() {
-        val ee = PowExpression(0, 0, IL_1, IL_M3)
+        val ee = PowExpression(0, 0, ONE, IL_M3)
         testPrintOneExpression("1^-3", ee) // This is 1^(-3)
     }
 
     @Test
     fun testNegatedExponentiationExpression() {
-        val ee = PowExpression(0, 0, IL_5, IL_2)
+        val ee = PowExpression(0, 0, IL_5, TWO)
         val ne = NegateExpression(0, 0, ee)
         testPrintOneExpression("-5^2", ne) // This is -(5^2)
     }
@@ -1039,22 +1089,22 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     }
 
     @Test
-    fun testEqual() = testPrintOneExpression("1 = 4", EqualExpression(0, 0, IL_1, IL_4))
+    fun testEqual() = testPrintOneExpression("1 = 4", EqualExpression(0, 0, ONE, IL_4))
 
     @Test
-    fun testNotEqual() = testPrintOneExpression("1 <> 4", NotEqualExpression(0, 0, IL_1, IL_4))
+    fun testNotEqual() = testPrintOneExpression("1 <> 4", NotEqualExpression(0, 0, ONE, IL_4))
 
     @Test
-    fun testGreaterThan() = testPrintOneExpression("1 > 4", GreaterExpression(0, 0, IL_1, IL_4))
+    fun testGreaterThan() = testPrintOneExpression("1 > 4", GreaterExpression(0, 0, ONE, IL_4))
 
     @Test
-    fun testGreaterThanOrEqual() = testPrintOneExpression("1 >= 4", GreaterOrEqualExpression(0, 0, IL_1, IL_4))
+    fun testGreaterThanOrEqual() = testPrintOneExpression("1 >= 4", GreaterOrEqualExpression(0, 0, ONE, IL_4))
 
     @Test
-    fun testLessThan() = testPrintOneExpression("1 < 4", LessExpression(0, 0, IL_1, IL_4))
+    fun testLessThan() = testPrintOneExpression("1 < 4", LessExpression(0, 0, ONE, IL_4))
 
     @Test
-    fun testLessThanOrEqual() = testPrintOneExpression("1 <= 4", LessOrEqualExpression(0, 0, IL_1, IL_4))
+    fun testLessThanOrEqual() = testPrintOneExpression("1 <= 4", LessOrEqualExpression(0, 0, ONE, IL_4))
 
     @Test
     fun testEqualStrings() = testPrintOneExpression("\"A\" = \"B\"", EqualExpression(0, 0, SL_A, SL_B))
@@ -1064,87 +1114,87 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
 
     @Test
     fun testAnd() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_1)
-        val e2 = EqualExpression(0, 0, IL_1, IL_2)
+        val e1 = EqualExpression(0, 0, ONE, ONE)
+        val e2 = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 1 AND 1 = 2", AndExpression(0, 0, e1, e2))
     }
 
     @Test
     fun testOr() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_1)
-        val e2 = EqualExpression(0, 0, IL_1, IL_2)
+        val e1 = EqualExpression(0, 0, ONE, ONE)
+        val e2 = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 1 OR 1 = 2", OrExpression(0, 0, e1, e2))
     }
 
     @Test
     fun testXor() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_1)
-        val e2 = EqualExpression(0, 0, IL_1, IL_2)
+        val e1 = EqualExpression(0, 0, ONE, ONE)
+        val e2 = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 1 XOR 1 = 2", XorExpression(0, 0, e1, e2))
     }
 
     @Test
     fun testNot() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_1)
+        val e1 = EqualExpression(0, 0, ONE, ONE)
         testPrintOneExpression("NOT 1 = 1", NotExpression(0, 0, e1))
     }
 
     @Test
     fun testOrXor() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_1)
-        val e2 = EqualExpression(0, 0, IL_1, IL_2)
-        val e3 = NotEqualExpression(0, 0, IL_1, IL_3)
+        val e1 = EqualExpression(0, 0, ONE, ONE)
+        val e2 = EqualExpression(0, 0, ONE, TWO)
+        val e3 = NotEqualExpression(0, 0, ONE, IL_3)
         testPrintOneExpression("1 = 1 OR 1 = 2 XOR 1 <> 3", XorExpression(0, 0, OrExpression(0, 0, e1, e2), e3))
     }
 
     @Test
     fun testOrAnd() {
         val e1 = EqualExpression(0, 0, SL_A, SL_B)
-        val e2 = EqualExpression(0, 0, IL_1, IL_2)
-        val e3 = NotEqualExpression(0, 0, IL_1, IL_3)
+        val e2 = EqualExpression(0, 0, ONE, TWO)
+        val e3 = NotEqualExpression(0, 0, ONE, IL_3)
         testPrintOneExpression("\"A\" = \"B\" OR 1 = 2 AND 1 <> 3", OrExpression(0, 0, e1, AndExpression(0, 0, e2, e3)))
     }
 
     @Test
     fun testNotAnd() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_2)
-        val e2 = NotEqualExpression(0, 0, IL_1, IL_3)
+        val e1 = EqualExpression(0, 0, ONE, TWO)
+        val e2 = NotEqualExpression(0, 0, ONE, IL_3)
         testPrintOneExpression("NOT 1 = 2 AND 1 <> 3", AndExpression(0, 0, NotExpression(0, 0, e1), e2))
     }
 
     // OR binds tighter than XOR: 1 XOR 2 OR 3 == 1 XOR (2 OR 3)
     @Test
     fun testXorAndOr() {
-        val or = OrExpression(0, 0, IL_2, IL_3)
-        testPrintOneExpression("1 XOR 2 OR 3", XorExpression(0, 0, IL_1, or))
+        val or = OrExpression(0, 0, TWO, IL_3)
+        testPrintOneExpression("1 XOR 2 OR 3", XorExpression(0, 0, ONE, or))
     }
 
     // XOR binds tighter than EQV: 1 EQV 2 XOR 3 == 1 EQV (2 XOR 3)
     @Test
     fun testEqvAndXor() {
-        val xor = XorExpression(0, 0, IL_2, IL_3)
-        testPrintOneExpression("1 EQV 2 XOR 3", EqvExpression(0, 0, IL_1, xor))
+        val xor = XorExpression(0, 0, TWO, IL_3)
+        testPrintOneExpression("1 EQV 2 XOR 3", EqvExpression(0, 0, ONE, xor))
     }
 
     // EQV binds tighter than IMP: 1 IMP 2 EQV 3 == 1 IMP (2 EQV 3)
     @Test
     fun testImpAndEqv() {
-        val eqv = EqvExpression(0, 0, IL_2, IL_3)
-        testPrintOneExpression("1 IMP 2 EQV 3", ImpExpression(0, 0, IL_1, eqv))
+        val eqv = EqvExpression(0, 0, TWO, IL_3)
+        testPrintOneExpression("1 IMP 2 EQV 3", ImpExpression(0, 0, ONE, eqv))
     }
 
     // Full logical cascade: 1 IMP 2 OR 3 AND 4 == 1 IMP (2 OR (3 AND 4))
     @Test
     fun testImpOrAnd() {
         val and = AndExpression(0, 0, IL_3, IL_4)
-        val or = OrExpression(0, 0, IL_2, and)
-        testPrintOneExpression("1 IMP 2 OR 3 AND 4", ImpExpression(0, 0, IL_1, or))
+        val or = OrExpression(0, 0, TWO, and)
+        testPrintOneExpression("1 IMP 2 OR 3 AND 4", ImpExpression(0, 0, ONE, or))
     }
 
     // Relational operators are left-associative and chain: 1 = 2 = 3 == (1 = 2) = 3
     @Test
     fun testChainedEqual() {
-        val inner = EqualExpression(0, 0, IL_1, IL_2)
+        val inner = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 2 = 3", EqualExpression(0, 0, inner, IL_3))
     }
 
@@ -1152,71 +1202,71 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun testChainedLessAndEqual() {
         val inner = LessExpression(0, 0, IL_5, IL_4)
-        testPrintOneExpression("5 < 4 = 1", EqualExpression(0, 0, inner, IL_1))
+        testPrintOneExpression("5 < 4 = 1", EqualExpression(0, 0, inner, ONE))
     }
 
     @Test
     fun testAndNot() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_2)
-        val e2 = NotEqualExpression(0, 0, IL_1, IL_3)
+        val e1 = EqualExpression(0, 0, ONE, TWO)
+        val e2 = NotEqualExpression(0, 0, ONE, IL_3)
         testPrintOneExpression("1 = 2 AND NOT 1 <> 3", AndExpression(0, 0, e1, NotExpression(0, 0, e2)))
     }
 
     @Test
     fun testOrOr() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_2)
-        val e2 = EqualExpression(0, 0, IL_1, IL_3)
-        val e3 = EqualExpression(0, 0, IL_1, IL_1)
+        val e1 = EqualExpression(0, 0, ONE, TWO)
+        val e2 = EqualExpression(0, 0, ONE, IL_3)
+        val e3 = EqualExpression(0, 0, ONE, ONE)
         testPrintOneExpression("1 = 2 OR 1 = 3 OR 1 = 1", OrExpression(0, 0, OrExpression(0, 0, e1, e2), e3))
     }
 
     @Test
     fun testOrAndWithPar() {
-        val e1 = EqualExpression(0, 0, IL_1, IL_1)
-        val e2 = EqualExpression(0, 0, IL_1, IL_2)
-        val e3 = NotEqualExpression(0, 0, IL_1, IL_3)
+        val e1 = EqualExpression(0, 0, ONE, ONE)
+        val e2 = EqualExpression(0, 0, ONE, TWO)
+        val e3 = NotEqualExpression(0, 0, ONE, IL_3)
         testPrintOneExpression("(1 = 1 OR 1 = 2) AND 1 <> 3", AndExpression(0, 0, OrExpression(0, 0, e1, e2), e3))
     }
 
     @Test
     fun testMultipleOrAndAnd() {
-        val le = LessExpression(0, 0, IDE_I64_B, IL_1)
+        val le = LessExpression(0, 0, IDE_I64_B, ONE)
         val ge = GreaterExpression(0, 0, IDE_I64_B, IL_4)
         val oe1 = OrExpression(0, 0, le, ge)
-        val ae1 = AndExpression(0, 0, IL_M1, oe1)
-        val ee = EqualExpression(0, 0, IL_2, IL_2)
-        val ae2 = AndExpression(0, 0, ee, IL_0)
+        val ae1 = AndExpression(0, 0, M_ONE, oe1)
+        val ee = EqualExpression(0, 0, TWO, TWO)
+        val ae2 = AndExpression(0, 0, ee, ZERO)
         val oe2 = OrExpression(0, 0, ae1, ae2)
         testPrintOneExpression("-1 AND (b% < 1 OR b% > 4) OR (2 = 2 AND 0)", oe2)
     }
 
     @Test
     fun testMultipleAnd() {
-        val le = LessExpression(0, 0, IDE_I64_A, IL_1)
+        val le = LessExpression(0, 0, IDE_I64_A, ONE)
         val ge = GreaterExpression(0, 0, IDE_I64_A, IL_4)
-        val ae1 = AndExpression(0, 0, IL_M1, le)
+        val ae1 = AndExpression(0, 0, M_ONE, le)
         val ae2 = AndExpression(0, 0, ae1, ge)
-        val ae3 = AndExpression(0, 0, ae2, IL_0)
+        val ae3 = AndExpression(0, 0, ae2, ZERO)
         testPrintOneExpression("-1 AND a% < 1 AND a% > 4 AND 0", ae3)
     }
 
     @Test
     fun testMultipleOr() {
-        val le = LessExpression(0, 0, IDE_I64_B, IL_1)
+        val le = LessExpression(0, 0, IDE_I64_B, ONE)
         val ge = GreaterExpression(0, 0, IDE_I64_B, IL_4)
-        val oe1 = OrExpression(0, 0, IL_M1, le)
+        val oe1 = OrExpression(0, 0, M_ONE, le)
         val oe2 = OrExpression(0, 0, oe1, ge)
-        val oe3 = OrExpression(0, 0, oe2, IL_0)
+        val oe3 = OrExpression(0, 0, oe2, ZERO)
         testPrintOneExpression("-1 OR b% < 1 OR b% > 4 OR 0", oe3)
     }
 
     @Test
     fun testMixedExpressions() {
-        val ae1 = AddExpression(0, 0, IDE_I64_B, IL_1)
-        val ae2 = AddExpression(0, 0, IDE_I64_B, IL_2)
+        val ae1 = AddExpression(0, 0, IDE_I64_B, ONE)
+        val ae2 = AddExpression(0, 0, IDE_I64_B, TWO)
         val ge = GreaterExpression(0, 0, ae1, ae2)
         val se = SubExpression(0, 0, IL_5, FL_1_2)
-        val nee = NotEqualExpression(0, 0, se, IL_1)
+        val nee = NotEqualExpression(0, 0, se, ONE)
         val ande = AndExpression(0, 0, ge, nee)
         testPrintOneExpression("b% + 1 > b% + 2 and 5 - 1.2 <> 1", ande)
     }

@@ -19,13 +19,13 @@ package se.dykstrom.jcc.basic.compiler
 
 import org.junit.jupiter.api.Assertions.*
 import se.dykstrom.jcc.antlr4.Antlr4Utils
-import se.dykstrom.jcc.basic.BasicTests.Companion.IL_1
 import se.dykstrom.jcc.basic.BasicTests.Companion.parseProgram
 import se.dykstrom.jcc.basic.type.BasicTypeManager
 import se.dykstrom.jcc.common.ast.ArrayDeclaration
 import se.dykstrom.jcc.common.ast.AstProgram
 import se.dykstrom.jcc.common.ast.Declaration
 import se.dykstrom.jcc.common.ast.IdentifierNameExpression
+import se.dykstrom.jcc.common.ast.IntegerLiteral.ONE
 import se.dykstrom.jcc.common.error.CompilationErrorListener
 import se.dykstrom.jcc.common.error.SemanticsException
 import se.dykstrom.jcc.common.error.Warning
@@ -104,7 +104,7 @@ abstract class AbstractBasicSemanticsParserTests {
 
         val INE_ARR_I64_X = IdentifierNameExpression(0, 0, IDENT_ARR_I64_X)
 
-        val DECL_ARR_I64_X = ArrayDeclaration(0, 0, "x", TYPE_ARR_I64, listOf(IL_1))
+        val DECL_ARR_I64_X = ArrayDeclaration(0, 0, "x", TYPE_ARR_I64, listOf(ONE))
         val DECL_STR_X = Declaration(0, 0, "x", Str.INSTANCE)
 
         val FUN_TWO_F64_F64 = LibraryFunction("two", listOf(F64.INSTANCE, F64.INSTANCE), F64.INSTANCE, ExternalFunction(""))
