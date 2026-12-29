@@ -28,40 +28,14 @@ import se.dykstrom.jcc.main.Language.BASIC
 class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
 
     @Test
-    fun whileLoop() {
+    fun whileLoops() {
         val source = listOf(
-            "DIM a AS INTEGER",
-            "a = 0",
+            "DIM a AS INTEGER, b AS INTEGER",
             "WHILE a < 5",
             "  PRINT a",
             "  a = a + 1",
-            "WEND"
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "0",
-                "1",
-                "2",
-                "3",
-                "4",
-            ),
-        )
-    }
-
-    @Test
-    fun whileAndIfWithAnyNumericCondition() {
-        val sourcePath = createSourceFile(NUMERIC_CONDITIONS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), NUMERIC_CONDITIONS_OUTPUT)
-    }
-
-    @Test
-    fun nestedWhileLoop() {
-        val source = listOf(
-            "DIM a AS INTEGER, b AS INTEGER",
+            "WEND",
+            // Nested
             "a = 0",
             "WHILE a < 3",
             "  b = 0",
@@ -70,88 +44,82 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "    b = b + 1",
             "  WEND",
             "  a = a + 1",
-            "WEND"
+            "WEND",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "00",
-                "01",
-                "02",
-                "10",
-                "11",
-                "12",
-                "20",
-                "21",
-                "22",
-            ),
+        val expected = listOf(
+            "0", "1", "2", "3", "4",
+            "00", "01", "02", "10", "11", "12", "20", "21", "22",
         )
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
-    fun ifInt() {
+    fun whileAndIfWithAnyNumericCondition() {
+        // A condition of any numeric type is true when it is non-zero, as in QuickBASIC
+        val source = listOf(
+            "x! = 1.5",
+            "WHILE x!",
+            "  PRINT x!",
+            "  x! = x! - 0.5",
+            "WEND",
+            "n& = 2",
+            "WHILE n&",
+            "  PRINT n&",
+            "  n& = n& - 1",
+            "WEND",
+            "d# = 0.25",
+            "WHILE d#",
+            "  PRINT d#",
+            "  d# = 0",
+            "WEND",
+            "IF 0.5 THEN PRINT \"a\" ELSE PRINT \"b\"",
+            "IF 0.0 THEN PRINT \"c\" ELSE PRINT \"d\"",
+            "IF 0& THEN PRINT \"e\" ELSE PRINT \"f\"",
+            "IF -1& THEN PRINT \"g\"",
+            "IF x! THEN PRINT \"h\" ELSE PRINT \"i\"",
+        )
+        val expected = listOf(
+            "1.500000", "1.000000", "0.500000",
+            "2", "1",
+            "0.250000",
+            "a", "d", "f", "g", "i",
+        )
+        compileAndRunAtEachLevel(BASIC, source, expected)
+    }
+
+    @Test
+    fun ifStatements() {
         val source = listOf(
             "DIM a AS INTEGER",
-            "a = 0",
             "WHILE a < 5",
             "  IF a MOD 2 = 0 THEN",
             "    PRINT a",
             "  END IF",
             "  a = a + 1",
-            "WEND"
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "0",
-                "2",
-                "4",
-            ),
-        )
-    }
-
-    @Test
-    fun simpleNestedIf() {
-        val source = listOf(
+            "WEND",
+            // Nested
             "IF 0 THEN",
             "  IF 1 THEN",
-            "    PRINT 1",
+            "    PRINT 11",
             "  ELSE",
-            "    PRINT 2",
+            "    PRINT 12",
             "  END IF",
             "ELSE",
             "  IF 3 THEN",
-            "    PRINT 3",
+            "    PRINT 13",
             "  ELSE",
-            "    PRINT 4",
+            "    PRINT 14",
             "  END IF",
             "END IF",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "3",
-            ),
-        )
-    }
-
-    @Test
-    fun nestedIfAndMore() {
-        val source = listOf(
+            // Floats
             "f# = 3.5",
             "IF f# > 0.0 AND f# < 10.0 THEN",
             "  PRINT \"between\"",
             "END IF",
-            "IF f3 > 10.0 THEN",
+            "IF f# > 10.0 THEN",
             "  PRINT \"greater\"",
             "END IF",
-            "IF f3 > 10.0 THEN",
+            "IF f# > 10.0 THEN",
             "  PRINT \"greater\"",
             "ELSE",
             "  PRINT \"not greater\"",
@@ -163,17 +131,19 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "    PRINT \"greater than 7\"",
             "  END IF",
             "END IF",
+            // ELSEIF
+            "x = 7",
+            "IF x < 5 THEN",
+            "  PRINT 5",
+            "ELSEIF x < 10 THEN",
+            "  PRINT 10",
+            "  PRINT 10",
+            "ELSE",
+            "  PRINT \"else\"",
+            "END IF",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "between",
-                "not greater",
-                "less than 7",
-            ),
-        )
+        val expected = listOf("0", "2", "4", "13", "between", "not greater", "less than 7", "10", "10")
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
@@ -183,20 +153,25 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "20 GOTO 40",
             "30 PRINT 30",
             "40 PRINT 40",
+            // Dead code after GOTO
+            "50 GOTO 60: PRINT \"dead\"",
+            "60 PRINT 60",
+            // The target is a comment
+            "70 GOTO 90",
+            "80 PRINT 80",
+            "90 REM hi!",
+            "100 PRINT 100",
+            // The target is an assignment
+            "110 GOTO 130",
+            "120 PRINT 120",
+            "130 x% = 130",
+            "140 PRINT x%",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "10",
-                "40",
-            ),
-        )
+        compileAndRun(BASIC, source, listOf("10", "40", "60", "100", "130"))
     }
 
     @Test
-    fun forLoopCountingUpAndDown() {
+    fun forLoopWithStep() {
         val source = listOf(
             "FOR i% = 1 TO 3",
             "  PRINT i%",
@@ -204,15 +179,7 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "FOR i% = 3 TO 1 STEP -1",
             "  PRINT i%",
             "NEXT",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "2", "3", "3", "2", "1"))
-    }
-
-    @Test
-    fun forLoopWithNonConstantStep() {
-        val source = listOf(
+            // Non-constant step
             "s% = 2",
             "FOR i% = 1 TO 7 STEP s%",
             "  PRINT i%",
@@ -221,106 +188,94 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "FOR i% = 9 TO 1 STEP s%",
             "  PRINT i%",
             "NEXT",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "3", "5", "7", "9", "6", "3"))
-    }
-
-    @Test
-    fun forLoopWithDoubleCounterAndFractionalStep() {
-        val source = listOf(
+            // Fractional step
             "FOR x# = 0 TO 1 STEP 0.25",
             "  PRINT x#",
             "NEXT x#",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("0.000000", "0.250000", "0.500000", "0.750000", "1.000000"))
-    }
-
-    @Test
-    fun forLoopWithIntegerCounterAndFractionalStep() {
-        // The step is rounded to the counter's type: 3.3 to 3, and 2.5 to the even 2
-        val source = listOf(
-            "DIM i AS INTEGER",
-            "FOR i = 1 TO 5 STEP 3.3",
-            "  PRINT i",
+            // The step is rounded to the counter's type: 3.3 to 3, and 2.5 to the even 2
+            "DIM k AS INTEGER",
+            "FOR k = 1 TO 5 STEP 3.3",
+            "  PRINT k",
             "NEXT",
-            "FOR i = 1 TO 5 STEP 2.5",
-            "  PRINT i",
+            "FOR k = 1 TO 5 STEP 2.5",
+            "  PRINT k",
             "NEXT",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "4", "1", "3", "5"))
+        val expected = listOf(
+            "1", "2", "3", "3", "2", "1",
+            "1", "3", "5", "7", "9", "6", "3",
+            "0.000000", "0.250000", "0.500000", "0.750000", "1.000000",
+            "1", "4", "1", "3", "5",
+        )
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
-    fun forLoopWithSingleAndLongCounters() {
-        val sourcePath = createSourceFile(SINGLE_AND_LONG_FOR_LOOPS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), SINGLE_AND_LONG_FOR_LOOPS_OUTPUT)
-    }
-
-    @Test
-    fun forLoopWithoutStepForEachCounterType() {
-        val sourcePath = createSourceFile(FOR_LOOPS_WITHOUT_STEP, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), FOR_LOOPS_WITHOUT_STEP_OUTPUT)
-    }
-
-    @Test
-    fun forLoopWithZeroIterations() {
+    fun forLoopWithEachCounterType() {
         val source = listOf(
+            "FOR x! = 0 TO 1 STEP 0.25",
+            "  PRINT x!",
+            "NEXT",
+            "FOR x! = 1 TO 0 STEP -0.5",
+            "  PRINT x!",
+            "NEXT x!",
+            "FOR n& = 1 TO 3",
+            "  PRINT n&",
+            "NEXT",
+            // The bounds and the step are converted to the counter's type, so a LONG counter
+            // rounds 1.5 to 2 and 4.5 to the even 4
+            "FOR n& = 1.5 TO 4.5 STEP 1.5",
+            "  PRINT n&",
+            "NEXT n&",
+            // Without STEP. A counter with no type suffix is SINGLE.
+            "FOR i = 1 TO 3: PRINT i: NEXT",
+            "FOR i! = 1.5 TO 3: PRINT i!: NEXT",
+            "FOR i% = 1 TO 3: PRINT i%: NEXT",
+            "FOR i& = 4 TO 6: PRINT i&: NEXT",
+            "FOR i# = 0.25 TO 2: PRINT i#: NEXT",
+        )
+        val expected = listOf(
+            "0.000000", "0.250000", "0.500000", "0.750000", "1.000000",
+            "1.000000", "0.500000", "0.000000",
+            "1", "2", "3",
+            "2", "4",
+            // Without STEP
+            "1.000000", "2.000000", "3.000000",
+            "1.500000", "2.500000",
+            "1", "2", "3",
+            "4", "5", "6",
+            "0.250000", "1.250000",
+        )
+        compileAndRunAtEachLevel(BASIC, source, expected)
+    }
+
+    @Test
+    fun forLoopCounter() {
+        val source = listOf(
+            // Zero iterations
             "FOR i% = 5 TO 1",
             "  PRINT \"never\"",
             "NEXT",
+            "PRINT i%",
             "FOR i% = 1 TO 5 STEP -1",
             "  PRINT \"never\"",
             "NEXT",
-            "PRINT \"done\"",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("done"))
-    }
-
-    @Test
-    fun forLoopCounterAfterLoop() {
-        val source = listOf(
+            // After the loop
             "FOR i% = 1 TO 3",
             "NEXT",
             "PRINT i%",
             "FOR i% = 3 TO 1 STEP -1",
             "NEXT",
             "PRINT i%",
-            "FOR i% = 5 TO 1",
-            "NEXT",
-            "PRINT i%",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("4", "0", "5"))
-    }
-
-    @Test
-    fun forLoopWithCounterChangedInBody() {
-        val source = listOf(
+            "PRINT \"counter\"",
+            // Changing the counter in the body changes the loop
             "FOR i% = 1 TO 5",
             "  PRINT i%",
             "  IF i% = 2 THEN i% = 4",
             "NEXT",
             "PRINT i%",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "2", "5", "6"))
-    }
-
-    @Test
-    fun forLoopWithEndAndStepChangedInBody() {
-        val source = listOf(
+            "PRINT \"end and step\"",
+            // Changing the end and the step in the body does not
             "n% = 3",
             "s% = 1",
             "FOR i% = 1 TO n% STEP s%",
@@ -329,13 +284,16 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "  s% = 10",
             "NEXT",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "2", "3"))
+        val expected = listOf(
+            "5", "4", "0",
+            "counter", "1", "2", "5", "6",
+            "end and step", "1", "2", "3",
+        )
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
-    fun nestedForLoops() {
+    fun nestedAndOneLineForLoops() {
         val source = listOf(
             "FOR i% = 1 TO 2",
             "  FOR j% = 1 TO 3",
@@ -346,20 +304,14 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "  FOR j% = 1 TO 2",
             "    PRINT i% * 10 + j%",
             "NEXT j%, i%",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("11", "12", "13", "21", "22", "23", "11", "12", "21", "22"))
-    }
-
-    @Test
-    fun oneLineForLoop() {
-        val source = listOf(
             "FOR i% = 1 TO 3: PRINT i%: NEXT: PRINT \"done\"",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "2", "3", "done"))
+        val expected = listOf(
+            "11", "12", "13", "21", "22", "23",
+            "11", "12", "21", "22",
+            "1", "2", "3", "done",
+        )
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
@@ -379,7 +331,7 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun exitForFromPlainLoop() {
+    fun exitFor() {
         val source = listOf(
             "FOR i% = 1 TO 10",
             "  IF i% = 3 THEN EXIT FOR",
@@ -388,15 +340,7 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "PRINT i%",
             "FOR j% = 1 TO 10: PRINT j%: EXIT FOR: NEXT",
             "PRINT j%",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("1", "2", "3", "1", "1"))
-    }
-
-    @Test
-    fun exitForFromInnerLoop() {
-        val source = listOf(
+            "PRINT \"inner\"",
             "FOR i% = 1 TO 3",
             "  FOR j% = 1 TO 3",
             "    IF j% > i% THEN",
@@ -405,15 +349,7 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "    PRINT i% * 10 + j%",
             "  NEXT j%",
             "NEXT i%",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("11", "21", "22", "31", "32", "33"))
-    }
-
-    @Test
-    fun exitForFromWhileInsideFor() {
-        val source = listOf(
+            "PRINT \"while\"",
             "FOR i% = 1 TO 3",
             "  j% = 0",
             "  WHILE j% < 5",
@@ -424,46 +360,12 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "NEXT",
             "PRINT \"after\"; i%; j%",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("11", "12", "13", "14", "15", "21", "after22"))
-    }
-
-    @Test
-    fun shouldSkipDeadCodeAfterGoto() {
-        val source = listOf(
-            "10 PRINT 10",
-            "20 GOTO 30: PRINT \"dead\"",
-            "30 PRINT 30",
+        val expected = listOf(
+            "1", "2", "3", "1", "1",
+            "inner", "11", "21", "22", "31", "32", "33",
+            "while", "11", "12", "13", "14", "15", "21", "after22",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "10",
-                "30",
-            ),
-        )
-    }
-
-    @Test
-    fun shouldSkipDeadCodeAfterReturn() {
-        val source = listOf(
-            "10 GOSUB 100",
-            "20 PRINT 20",
-            "30 END",
-            "100 PRINT 100: RETURN: PRINT \"dead\"",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "100",
-                "20",
-            ),
-        )
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
@@ -474,86 +376,44 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             "30 PRINT 30",
             "40 GOSUB 200",
             "50 PRINT 50",
-            "60 END",
-            "",
-            "100 PRINT 100",
-            "110 RETURN",
-            "200 PRINT 200",
-            "210 RETURN",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "10",
-                "100",
-                "30",
-                "200",
-                "50",
-            ),
-        )
-    }
-
-    @Test
-    fun shouldGosubInWhile() {
-        val source = listOf(
-            "10 DIM a AS INTEGER",
-            "20 WHILE a < 3",
-            "30   GOSUB 100",
-            "40   GOSUB 100",
-            "50   LET a = a + 1",
-            "60 WEND",
-            "70 END",
-            "",
-            "100 PRINT 7",
-            "110 RETURN",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "7",
-                "7",
-                "7",
-                "7",
-                "7",
-                "7",
-            ),
-        )
-    }
-
-    @Test
-    fun shouldGosubInWhileAndIf() {
-        val source = listOf(
+            // In WHILE and IF
             "DIM a AS INTEGER",
             "WHILE a < 4",
             "  IF a MOD 2 <> 0 THEN",
+            "    GOSUB 100",
             "    GOSUB 100",
             "  ELSE",
             "    GOSUB 200",
             "  END IF",
             "  LET a = a + 1",
-            "WEND",
+            "60 WEND",
+            // The target is an assignment
+            "GOSUB 300",
+            "PRINT x%; y$",
+            // Labels with type suffix
+            "GOSUB sub$",
+            "GOTO done%",
+            "PRINT \"skipped\"",
+            "done%: PRINT \"done\"",
             "END",
             "",
-            "100 PRINT 1",
+            "100 PRINT 100",
             "110 RETURN",
-            "200 PRINT 2",
-            "210 RETURN",
+            // Dead code after RETURN
+            "200 PRINT 200: RETURN: PRINT \"dead\"",
+            "300 x% = 10",
+            "310 y$ = \"Hello!\"",
+            "320 RETURN",
+            "sub$: PRINT \"in sub\"",
+            "RETURN",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "2",
-                "1",
-                "2",
-                "1",
-            ),
+        val expected = listOf(
+            "10", "100", "30", "200", "50",
+            "200", "100", "100", "200", "100", "100",
+            "10Hello!",
+            "in sub", "done",
         )
+        compileAndRun(BASIC, source, expected)
     }
 
     @Test
@@ -575,22 +435,6 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
         compileAndAssertSuccess(sourcePath, BASIC)
         // ON ... GOTO is 1-based, so a = 2 selects the second target.
         runAndAssertSuccess(listOf(), listOf("at L1"))
-    }
-
-    @Test
-    fun shouldGotoAndGosubLabelsWithTypeSuffix() {
-        val source = listOf(
-            "GOSUB sub$",
-            "GOTO done%",
-            "PRINT \"skipped\"",
-            "done%: PRINT \"done\"",
-            "END",
-            "sub$: PRINT \"in sub\"",
-            "RETURN",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("in sub", "done"))
     }
 
     @Test
@@ -661,24 +505,6 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldPrintFromElseIfClause() {
-        val source = listOf(
-            "x = 7",
-            "if x < 5 then",
-            "  print 5",
-            "elseif x < 10 then",
-            "  print 10",
-            "  print 10",
-            "else",
-            "  print \"else\"",
-            "end if",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("10", "10"))
-    }
-
-    @Test
     fun shouldEndInThenClause() {
         val source = listOf(
             "x = 3",
@@ -708,47 +534,6 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC)
         runAndAssertSuccess(listOf(), listOf("20", "40", "60", "70"))
-    }
-
-    @Test
-    fun shouldGotoRem() {
-        val source = listOf(
-            "one:   goto three",
-            "two:   print \"A\"",
-            "three: rem hi!",
-            "four:  print \"B\"",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("B"))
-    }
-
-    @Test
-    fun shouldGotoAssignment() {
-        val source = listOf(
-            "10 goto 30",
-            "20 print \"A\"",
-            "30 x% = 10",
-            "40 print x%",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("10"))
-    }
-
-    @Test
-    fun shouldGosubAssignment() {
-        val source = listOf(
-            "10 gosub 40",
-            "20 print x%; y$",
-            "30 end",
-            "40 x% = 10",
-            "50 y$ = \"Hello!\"",
-            "60 return",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("10Hello!"))
     }
 
     @Test
@@ -791,77 +576,6 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
             listOf(),
             listOf("Error: GOSUB stack underflow (RETURN without GOSUB)", "1"),
             1,
-        )
-    }
-
-    companion object {
-        // A condition of any numeric type is true when it is non-zero, as in QuickBASIC
-        val NUMERIC_CONDITIONS = listOf(
-            "x! = 1.5",
-            "WHILE x!",
-            "  PRINT x!",
-            "  x! = x! - 0.5",
-            "WEND",
-            "n& = 2",
-            "WHILE n&",
-            "  PRINT n&",
-            "  n& = n& - 1",
-            "WEND",
-            "d# = 0.25",
-            "WHILE d#",
-            "  PRINT d#",
-            "  d# = 0",
-            "WEND",
-            "IF 0.5 THEN PRINT \"a\" ELSE PRINT \"b\"",
-            "IF 0.0 THEN PRINT \"c\" ELSE PRINT \"d\"",
-            "IF 0& THEN PRINT \"e\" ELSE PRINT \"f\"",
-            "IF -1& THEN PRINT \"g\"",
-            "IF x! THEN PRINT \"h\" ELSE PRINT \"i\"",
-        )
-        val NUMERIC_CONDITIONS_OUTPUT = listOf(
-            "1.500000", "1.000000", "0.500000",
-            "2", "1",
-            "0.250000",
-            "a", "d", "f", "g", "i",
-        )
-
-        // The bounds and the step are converted to the counter's type, so a LONG counter rounds
-        // 1.5 to 2 and 4.5 to the even 4
-        val SINGLE_AND_LONG_FOR_LOOPS = listOf(
-            "FOR x! = 0 TO 1 STEP 0.25",
-            "  PRINT x!",
-            "NEXT",
-            "FOR x! = 1 TO 0 STEP -0.5",
-            "  PRINT x!",
-            "NEXT x!",
-            "FOR n& = 1 TO 3",
-            "  PRINT n&",
-            "NEXT",
-            "FOR n& = 1.5 TO 4.5 STEP 1.5",
-            "  PRINT n&",
-            "NEXT n&",
-        )
-        val SINGLE_AND_LONG_FOR_LOOPS_OUTPUT = listOf(
-            "0.000000", "0.250000", "0.500000", "0.750000", "1.000000",
-            "1.000000", "0.500000", "0.000000",
-            "1", "2", "3",
-            "2", "4",
-        )
-
-        // A counter with no type suffix is SINGLE
-        val FOR_LOOPS_WITHOUT_STEP = listOf(
-            "FOR i = 1 TO 3: PRINT i: NEXT",
-            "FOR i! = 1.5 TO 3: PRINT i!: NEXT",
-            "FOR i% = 1 TO 3: PRINT i%: NEXT",
-            "FOR i& = 4 TO 6: PRINT i&: NEXT",
-            "FOR i# = 0.25 TO 2: PRINT i#: NEXT",
-        )
-        val FOR_LOOPS_WITHOUT_STEP_OUTPUT = listOf(
-            "1.000000", "2.000000", "3.000000",
-            "1.500000", "2.500000",
-            "1", "2", "3",
-            "4", "5", "6",
-            "0.250000", "1.250000",
         )
     }
 }

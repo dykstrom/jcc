@@ -19,7 +19,6 @@ package se.dykstrom.jcc.basic.compiler
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_0_3
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_1_2
 import se.dykstrom.jcc.basic.BasicTests.Companion.FL_7_5_E10
@@ -106,51 +105,20 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     }
 
     @Test
-    fun testOnGosubOneNumber() {
-        val expected = LabelledStatement("10", OnGosubStatement(0, 0, IDE_I64_A, listOf("20")))
-        parseAndAssert("10 on a% gosub 20", expected)
+    fun testOnGosub() {
+        fun expected(vararg labels: String) = LabelledStatement("10", OnGosubStatement(0, 0, IDE_I64_A, labels.toList()))
+        parseAndAssert("10 on a% gosub 20", expected("20"))
+        parseAndAssert("10 on a% gosub 20, 30, 40", expected("20", "30", "40"))
+        parseAndAssert("10 on a% gosub foo, bar, axe", expected("foo", "bar", "axe"))
     }
 
     @Test
-    fun testOnGosubMultipleNumbers() {
-        val expected = LabelledStatement("10", OnGosubStatement(0, 0, IDE_I64_A, listOf("20", "30", "40")))
-        parseAndAssert("10 on a% gosub 20, 30, 40", expected)
-    }
-
-    @Test
-    fun testOnGosubMultipleLabels() {
-        val expected = LabelledStatement("10", OnGosubStatement(0, 0, IDE_I64_A, listOf("foo", "bar", "axe")))
-        parseAndAssert("10 on a% gosub foo, bar, axe", expected)
-    }
-
-    @Test
-    fun testOnGotoOneNumber() {
-        val expected = LabelledStatement("my.line", OnGotoStatement(0, 0, IDE_I64_A, listOf("20")))
-        parseAndAssert("my.line: on a% goto 20", expected)
-    }
-
-    @Test
-    fun testOnGotoMultipleNumbers() {
-        val expected = LabelledStatement("10", OnGotoStatement(0, 0, IDE_I64_A, listOf("20", "30", "40")))
-        parseAndAssert("10 on a% goto 20, 30, 40", expected)
-    }
-
-    @Test
-    fun testOnGotoMultipleLabels() {
-        val expected = LabelledStatement("10", OnGotoStatement(0, 0, IDE_I64_A, listOf("one", "two", "three")))
-        parseAndAssert("10 on a% goto one, two, three", expected)
-    }
-
-    @Test
-    fun shouldParseLineNumber() {
-        val expected = LabelledStatement("999", OnGotoStatement(0, 0, IDE_I64_A, listOf("1", "two", "3")))
-        parseAndAssert("999 on a% goto 1, two, 3", expected)
-    }
-
-    @Test
-    fun shouldParseLabel() {
-        val expected = LabelledStatement("loop", OnGotoStatement(0, 0, IDE_I64_A, listOf("1", "two", "3")))
-        parseAndAssert("loop: on a% goto 1, two, 3", expected)
+    fun testOnGoto() {
+        fun expected(label: String, vararg labels: String) = LabelledStatement(label, OnGotoStatement(0, 0, IDE_I64_A, labels.toList()))
+        parseAndAssert("my.line: on a% goto 20", expected("my.line", "20"))
+        parseAndAssert("10 on a% goto 20, 30, 40", expected("10", "20", "30", "40"))
+        parseAndAssert("10 on a% goto one, two, three", expected("10", "one", "two", "three"))
+        parseAndAssert("loop: on a% goto 1, two, 3", expected("loop", "1", "two", "3"))
     }
 
     @Test
@@ -205,45 +173,15 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     }
 
     @Test
-    fun testDefDblOneLetter() {
-        val expectedStatements = listOf(DefDblStatement(0, 0, setOf('a')))
-        parseAndAssert("defdbl a", expectedStatements)
-    }
-
-    @Test
-    fun testDefDblTwoLetters() {
-        val expectedStatements = listOf(DefDblStatement(0, 0, setOf('a', 'f')))
-        parseAndAssert("defdbl a,f", expectedStatements)
-    }
-
-    @Test
-    fun testDefDblOneInterval() {
-        val expectedStatements = listOf(DefDblStatement(0, 0, setOf('a', 'b', 'c')))
-        parseAndAssert("defdbl a-c", expectedStatements)
-    }
-
-    @Test
-    fun testDefDblMixed() {
-        val expectedStatements = listOf(DefDblStatement(0, 0, setOf('a', 'b', 'c', 'f')))
-        parseAndAssert("defdbl a-c,f", expectedStatements)
-    }
-
-    @Test
-    fun testDefInt() {
-        val expectedStatements = listOf(DefIntStatement(0, 0, setOf('a', 'b', 'c', 'f')))
-        parseAndAssert("defint f,a-c", expectedStatements)
-    }
-
-    @Test
-    fun testDefLng() {
-        val expectedStatements = listOf(DefLngStatement(0, 0, setOf('a', 'b', 'c', 'n')))
-        parseAndAssert("deflng a-c,n", expectedStatements)
-    }
-
-    @Test
-    fun testDefSng() {
-        val expectedStatements = listOf(DefSngStatement(0, 0, setOf('a', 'b', 'c', 's')))
-        parseAndAssert("DEFSNG s,a-c", expectedStatements)
+    fun testDefType() {
+        parseAndAssert("defdbl a", DefDblStatement(0, 0, setOf('a')))
+        parseAndAssert("defdbl a,f", DefDblStatement(0, 0, setOf('a', 'f')))
+        parseAndAssert("defdbl a-c", DefDblStatement(0, 0, setOf('a', 'b', 'c')))
+        parseAndAssert("defdbl a-c,f", DefDblStatement(0, 0, setOf('a', 'b', 'c', 'f')))
+        parseAndAssert("defint f,a-c", DefIntStatement(0, 0, setOf('a', 'b', 'c', 'f')))
+        parseAndAssert("deflng a-c,n", DefLngStatement(0, 0, setOf('a', 'b', 'c', 'n')))
+        parseAndAssert("DEFSNG s,a-c", DefSngStatement(0, 0, setOf('a', 'b', 'c', 's')))
+        parseAndAssert("defstr a-b,c,f", DefStrStatement(0, 0, setOf('a', 'b', 'c', 'f')))
     }
 
     @Test
@@ -258,38 +196,20 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         ))
     }
 
-    @Test
-    fun testDefStr() {
-        val expectedStatements = listOf(DefIntStatement(0, 0, setOf('a', 'b', 'c', 'f')))
-        parseAndAssert("defint a-b,c,f", expectedStatements)
-    }
-
     /**
      * The type name in an AS clause is not resolved by the syntax visitor, but carried into the
      * AST as a named type, and resolved during semantic analysis.
      */
     @Test
-    fun testDimSingle() {
-        val declaration = Declaration("count", NamedType("integer"))
-        val expectedStatements = listOf(VariableDeclarationStatement(listOf(declaration), GLOBAL))
-        parseAndAssert("dim count as integer", expectedStatements)
-    }
-
-    @Test
-    fun testDimMultiple() {
-        val declaration1 = Declaration("int", NamedType("Integer"))
-        val declaration2 = Declaration("flo", NamedType("Double"))
-        val expectedStatements = listOf(VariableDeclarationStatement(listOf(declaration1, declaration2), GLOBAL))
-        parseAndAssert("Dim int As Integer, flo As Double", expectedStatements)
-    }
-
-    @Test
-    fun testDimAll() {
+    fun testDim() {
         val declaration1 = Declaration("i", NamedType("Integer"))
         val declaration2 = Declaration("d", NamedType("Double"))
         val declaration3 = Declaration("s", NamedType("String"))
-        val expectedStatements = listOf(VariableDeclarationStatement(listOf(declaration1, declaration2, declaration3), GLOBAL))
-        parseAndAssert("Dim i As Integer, d As Double, s As String", expectedStatements)
+        parseAndAssert("dim i as Integer", VariableDeclarationStatement(listOf(declaration1), GLOBAL))
+        parseAndAssert(
+            "Dim i As Integer, d As Double, s As String",
+            VariableDeclarationStatement(listOf(declaration1, declaration2, declaration3), GLOBAL)
+        )
     }
 
     /**
@@ -633,33 +553,10 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     @Test
     fun testRem() {
         val cs = CommentStatement(0, 0)
-        val expectedStatements = listOf(cs)
-
-        parseAndAssert("rem", expectedStatements)
-    }
-
-    @Test
-    fun testRemWithComment() {
-        val cs = LabelledStatement("10", CommentStatement(0, 0))
-        val expectedStatements = listOf(cs)
-
-        parseAndAssert("10 rem foo", expectedStatements)
-    }
-
-    @Test
-    fun testApostropheWithCommentWithLineNumber() {
-        val cs = LabelledStatement("10", CommentStatement(0, 0))
-        val expectedStatements = listOf(cs)
-
-        parseAndAssert("10 'foo", expectedStatements)
-    }
-
-    @Test
-    fun testApostropheWithComment() {
-        val cs = CommentStatement(0, 0)
-        val expectedStatements = listOf(cs)
-
-        parseAndAssert("'foo", expectedStatements)
+        parseAndAssert("rem", cs)
+        parseAndAssert("'foo", cs)
+        parseAndAssert("10 rem foo", LabelledStatement("10", cs))
+        parseAndAssert("10 'foo", LabelledStatement("10", cs))
     }
 
     @Test
@@ -860,52 +757,28 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     fun testNegativeFloat() = testPrintOneExpression("-3.14", FL_M_3_14)
 
     @Test
-    fun testNegativeDereference() = testPrintOneExpression("-a%", NegateExpression(0, 0, IDE_I64_A))
+    fun testNegate() {
+        testPrintOneExpression("-a%", NegateExpression(0, 0, IDE_I64_A))
+        testPrintOneExpression("-(1+a%)", NegateExpression(0, 0, AddExpression(0, 0, ONE, IDE_I64_A)))
+        testPrintOneExpression("-(&HFF + -&H3)", NegateExpression(0, 0, AddExpression(0, 0, IL_255, IL_M3)))
+    }
 
     @Test
-    fun testNegativeSubExpr() = testPrintOneExpression("-(1+a%)", NegateExpression(0, 0, AddExpression(0, 0, ONE, IDE_I64_A)))
-
-    @Test
-    fun testNegativeHexadecimalExpr() = testPrintOneExpression("-(&HFF + -&H3)", NegateExpression(0, 0, AddExpression(0, 0, IL_255, IL_M3)))
-
-    @Test
-    fun testAdd() = testPrintOneExpression("3 + 4", AddExpression(0, 0, IL_3, IL_4))
-
-    @Test
-    fun testAddWithStrings() = testPrintOneExpression("\"A\" + \"B\"", AddExpression(0, 0, SL_A, SL_B))
-
-    @Test
-    fun testAddWithHexadecimal() = testPrintOneExpression("3 + &H04", AddExpression(0, 0, IL_3, IL_4))
-
-    @Test
-    fun testAddWithOctal() = testPrintOneExpression("3 + &H03", AddExpression(0, 0, IL_3, IL_3))
-
-    @Test
-    fun testSub() = testPrintOneExpression("1-4", SubExpression(0, 0, ONE, IL_4))
-
-    @Test
-    fun testSubFromNegativeNumber() = testPrintOneExpression("-1-4", SubExpression(0, 0, M_ONE, IL_4))
-
-    @Test
-    fun testMul() = testPrintOneExpression("1*2", MulExpression(0, 0, ONE, TWO))
-
-    @Test
-    fun testMulWithFloat() = testPrintOneExpression("1*.3", MulExpression(0, 0, ONE, FL_0_3))
-
-    @Test
-    fun testExpWithFloat() = testPrintOneExpression("1^.3", PowExpression(0, 0, ONE, FL_0_3))
-
-    @Test
-    fun testDiv() = testPrintOneExpression("10/5", DivExpression(0, 0, IL_10, IL_5))
-
-    @Test
-    fun testDivWithFloat() = testPrintOneExpression("10/0.3", DivExpression(0, 0, IL_10, FL_0_3))
-
-    @Test
-    fun testIDiv() = testPrintOneExpression("10\\5", IDivExpression(0, 0, IL_10, IL_5))
-
-    @Test
-    fun testMod() = testPrintOneExpression("10 MOD 5", ModExpression(0, 0, IL_10, IL_5))
+    fun testArithmeticOperators() {
+        testPrintOneExpression("3 + 4", AddExpression(0, 0, IL_3, IL_4))
+        testPrintOneExpression("3 + &H04", AddExpression(0, 0, IL_3, IL_4))
+        testPrintOneExpression("3 + &O03", AddExpression(0, 0, IL_3, IL_3))
+        testPrintOneExpression("\"A\" + \"B\"", AddExpression(0, 0, SL_A, SL_B))
+        testPrintOneExpression("1-4", SubExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("-1-4", SubExpression(0, 0, M_ONE, IL_4))
+        testPrintOneExpression("1*2", MulExpression(0, 0, ONE, TWO))
+        testPrintOneExpression("1*.3", MulExpression(0, 0, ONE, FL_0_3))
+        testPrintOneExpression("1^.3", PowExpression(0, 0, ONE, FL_0_3))
+        testPrintOneExpression("10/5", DivExpression(0, 0, IL_10, IL_5))
+        testPrintOneExpression("10/0.3", DivExpression(0, 0, IL_10, FL_0_3))
+        testPrintOneExpression("10\\5", IDivExpression(0, 0, IL_10, IL_5))
+        testPrintOneExpression("10 MOD 5", ModExpression(0, 0, IL_10, IL_5))
+    }
 
     @Test
     fun testAddAndSub() {
@@ -1089,53 +962,24 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
     }
 
     @Test
-    fun testEqual() = testPrintOneExpression("1 = 4", EqualExpression(0, 0, ONE, IL_4))
+    fun testRelationalOperators() {
+        testPrintOneExpression("1 = 4", EqualExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("1 <> 4", NotEqualExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("1 > 4", GreaterExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("1 >= 4", GreaterOrEqualExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("1 < 4", LessExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("1 <= 4", LessOrEqualExpression(0, 0, ONE, IL_4))
+        testPrintOneExpression("\"A\" = \"B\"", EqualExpression(0, 0, SL_A, SL_B))
+        testPrintOneExpression("\"A\" <> \"C\"", NotEqualExpression(0, 0, SL_A, SL_C))
+    }
 
     @Test
-    fun testNotEqual() = testPrintOneExpression("1 <> 4", NotEqualExpression(0, 0, ONE, IL_4))
-
-    @Test
-    fun testGreaterThan() = testPrintOneExpression("1 > 4", GreaterExpression(0, 0, ONE, IL_4))
-
-    @Test
-    fun testGreaterThanOrEqual() = testPrintOneExpression("1 >= 4", GreaterOrEqualExpression(0, 0, ONE, IL_4))
-
-    @Test
-    fun testLessThan() = testPrintOneExpression("1 < 4", LessExpression(0, 0, ONE, IL_4))
-
-    @Test
-    fun testLessThanOrEqual() = testPrintOneExpression("1 <= 4", LessOrEqualExpression(0, 0, ONE, IL_4))
-
-    @Test
-    fun testEqualStrings() = testPrintOneExpression("\"A\" = \"B\"", EqualExpression(0, 0, SL_A, SL_B))
-
-    @Test
-    fun testNotEqualStrings() = testPrintOneExpression("\"A\" <> \"C\"", NotEqualExpression(0, 0, SL_A, SL_C))
-
-    @Test
-    fun testAnd() {
+    fun testBitwiseOperators() {
         val e1 = EqualExpression(0, 0, ONE, ONE)
         val e2 = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 1 AND 1 = 2", AndExpression(0, 0, e1, e2))
-    }
-
-    @Test
-    fun testOr() {
-        val e1 = EqualExpression(0, 0, ONE, ONE)
-        val e2 = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 1 OR 1 = 2", OrExpression(0, 0, e1, e2))
-    }
-
-    @Test
-    fun testXor() {
-        val e1 = EqualExpression(0, 0, ONE, ONE)
-        val e2 = EqualExpression(0, 0, ONE, TWO)
         testPrintOneExpression("1 = 1 XOR 1 = 2", XorExpression(0, 0, e1, e2))
-    }
-
-    @Test
-    fun testNot() {
-        val e1 = EqualExpression(0, 0, ONE, ONE)
         testPrintOneExpression("NOT 1 = 1", NotExpression(0, 0, e1))
     }
 
@@ -1269,65 +1113,5 @@ class BasicSyntaxVisitorTests : AbstractBasicSyntaxVisitorTests() {
         val nee = NotEqualExpression(0, 0, se, ONE)
         val ande = AndExpression(0, 0, ge, nee)
         testPrintOneExpression("b% + 1 > b% + 2 and 5 - 1.2 <> 1", ande)
-    }
-
-    @Test
-    fun testNoStatementAfterColon() {
-        assertThrows<IllegalStateException> { parse("10 print :") }
-    }
-
-    @Test
-    fun testNoTermAfterPlus() {
-        assertThrows<IllegalStateException> { parse("10 print 5 +") }
-    }
-
-    @Test
-    fun testNoFactorAfterMul() {
-        assertThrows<IllegalStateException> { parse("10 print 5 *") }
-    }
-
-    @Test
-    fun testNoExpressionInAssignment() {
-        assertThrows<IllegalStateException> { parse("10 cool =") }
-    }
-
-    @Test
-    fun testNoEqualsInAssignment() {
-        assertThrows<IllegalStateException> { parse("10 let a 5") }
-    }
-
-    @Test
-    fun testNoExpressionAfterOr() {
-        assertThrows<IllegalStateException> { parse("10 print 7 or") }
-    }
-
-    @Test
-    fun testNoExpressionAfterAnd() {
-        assertThrows<IllegalStateException> { parse("10 PRINT 8 AND") }
-    }
-
-    @Test
-    fun testNoExpressionBeforeAnd() {
-        assertThrows<IllegalStateException> { parse("10 PRINT AND 15") }
-    }
-
-    @Test
-    fun testNoExpressionBetweenAnds() {
-        assertThrows<IllegalStateException> { parse("10 PRINT 7 AND AND 8") }
-    }
-
-    @Test
-    fun testNoRelationalOperator() {
-        assertThrows<IllegalStateException> { parse("10 print 5 6") }
-    }
-
-    @Test
-    fun testNoLetterList() {
-        assertThrows<IllegalStateException> { parse("defdbl") }
-    }
-
-    @Test
-    fun testInvalidLetters() {
-        assertThrows<IllegalStateException> { parse("defdbl 1-2") }
     }
 }

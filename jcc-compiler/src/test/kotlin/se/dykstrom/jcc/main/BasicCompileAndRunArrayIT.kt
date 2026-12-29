@@ -28,237 +28,139 @@ import se.dykstrom.jcc.main.Language.BASIC
 class BasicCompileAndRunArrayIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldDefineIntegerArray() {
+    fun shouldDefineArrays() {
         compileAndRun(
             BASIC,
             listOf(
-                "dim a%(10) as integer",
-                "print a%(0)"
+                "dim a%(10) as integer, f#(10) as double, s$(10) as string",
+                "a%(3) = 9 : f#(4) = 9.7 : s$(9) = \"foo\"",
+                "print a%(0); \" \"; a%(3); \" \"; f#(4); \" \"; s$(9)",
+                // Without AS clause
+                "dim b%(10), c$(10), d(10)",
+                "b%(0) = 17 : c$(0) = \"foo\" : d(0) = 1.5",
+                "print b%(0); \" \"; c$(0); \" \"; d(0)",
+                // With the type from a DEFtype statement
+                "defint e",
+                "dim e(10)",
+                "e(3) = 7 \\ 2",
+                "print e(3)",
+                // With a constant as the upper bound, which is inclusive
+                "const MAX = 100",
+                "dim g%(MAX) as integer",
+                "print g%(MAX)",
+                // With several dimensions
+                "dim h%(10, 5, 2) as integer",
+                "print h%(3, 2, 1)",
             ),
-            listOf("0")
-        )
-    }
-
-    @Test
-    fun shouldDefineArrayWithoutType() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10)",
-                "dim b$(10)",
-                "dim c(10)",
-                "a%(0) = 17",
-                "b$(0) = \"foo\"",
-                "c(0) = 1.5",
-                "print a%(0) ; \" \" ; b$(0) ; \" \" ; c(0)"
-            ),
-            listOf("17 foo 1.500000")
-        )
-    }
-
-    @Test
-    fun shouldDefineArrayWithoutTypeAfterDefInt() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "defint a-c",
-                "dim b(10)",
-                "b(3) = 7 \\ 2",
-                "print b(3)"
-            ),
-            listOf("3")
+            listOf("0 9 9.700000 foo", "17 foo 1.500000", "3", "0", "0")
         )
     }
 
     /**
-     * An undefined array is defined implicitly, with the inclusive upper bound 10
-     * in every dimension, just like in QuickBASIC.
+     * An undefined array is defined implicitly, with the inclusive upper bound 10 in every dimension,
+     * just like in QuickBASIC. It gets its element type from the type specifier, from a DEFtype
+     * statement, or from the default type, which is single.
      */
     @Test
-    fun shouldDefineUndefinedArrayImplicitly() {
+    fun shouldDefineUndefinedArraysImplicitly() {
         compileAndRun(
             BASIC,
             listOf(
-                "a%(3) = 7",
-                "print a%(3)"
+                // Read before writing
+                "print a%(3)",
+                // The first and last elements
+                "b%(0) = 1 : b%(10) = 2",
+                "print b%(0) + b%(10)",
+                // Several dimensions
+                "c%(2, 3) = 5 : c%(10, 10) = 6",
+                "print c%(2, 3); \" \"; c%(10, 10)",
+                // Other types
+                "d(3) = 1.5 : e$(3) = \"foo\"",
+                "print d(3); \" \"; e$(3)",
             ),
-            listOf("7")
+            listOf("0", "3", "5 6", "1.500000 foo")
         )
     }
 
     @Test
-    fun shouldReadUndefinedArrayBeforeWriting() {
-        compileAndRun(
-            BASIC,
-            listOf("print a%(3)"),
-            listOf("0")
-        )
-    }
-
-    @Test
-    fun shouldUseAllElementsOfImplicitArray() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "a%(0) = 1",
-                "a%(10) = 2",
-                "print a%(0) + a%(10)"
-            ),
-            listOf("3")
-        )
-    }
-
-    @Test
-    fun shouldDefineUndefinedMultiDimensionalArrayImplicitly() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "b%(2, 3) = 5",
-                "b%(10, 10) = 6",
-                "print b%(2, 3) ; \" \" ; b%(10, 10)"
-            ),
-            listOf("5 6")
-        )
-    }
-
-    /**
-     * An implicitly defined array gets its element type from the type specifier,
-     * from a DEFtype statement, or from the default type, which is double.
-     */
-    @Test
-    fun shouldDefineUndefinedArrayWithDefaultType() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "a(3) = 1.5",
-                "b$(3) = \"foo\"",
-                "print a(3) ; \" \" ; b$(3)"
-            ),
-            listOf("1.500000 foo")
-        )
-    }
-
-    /**
-     * The implicit declaration is added to the start of the program, before any OPTION BASE,
-     * so verify that the base still applies to the implicitly defined array.
-     */
-    @Test
-    fun shouldDefineUndefinedArrayImplicitlyWithOptionBase1() {
+    fun shouldSetAndGetAllArrayElementsWithOptionBase1() {
         compileAndRun(
             BASIC,
             listOf(
                 "option base 1",
-                "a%(3) = 7",
-                "print a%(3) ; \" \" ; lbound(a%) ; \" \" ; ubound(a%)"
+                "dim a(7) as integer",
+                "for i% = 1 to 7 : a(i%) = 10 - i% : next",
+                "for i% = lbound(a) to ubound(a) : print i%; \"=\"; a(i%) : next",
+                "swap a(1), a(7)",
+                "print a(1); \"-\"; a(7)",
+                // Two dimensions
+                "dim b(2, 3) as integer",
+                "for x% = 1 to 2 : for y% = 1 to 3 : b(x%, y%) = 10 * x% + y% : next : next",
+                "for x% = 1 to 2",
+                "  for y% = 1 to 3 : print b(x%, y%); \" \"; : next",
+                "  print",
+                "next",
+                // Setting an element does not affect adjacent arrays
+                "dim a1(1) as integer, a2(1) as integer, a3(2) as integer",
+                "a1(1) = 11 : a2(1) = 21 : a3(1) = 31 : a3(2) = 32",
+                "print a1(1); \" \"; a2(1); \" \"; a3(1); \" \"; a3(2)",
+                // The implicit declaration is added to the start of the program, before any
+                // OPTION BASE, but the base still applies to the implicitly defined array
+                "c%(3) = 7",
+                "print c%(3); \" \"; lbound(c%); \" \"; ubound(c%)",
             ),
-            listOf("7 1 10")
-        )
-    }
-
-    /**
-     * A floating point subscript is rounded (half-to-even) to an integer, on both sides
-     * of an assignment.
-     */
-    @Test
-    fun shouldRoundFloatSubscript() {
-        compileAndRun(
-            BASIC,
             listOf(
-                "dim a%(10) as integer",
-                "a%(1.7) = 7",
-                "print a%(2) ; \" \" ; a%(2.4)"
-            ),
-            listOf("7 7")
-        )
-    }
-
-    @Test
-    fun shouldDefineArrayUsingConstant() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "const MAX = 100",
-                "dim a%(MAX) as integer",
-                // This is ok, because the upper bound is inclusive
-                "print a%(MAX)"
-            ),
-            listOf("0")
+                "1=9", "2=8", "3=7", "4=6", "5=5", "6=4", "7=3",
+                "3-9",
+                "11 12 13", "21 22 23",
+                "11 21 31 32",
+                "7 1 10",
+            )
         )
     }
 
     @Test
-    fun shouldDefineMultiDimensionalArray() {
+    fun arraySubscriptsCanBeExpressions() {
         compileAndRun(
             BASIC,
             listOf(
-                "dim a%(10, 5, 2) as integer",
-                "print a%(3, 2, 1)"
+                "dim a%(10, 5) as integer, b as integer",
+                "let b = 1 + 4",
+                "a%(4, 2) = 5",
+                "print a%(b - 1, abs(-2))",
+                // Function calls
+                "a%(abs(-3), cint(2.2)) = val(\"77\")",
+                "print a%(cint(1.7 + 1.3), cint(val(\"2\")))",
+                // Floats are rounded half-to-even to integers, on both sides of an assignment
+                "a%(abs(-6.1), 2.2) = val(\"78\")",
+                "print a%(4.6 + 1.3, val(\"2\"))",
+                "dim c%(10) as integer",
+                "c%(1.7) = 7",
+                "print c%(2); \" \"; c%(2.4)",
+                // Array elements
+                "dim d%(10, 5) as integer",
+                "d%(7, 1) = 7",
+                "d%(7, 2) = 1",
+                "d%(d%(7, 1), d%(7, 2)) = d%(d%(7, 1), 2) + 13",
+                "print d%(d%(0, 0) + 7, d%(7, 2))",
             ),
-            listOf("0")
+            listOf("5", "77", "78", "7 7", "14")
         )
     }
 
     @Test
-    fun shouldDefineThreeArrays() {
+    fun shouldPrintAllElementsOfUnassignedArrays() {
         compileAndRun(
             BASIC,
             listOf(
-                "dim a%(10) as integer",
-                "dim b%(5) as integer",
-                "dim c%(2) as integer",
-                "print a%(0) ; b%(0) ; c%(0)"
-            ),
-            listOf("000")
-        )
-    }
-
-    @Test
-    fun shouldPrintAllElementsOfIntegerArray() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(3) as integer",
+                "dim a%(3) as integer, a#(3) as double, a$(3) as string",
                 "dim index as integer",
                 "while index <= 3",
-                "  print a%(index)",
+                "  print a%(index); \" \"; a#(index); \" [\"; a$(index); \"]\"",
                 "  index = index + 1",
                 "wend"
             ),
-            listOf("0", "0", "0", "0")
-        )
-    }
-
-    @Test
-    fun shouldPrintAllElementsOfFloatArray() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a#(3) as double",
-                "dim index as integer",
-                "while index <= 3",
-                "  print a#(index)",
-                "  index = index + 1",
-                "wend"
-            ),
-            listOf("0.000000", "0.000000", "0.000000", "0.000000")
-        )
-    }
-
-    @Test
-    fun shouldPrintAllElementsOfStringArray() {
-        // Brackets keep the printed lines non-empty (the run helper drops trailing empty lines),
-        // while still verifying that each unassigned element is the empty string.
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a$(3) as string",
-                "dim index as integer",
-                "while index <= 3",
-                "  print \"[\"; a$(index); \"]\"",
-                "  index = index + 1",
-                "wend"
-            ),
-            listOf("[]", "[]", "[]", "[]")
+            List(4) { "0 0.000000 []" }
         )
     }
 
@@ -274,50 +176,6 @@ class BasicCompileAndRunArrayIT : AbstractIntegrationTests() {
                 "print \"[\"; a$(0); \"]\"; a$(10000)"
             ),
             listOf("[]foo")
-        )
-    }
-
-    @Test
-    fun arraySubscriptsCanBeExpressions() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10, 5) as integer",
-                "dim b as integer",
-                "let b = 1 + 4",
-                "print a%(b - 1, abs(-2))"
-            ),
-            listOf("0")
-        )
-    }
-
-    @Test
-    fun arraySubscriptsCanBeFunctionCalls() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                dim a%(10, 5) as integer
-                a%(abs(-3), cint(2.2)) = val("77")
-                print a%(cint(1.7 + 1.3), cint(val("2")))
-                """
-            ),
-            listOf("77")
-        )
-    }
-
-    @Test
-    fun arraySubscriptsCanBeFloats() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                dim a%(10, 5) as integer
-                a%(abs(-3.1), 2.2) = val("77")
-                print a%(1.6 + 1.3, val("2"))
-                """
-            ),
-            listOf("77")
         )
     }
 
@@ -342,164 +200,30 @@ class BasicCompileAndRunArrayIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun arraySubscriptsCanBeArrayExpressions() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10, 5) as integer",
-                "a%(7, 1) = 7",
-                "a%(7, 2) = 1",
-                "a%(a%(7, 1), a%(7, 2)) = a%(a%(7, 1), 2) + 13",
-                "print a%(a%(0, 0) + 7, a%(7, 2))"
-            ),
-            listOf("14")
-        )
-    }
-
-    @Test
-    fun shouldSetAndGetArrayElement() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10) as integer",
-                "dim f#(10) as double",
-                "dim s$(10) as string",
-                "a%(3) = 9",
-                "f#(4) = 9.7",
-                "s$(9) = \"foo\"",
-                "print a%(3)",
-                "print f#(4)",
-                "print s$(9)"
-            ),
-            listOf("9", "9.700000", "foo")
-        )
-    }
-
-    @Test
     fun shouldSetAndGetAllArrayElements() {
         compileAndRun(
             BASIC,
             listOf(
                 "dim a(7) as integer",
-                "dim i as integer",
-                "while i <= 7",
-                "  a(i) = 10 - i",
-                "  i = i + 1",
-                "wend",
-                "i = 0",
-                "while i <= 7",
-                "  print i; \"=\"; a(i)",
-                "  i = i + 1",
-                "wend"
+                "for i% = 0 to 7 : a(i%) = 10 - i% : next",
+                "for i% = 0 to 7 : print i%; \"=\"; a(i%) : next",
+                // Two dimensions
+                "dim b(2, 3) as integer",
+                "for x% = 0 to 2 : for y% = 0 to 3 : b(x%, y%) = 10 * x% + y% : next : next",
+                "for x% = 0 to 2",
+                "  for y% = 0 to 3 : print b(x%, y%); \" \"; : next",
+                "  print",
+                "next",
+                // Setting an element does not affect adjacent arrays
+                "dim a1(1) as integer, a2(1) as integer, a3(2) as integer",
+                "a1(0) = 10 : a1(1) = 11 : a2(0) = 20 : a2(1) = 21 : a3(0) = 30 : a3(1) = 31 : a3(2) = 32",
+                "print a1(0); \" \"; a1(1); \" \"; a2(0); \" \"; a2(1); \" \"; a3(0); \" \"; a3(1); \" \"; a3(2)",
             ),
-            listOf("0=10", "1=9", "2=8", "3=7", "4=6", "5=5", "6=4", "7=3")
-        )
-    }
-
-    @Test
-    fun shouldSetAndGetAllArrayElementsWithOptionBase1() {
-        compileAndRun(
-            BASIC,
             listOf(
-                """
-                option base 1
-                dim a(7) as integer
-                dim i as integer
-
-                i = 1
-                while i <= 7
-                  a(i) = 10 - i
-                  i = i + 1
-                wend
-
-                i = 1
-                while i <= 7
-                  print i; "="; a(i)
-                  i = i + 1
-                wend
-                """
-            ),
-            listOf("1=9", "2=8", "3=7", "4=6", "5=5", "6=4", "7=3")
-        )
-    }
-
-    @Test
-    fun shouldSetAndGetAllArrayElementsWithLboundUbound() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                option base 1
-                dim a(7) as integer
-                dim i as integer
-                dim min as integer, max as integer
-
-                min = lbound(a)
-                max = ubound(a)
-
-                i = min
-                while i <= max
-                  a(i) = 10 - i
-                  i = i + 1
-                wend
-
-                i = min
-                while i <= max
-                  print i; "="; a(i)
-                  i = i + 1
-                wend
-                """
-            ),
-            listOf("1=9", "2=8", "3=7", "4=6", "5=5", "6=4", "7=3")
-        )
-    }
-
-    @Test
-    fun settingArrayElementShouldNotAffectAdjacentVariables() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                dim a1(1) as integer
-                dim a2(1) as integer
-                dim a3(2) as integer
-
-                a1(0) = 10
-                a1(1) = 11
-                a2(0) = 20
-                a2(1) = 21
-                a3(0) = 30
-                a3(1) = 31
-                a3(2) = 32
-
-                print a1(0); " "; a1(1); " "; a2(0); " "; a2(1); " "; a3(0); " "; a3(1); " "; a3(2)
-                """
-            ),
-            listOf("10 11 20 21 30 31 32")
-        )
-    }
-
-    @Test
-    fun settingArrayElementShouldNotAffectAdjacentVariablesWithOptionBase1() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                option base 1
-
-                dim a1(1) as integer
-                dim a2(1) as integer
-                dim a3(2) as integer
-
-                a1(1) = 11
-                a2(1) = 21
-                a3(1) = 31
-                a3(2) = 32
-
-                print a1(1); " "; a2(1); " "; a3(1); " "; a3(2)
-                """
-            ),
-            listOf("11 21 31 32")
+                "0=10", "1=9", "2=8", "3=7", "4=6", "5=5", "6=4", "7=3",
+                "0 1 2 3", "10 11 12 13", "20 21 22 23",
+                "10 11 20 21 30 31 32",
+            )
         )
     }
 
@@ -541,191 +265,32 @@ class BasicCompileAndRunArrayIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldSetAndGetAll2DArrayElements() {
+    fun shouldSwapArrayElements() {
         compileAndRun(
             BASIC,
             listOf(
-                "dim a(2, 3) as integer",
-                "dim x as integer, y as integer",
-                "",
-                "x = 0",
-                "while x <= 2",
-                "  y = 0",
-                "  while y <= 3",
-                "    a(x, y) = 10 * x + y",
-                "    y = y + 1",
-                "  wend",
-                "  x = x + 1",
-                "wend",
-                "",
-                "x = 0",
-                "while x <= 2",
-                "  y = 0",
-                "  while y <= 3",
-                "    print a(x, y)",
-                "    y = y + 1",
-                "  wend",
-                "  x = x + 1",
-                "wend",
-            ),
-            listOf("0", "1", "2", "3", "10", "11", "12", "13", "20", "21", "22", "23")
-        )
-    }
-
-    @Test
-    fun shouldSetAndGet2DArrayElementsSimple() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "DIM a(1, 1) AS INTEGER",
-                "a(0, 0) = 0",
-                "a(0, 1) = 1",
-                "a(1, 0) = 10",
-                "a(1, 1) = 11",
-                "PRINT a(0, 0)",
-                "PRINT a(0, 1)",
-                "PRINT a(1, 0)",
-                "PRINT a(1, 1)",
-            ),
-            listOf("0", "1", "10", "11")
-        )
-    }
-
-    @Test
-    fun shouldSetAndGetAll2DArrayElementsWithOptionBase1() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                option base 1
-
-                dim a(2, 3) as integer
-                dim x as integer, y as integer
-
-                x = 1
-                while x <= 2
-                  y = 1
-                  while y <= 3
-                    a(x, y) = 10 * x + y
-                    y = y + 1
-                  wend
-                  x = x + 1
-                wend
-
-                x = 1
-                while x <= 2
-                  y = 1
-                  while y <= 3
-                    print a(x, y)
-                    y = y + 1
-                  wend
-                  x = x + 1
-                wend
-                """
-            ),
-            listOf("11", "12", "13", "21", "22", "23")
-        )
-    }
-
-    @Test
-    fun shouldSwapIntegerAndArrayElement() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10) as integer",
-                "dim b% as integer",
-                "a%(3) = 9",
-                "b% = 4",
-                "print a%(3); \"-\"; b%",
-                "swap a%(3), b%",
-                "print a%(3); \"-\"; b%"
-            ),
-            listOf("9-4", "4-9")
-        )
-    }
-
-    @Test
-    fun shouldSwapTwoIntegerArrayElements() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10) as integer",
-                "dim b%(5) as integer",
-                "a%(3) = 9",
-                "b%(1) = 4",
-                "print a%(3); \"-\"; b%(1)",
+                "dim a%(10) as integer, b%(5) as integer, c% as integer, f#(5) as double, s$(2) as string",
+                // An element and a variable
+                "a%(3) = 9 : c% = 4",
+                "swap a%(3), c%",
+                "print a%(3); \"-\"; c%",
+                // Elements in different arrays
+                "b%(1) = 5",
                 "swap a%(3), b%(1)",
-                "print a%(3); \"-\"; b%(1)"
-            ),
-            listOf("9-4", "4-9")
-        )
-    }
-
-    @Test
-    fun shouldSwapTwoElementsInSameIntegerArray() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10) as integer",
-                "a%(3) = 1",
+                "print a%(3); \"-\"; b%(1)",
+                // Elements in the same array
                 "a%(7) = 3",
-                "print a%(3); \"-\"; a%(7)",
                 "swap a%(3), a%(7)",
-                "print a%(3); \"-\"; a%(7)"
-            ),
-            listOf("1-3", "3-1")
-        )
-    }
-
-    @Test
-    fun shouldSwapTwoElementsInSameIntegerArrayWithOptionBase1() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                """
-                option base 1
-                dim a%(10) as integer
-                a%(1) = 1
-                a%(10) = 3
-                print a%(1); "-"; a%(10)
-                swap a%(1), a%(10)
-                print a%(1); "-"; a%(10)
-                """
-            ),
-            listOf("1-3", "3-1")
-        )
-    }
-
-    @Test
-    fun shouldSwapIntegerAndFloatArrayElements() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim a%(10) as integer",
-                "dim f#(5) as double",
-                "a%(3) = 9",
-                "f#(1) = 3.14",
-                "print a%(3); \"-\"; f#(1)",
+                "print a%(3); \"-\"; a%(7)",
+                "s$(0) = \"foo\" : s$(1) = \"bar\"",
+                "swap s$(0), s$(1)",
+                "print s$(0); \"-\"; s$(1)",
+                // Elements of different types
+                "a%(3) = 9 : f#(1) = 3.14",
                 "swap a%(3), f#(1)",
-                "print a%(3); \"-\"; f#(1)"
+                "print a%(3); \"-\"; f#(1)",
             ),
-            listOf("9-3.140000", "3-9.000000")
-        )
-    }
-
-    @Test
-    fun shouldSwapTwoElementsInSameStringArray() {
-        compileAndRun(
-            BASIC,
-            listOf(
-                "dim arr(2) as string",
-                "arr(0) = \"foo\"",
-                "arr(1) = \"bar\"",
-                "print arr(0); \"-\"; arr(1)",
-                "swap arr(0), arr(1)",
-                "print arr(0); \"-\"; arr(1)"
-            ),
-            listOf("foo-bar", "bar-foo")
+            listOf("4-9", "5-4", "3-5", "bar-foo", "3-9.000000")
         )
     }
 }

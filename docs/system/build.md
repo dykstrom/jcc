@@ -342,7 +342,7 @@ Two kinds of test set it. A few set the field directly in `@BeforeEach`
 (`DefaultAstOptimizerTests`, `BasicAstOptimizerTests`, `BasicCodeGeneratorOptimizationTests`,
 `BasicCodeGeneratorOptimizationTests`). The ones that matter more set it *indirectly*: `Jcc`
 itself assigns the level from the `-O` flag while parsing arguments, so every integration test that
-compiles with `-O1` — `BasicCompileAndRunOptimizationIT`, `TinyCompileAndRunIT` — leaves the
+compiles with `-O1`, for example through `compileAndRunAtEachLevel`, leaves the
 optimizer enabled behind it. Each of those classes now resets the level in an `@AfterEach`; for the
 integration tests the reset lives once in `AbstractIntegrationTests`, so it also covers any future
 IT that passes an `-O` flag.
@@ -365,14 +365,34 @@ run deletes an earlier file. A scoped run — `-Dit.test=...` — therefore leav
 class it did not select in place, so a green build without `clean` can sit next to failing reports
 from an earlier run. Take the result from Maven's summary, not from aggregating the report files.
 
-## Integration tests cannot run in parallel in one checkout
+## Syntax tests belong in the visitor test classes
 
-`AbstractIntegrationTests` compiles every test program to `target/a.out`, so two runs in the
-same checkout overwrite each other's program. To run them in parallel, first run
-`mvn clean install` to refresh `~/.m2`. Then copy the whole checkout, `target` folders included,
-once per group of test classes. In each copy, run
-`mvn -pl jcc-compiler failsafe:integration-test failsafe:verify -Dit.test=<classes>`. Do not run
-`install` in a copy, because all copies share `~/.m2`.
+A `*SyntaxVisitorTests` class runs the generated parser and then compares the AST, so a parser test
+with the same input adds nothing. Test valid syntax there. Use a `*ParserTests` class in
+`jcc-basic` or `jcc-assembunny` for input that must be rejected, for error messages and recovery,
+and for valid syntax that no visitor test covers. COL has no visitor test classes. Its
+`ColSyntaxParser*Tests` compare the AST themselves.
+
+## Integration tests run in parallel
+
+Failsafe runs the IT classes in several JVMs at once: `forkCount` is `0.5C`, one JVM for every two
+cores. Most of the time of an IT goes to the first launch of a newly linked executable, about 140 ms
+on macOS against about 50 ms for Clang and the linker, and that parallelizes well.
+
+The tests share the `target` folder, so an IT must not write to a fixed path there.
+`AbstractIntegrationTests` puts the process id in the name of the compiled program, and
+`createSourceFile` creates a unique source file. Tests in one class still run one at a time, since
+`OptimizationOptions` is global to the JVM. The slowest class therefore sets the lower bound for the
+whole run.
+
+The same cost is a reason to compile few programs. Put related cases in one program, and run one
+executable with different input or arguments, as `assertIllegalFunctionCalls` does. Keep a separate
+program for a test that depends on the state of the whole program, such as the first use of a
+variable, an exit value, or the garbage collector.
+
+To run the ITs again without a build, run
+`mvn -pl jcc-compiler failsafe:integration-test failsafe:verify` after a `mvn clean install`. Add
+`-DforkCount=1` to run one class at a time.
 
 ## Integration-test process harness
 

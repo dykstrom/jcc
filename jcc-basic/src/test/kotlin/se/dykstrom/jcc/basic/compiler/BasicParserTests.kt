@@ -22,14 +22,8 @@ import org.junit.jupiter.api.assertThrows
 
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertLines
 import se.dykstrom.jcc.basic.BasicTests.Companion.assertMessageContains
-import se.dykstrom.jcc.common.utils.FormatUtils.EOL
 
 class BasicParserTests : AbstractBasicParserTests() {
-
-    @Test
-    fun shouldParseEmptyProgram() {
-        parse("")
-    }
 
     @Test
     fun shouldParsePrintStatements() {
@@ -39,14 +33,8 @@ class BasicParserTests : AbstractBasicParserTests() {
         parse("10 print \"One\",\"Two\",\"Three\"")
         parse("10 print 17")
         parse("10 print -1")
-    }
-
-    @Test
-    fun shouldParseRadixLiteralsInAnyCase() {
-        // The radix letter and the hexadecimal digits are case insensitive, as in QuickBASIC
-        parse("print &hff")
-        parse("print &HFf")
-        parse("print &o17")
+        // No space between the keyword and the string
+        parse("10 print\"Hi\" : print \"there!\"")
     }
 
     @Test
@@ -94,18 +82,6 @@ class BasicParserTests : AbstractBasicParserTests() {
     }
 
     @Test
-    fun shouldParseGosubStatements() {
-        parse("10 gosub 10")
-        parse("10 gosub 1000")
-        parse("10 gosub label")
-    }
-
-    @Test
-    fun shouldParseReturnStatements() {
-        parse("10 return")
-    }
-
-    @Test
     fun shouldParseRandomizeStatements() {
         parse("10 randomize")
         parse("10 randomize 0.37 * 17")
@@ -118,13 +94,6 @@ class BasicParserTests : AbstractBasicParserTests() {
         parse("10 swap a, b")
         parse("10 swap foo$, bar$")
         parse("10 swap f%, g#")
-    }
-
-    @Test
-    fun shouldParseGotoStatements() {
-        parse("10 goto 10")
-        parse("10 goto 123456789")
-        parse("10 goto foo")
     }
 
     @Test
@@ -207,11 +176,6 @@ class BasicParserTests : AbstractBasicParserTests() {
     }
 
     @Test
-    fun testEnd() {
-        parse("10 end")
-    }
-
-    @Test
     fun testRem() {
         parse("10 rem")
         parse("10 rem 1")
@@ -219,14 +183,6 @@ class BasicParserTests : AbstractBasicParserTests() {
         parse("10 'Comment")
         parse("10 print:rem")
         parse("10 goto 10 : rem Endless loop...")
-    }
-
-    @Test
-    fun testTwoPrintsOneLine() {
-        parse("10 print : print")
-        parse("10 print 1 : print 2")
-        parse("10 print\"Hi\" : print \"there!\"")
-        parse("10 print 0 : print -1")
     }
 
     @Test
@@ -259,12 +215,6 @@ class BasicParserTests : AbstractBasicParserTests() {
     }
 
     @Test
-    fun testTwoPrintsTwoLines() {
-        parse("10 print" + EOL + "20 print")
-        parse("10 print \"Hi\"" + EOL + "20 print \"there!\"")
-    }
-
-    @Test
     fun testLetAndPrintOneLine() {
         parse("10 LET A$=\"foo\" : PRINT \"bar\"")
         parse("10 number = 5 : print number")
@@ -273,84 +223,40 @@ class BasicParserTests : AbstractBasicParserTests() {
         parse("10 float# = 17# : print \"17: \"; float#")
     }
 
-    @Test
-    fun testPrintAndGotoOneLine() {
-        parse("10 print : goto 10")
-        parse("10 print \"1\" : print \"2\" : print \"3\" : goto 10")
-    }
-
-    @Test
-    fun testPrintAndGotoTwoLines() {
-        parse("10 print" + EOL + "20 goto 10")
-        parse("10 print \"20\"" + EOL + "20 goto 10")
-    }
-
-    @Test
-    fun testCapitalLetters() {
-        parse("10 PRINT \"CAPITAL\"")
-        parse("10 PRINT" + EOL + "20 GOTO 10")
-        parse("10 LET A% = 0" + EOL + "20 PRINT A%")
-    }
-
     // Negative tests:
 
     @Test
-    fun testMissingGotoLine() {
-        assertThrows<IllegalStateException> { parse("10 goto") }
+    fun shouldNotParseMalformedStatements() {
+        listOf(
+            "10 goto",
+            "10 goto ?",
+            "10 gosub",
+            "10 on goto 10",
+            "10 on x goto",
+            "10 print :",
+            "10 let value =",
+            "10 cool =",
+            "10 let a 5",
+            "10 randomize 5, 6",
+            "10 swap a, ",
+            "10 swap a, 5",
+            "defdbl",
+            "defdbl 1-2",
+        ).forEach { assertThrows<IllegalStateException>(it) { parse(it) } }
     }
 
     @Test
-    fun testMissingGosubLine() {
-        assertThrows<IllegalStateException> { parse("10 gosub") }
-    }
-
-    @Test
-    fun testGotoSymbol() {
-        assertThrows<IllegalStateException> { parse("10 goto ?") }
-    }
-
-    @Test
-    fun testMissingOnGotoExpression() {
-        assertThrows<IllegalStateException> { parse("10 on goto 10") }
-    }
-
-    @Test
-    fun testMissingOnGotoLine() {
-        assertThrows<IllegalStateException> { parse("10 on x goto") }
-    }
-
-    @Test
-    fun testMissingStatementAfterColon() {
-        assertThrows<IllegalStateException> { parse("10 print :") }
-    }
-
-    @Test
-    fun testMissingExpressionInAssignment() {
-        assertThrows<IllegalStateException> { parse("10 let value =") }
-    }
-
-    @Test
-    fun testMissingConditionAfterAnd() {
-        assertThrows<IllegalStateException> { parse("10 print 1 <> 0 and") }
-    }
-
-    @Test
-    fun testInvalidFloatNumber() {
-        assertThrows<IllegalStateException> { parse("10 print 12.34F+10#") }
-    }
-
-    @Test
-    fun testTwoExpressionsInRandomize() {
-        assertThrows<IllegalStateException> { parse("10 randomize 5, 6") }
-    }
-
-    @Test
-    fun testMissingIdentInSwap() {
-        assertThrows<IllegalStateException> { parse("10 swap a, ") }
-    }
-
-    @Test
-    fun testValueInSwap() {
-        assertThrows<IllegalStateException> { parse("10 swap a, 5") }
+    fun shouldNotParseMalformedExpressions() {
+        listOf(
+            "10 print 5 +",
+            "10 print 5 *",
+            "10 print 5 6",
+            "10 print 7 or",
+            "10 PRINT 8 AND",
+            "10 print 1 <> 0 and",
+            "10 PRINT AND 15",
+            "10 PRINT 7 AND AND 8",
+            "10 print 12.34F+10#",
+        ).forEach { assertThrows<IllegalStateException>(it) { parse(it) } }
     }
 }

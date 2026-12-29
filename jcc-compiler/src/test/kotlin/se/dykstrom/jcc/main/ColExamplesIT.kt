@@ -41,20 +41,10 @@ class ColExamplesIT : AbstractIntegrationTests() {
     fun shouldCountLetters() = forEachLevel { level ->
         compileExample(LETTER_FREQUENCY, level)
         runAndAssertSuccess(SAMPLE_INPUT, SAMPLE_REPORT)
-    }
-
-    @Test
-    fun shouldCountLettersWhenFinalLineIsUnterminated() = forEachLevel { level ->
         // Real end of input, where the last line has no trailing newline. runAndAssertSuccess
         // terminates every line it is given, and so never reaches this case.
-        compileExample(LETTER_FREQUENCY, level)
         runAndAssertSuccessWithRawInput(SAMPLE_INPUT.joinToString("\n"), SAMPLE_REPORT)
-    }
-
-    @Test
-    fun shouldReportZeroesForEmptyInput() = forEachLevel { level ->
         // No letters at all means no denominator, and dividing an integer by zero is undefined
-        compileExample(LETTER_FREQUENCY, level)
         runAndAssertSuccess(listOf(), EMPTY_REPORT)
     }
 

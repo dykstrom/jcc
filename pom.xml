@@ -149,6 +149,8 @@
                 <version>3.6.0</version>
                 <configuration>
                     <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                    <!-- Run the IT classes in parallel, with one JVM for every two cores -->
+                    <forkCount>0.5C</forkCount>
                 </configuration>
                 <executions>
                     <execution>

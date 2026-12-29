@@ -23,29 +23,12 @@ class BasicParserFunctionTests : AbstractBasicParserTests() {
 
     @Test
     fun shouldParseCall() {
-        parse("print foo()")
-        parse("print functionOne(); functionTwo()")
         // No-arg-functions may be called without parenthesis
         parse("print command$")
-    }
-
-    @Test
-    fun shouldParseCallWithOneArg() {
-        parse("print foo(1)")
-        parse("print foo(\"string\")")
+        parse("print functionOne(); functionTwo()")
         parse("print foo(x); bar(a$)")
-    }
-
-    @Test
-    fun shouldParseCallWithSeveralArgs() {
         parse("print foo(1, x$, \"\")")
         parse("print bar(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)")
-    }
-
-    @Test
-    fun shouldParseCallWithFunCallArgs() {
-        parse("print foo(bar())")
-        parse("print abs(sqr(5))")
         parse("a = function(foo(), bar(1, 2, 3))")
     }
 

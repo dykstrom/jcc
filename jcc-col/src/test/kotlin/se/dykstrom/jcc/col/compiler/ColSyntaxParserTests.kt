@@ -198,25 +198,16 @@ class ColSyntaxParserTests : AbstractColSyntaxParserTests() {
     }
 
     @Test
-    fun shouldParseFloatLiteralWithoutWholePartAsMarker() {
-        // '.99' lexes as a malformed-float token; the error is caught in semantic analysis (see ColSemanticsParserTests)
+    fun shouldParseMalformedFloatLiteralAsMarker() {
+        // '.99' and '17.' lex as malformed-float tokens; the error is caught in semantic analysis (see ColSemanticsParserTests)
         verify(parse("call println(.99)"), printlnCall(MalformedFloatLiteral(0, 0, ".99")))
-    }
-
-    @Test
-    fun shouldParseFloatLiteralWithoutFractionAsMarker() {
-        // '17.' lexes as a malformed-float token; the error is caught in semantic analysis (see ColSemanticsParserTests)
         verify(parse("call println(17.)"), printlnCall(MalformedFloatLiteral(0, 0, "17.")))
     }
 
     @Test
-    fun shouldNotParseFloatLiteralWithoutWholePart() {
+    fun shouldNotParseMalformedFloatLiteralWithExponent() {
         // A trailing exponent still leaves a stray token, so this stays a syntax error
         assertThrows<SyntaxException> { parse("call println(.3E-10)") }
-    }
-
-    @Test
-    fun shouldNotParseFloatLiteralWithoutFraction() {
         assertThrows<SyntaxException> { parse("call println(17.E5)") }
     }
 
@@ -350,87 +341,18 @@ class ColSyntaxParserTests : AbstractColSyntaxParserTests() {
     }
 
     @Test
-    fun shouldParseTypeDefinitionOverI64() {
-        // Given
-        val statement = TypeDefStatement("Foo", NT_I64)
-
-        // When
-        val program = parse("type Foo as i64")
-
-        // Then
-        verify(program, statement)
-    }
-
-    @Test
-    fun shouldParseTypeDefinitionOverBool() {
-        // Given
-        val statement = TypeDefStatement("Foo", NT_BOOL)
-
-        // When
-        val program = parse("type Foo as bool")
-
-        // Then
-        verify(program, statement)
-    }
-
-    @Test
-    fun shouldParseTypeDefinitionOverFunctionTypeNoArgs() {
-        // Given
-        val statement = TypeDefStatement("Foo", Fun.from(listOf(), NT_I64))
-
-        // When
-        val program = parse("type Foo as () -> i64")
-
-        // Then
-        verify(program, statement)
-    }
-
-    @Test
     fun shouldParseTypeDefinition() {
-        // Given
-        val statement = TypeDefStatement("Meters", NT_F64)
-
-        // When
-        val program = parse("type Meters as f64")
-
-        // Then
-        verify(program, statement)
+        verify(parse("type Foo as i64"), TypeDefStatement("Foo", NT_I64))
+        verify(parse("type Foo as bool"), TypeDefStatement("Foo", NT_BOOL))
+        verify(parse("type Meters as f64"), TypeDefStatement("Meters", NT_F64))
+        verify(parse("type Name as string"), TypeDefStatement("Name", NamedType("string")))
     }
 
     @Test
-    fun shouldParseTypeDefinitionOverString() {
-        // Given
-        val statement = TypeDefStatement("Name", NamedType("string"))
-
-        // When
-        val program = parse("type Name as string")
-
-        // Then
-        verify(program, statement)
-    }
-
-    @Test
-    fun shouldParseTypeDefinitionOverFunctionTypeOneArg() {
-        // Given
-        val statement = TypeDefStatement("Foo", Fun.from(listOf(NT_I64), NT_I64))
-
-        // When
-        val program = parse("type Foo as (i64) -> i64")
-
-        // Then
-        verify(program, statement)
-    }
-
-    @Test
-    fun shouldParseTypeDefinitionOverFunctionTypeTwoArgs() {
-        // Given
-        val statement = TypeDefStatement("Foo", Fun.from(listOf(NT_F64, NT_I64), NT_F64))
-
-        // When
-        val program = parse("type Foo as (f64, i64) -> f64")
-
-        // Then
-        verify(program, statement)
+    fun shouldParseTypeDefinitionOverFunctionType() {
+        verify(parse("type Foo as () -> i64"), TypeDefStatement("Foo", Fun.from(listOf(), NT_I64)))
+        verify(parse("type Foo as (i64) -> i64"), TypeDefStatement("Foo", Fun.from(listOf(NT_I64), NT_I64)))
+        verify(parse("type Foo as (f64, i64) -> f64"), TypeDefStatement("Foo", Fun.from(listOf(NT_F64, NT_I64), NT_F64)))
     }
 
     @Test

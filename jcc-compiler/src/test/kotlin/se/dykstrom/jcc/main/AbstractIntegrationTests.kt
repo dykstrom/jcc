@@ -50,6 +50,9 @@ abstract class AbstractIntegrationTests {
 
         const val LL = "ll"
 
+        /** The compiled test program. Failsafe runs the ITs in several JVMs at once, so each has its own. */
+        private val OUTPUT_PATH = Path.of("target", "a${ProcessHandle.current().pid()}.out")
+
         /**
          * Creates a temporary file, whose contents will be `source` and with an extension
          * matching `language`. The file will be encoded in UTF-8. The file will be created
@@ -84,30 +87,81 @@ abstract class AbstractIntegrationTests {
          * Asserts that the actual output equals the expected output, after first splitting
          * the actual output into several lines.
          */
-        fun assertOutput(expectedOutput: List<String>, actualOutput: String) {
+        fun assertOutput(expectedOutput: List<String>, actualOutput: String, description: String = "") {
             val actualLines = actualOutput.split("\n").dropLastWhile { it.isEmpty() }.toTypedArray()
-            assertEquals(expectedOutput.size, actualLines.size, "Number of lines differ, actual output:\n$actualOutput\n")
+            assertEquals(expectedOutput.size, actualLines.size, "${description}Number of lines differ, actual output:\n$actualOutput\n")
             for (i in expectedOutput.indices) {
                 assertTrue(
                     actualLines[i].startsWith(expectedOutput[i]),
-                    "Output differs on line " + i + ": expected: '" + expectedOutput[i] + "' but was: '" + actualLines[i] + "'"
+                    "${description}Output differs on line " + i + ": expected: '" + expectedOutput[i] + "' but was: '" + actualLines[i] + "'"
                 )
             }
         }
 
         /**
-         * Compiles the given source code, runs the resulting program, and compares
-         * its output with the expected output.
+         * Compiles the given source code, runs the resulting program with the given input,
+         * and compares its output with the expected output.
          */
-        fun compileAndRun(language: Language, source: List<String>, expectedOutput: List<String>) {
+        fun compileAndRun(
+            language: Language,
+            source: List<String>,
+            expectedOutput: List<String>,
+            input: List<String> = emptyList(),
+        ) {
             val sourcePath = createSourceFile(source, language)
             compileAndAssertSuccess(sourcePath, language)
-            runAndAssertSuccess(listOf(), expectedOutput)
+            runAndAssertSuccess(input, expectedOutput)
+        }
+
+        /**
+         * Like [compileAndRun], but does it both at -O0 and at -O1, because the AST optimizer
+         * only runs at -O1 and above.
+         */
+        fun compileAndRunAtEachLevel(
+            language: Language,
+            source: List<String>,
+            expectedOutput: List<String>,
+            input: List<String> = emptyList(),
+        ) {
+            val sourcePath = createSourceFile(source, language)
+            listOf("-O0", "-O1").forEach { level ->
+                compileAndAssertSuccess(sourcePath, language, level)
+                runAndAssertSuccess(input, expectedOutput, description = "At $level: ")
+            }
+        }
+
+        /**
+         * Asserts that each of the given BASIC statements makes an illegal call to the function it is
+         * paired with, at -O0 and at -O1. An illegal call ends the program, so every statement needs
+         * a run of its own, but all of them are compiled into one program that takes the number of the
+         * statement to run as its argument.
+         */
+        fun assertIllegalFunctionCalls(setup: List<String>, statements: List<Pair<String, String>>) {
+            val source = setup +
+                "choice% = val(command$())" +
+                "ON choice% GOTO ${statements.indices.joinToString { "case$it" }}" +
+                "PRINT \"no such case\" : END" +
+                statements.flatMapIndexed { index, (statement, _) ->
+                    listOf("case$index: $statement", "PRINT \"not reached\" : END")
+                }
+            val sourcePath = createSourceFile(source, Language.BASIC)
+            listOf("-O0", "-O1").forEach { level ->
+                compileAndAssertSuccess(sourcePath, Language.BASIC, level)
+                statements.forEachIndexed { index, (statement, function) ->
+                    runAndAssertSuccess(
+                        listOf(),
+                        listOf("Error: Illegal function call: $function"),
+                        1,
+                        listOf("${index + 1}"),
+                        "At $level, '$statement': ",
+                    )
+                }
+            }
         }
 
         fun compileAndAssertSuccess(sourcePath: Path, language: Language, vararg extraArgs: String) {
             val llvmPath = FileUtils.withExtension(sourcePath, LL)
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
             outputPath.toFile().deleteOnExit()
             val args = ArrayList<String>()
             args.addAll(extraArgs)
@@ -138,7 +192,7 @@ abstract class AbstractIntegrationTests {
             val sourcePath = createSourceFile(source, language)
             compileAndAssertSuccess(sourcePath, language, *extraArgs)
 
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
             val inputPath = Files.createTempFile(null, null)
             Files.write(inputPath, input, StandardCharsets.UTF_8)
             val inputFile = inputPath.toFile()
@@ -166,7 +220,7 @@ abstract class AbstractIntegrationTests {
          * end-of-input case a read loop has to get right.
          */
         fun runAndAssertSuccessWithRawInput(input: String, expectedOutput: List<String>) {
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
 
             val inputPath = Files.createTempFile(null, null)
             Files.writeString(inputPath, input, StandardCharsets.UTF_8)
@@ -191,8 +245,9 @@ abstract class AbstractIntegrationTests {
             expectedOutput: List<String>,
             expectedExitValue: Int = 0,
             programArgs: List<String> = emptyList(),
+            description: String = "",
         ) {
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
 
             // Write input to a temporary file
             val inputPath = Files.createTempFile(null, null)
@@ -204,9 +259,9 @@ abstract class AbstractIntegrationTests {
             try {
                 process = ProcessUtils.setUpProcess(listOf(outputPath.toString()) + programArgs, inputFile, emptyMap())
                 assertFalse(process.isAlive, "Process is still alive")
-                assertEquals(expectedExitValue, process.exitValue(), "Exit value differs:")
+                assertEquals(expectedExitValue, process.exitValue(), "${description}Exit value differs:")
                 val actualOutput = ProcessUtils.readOutput(process)
-                assertOutput(expectedOutput, actualOutput)
+                assertOutput(expectedOutput, actualOutput, description)
             } finally {
                 if (process != null) {
                     ProcessUtils.tearDownProcess(process)

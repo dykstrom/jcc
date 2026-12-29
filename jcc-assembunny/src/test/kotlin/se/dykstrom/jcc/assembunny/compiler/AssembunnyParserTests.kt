@@ -27,39 +27,17 @@ import se.dykstrom.jcc.assembunny.compiler.AssembunnyTests.Companion.ERROR_LISTE
 class AssembunnyParserTests {
 
     @Test
-    fun shouldParseEmptyProgram() {
-        parse("")
+    fun shouldParseStatementsOnOneLine() {
+        parse("inc a dec a cpy c d jnz b -1 jnz d 0 outn b")
     }
 
     @Test
-    fun shouldParseSingleStatement() {
-        parse("inc a")
-        parse("dec b")
-        parse("cpy a b")
-        parse("cpy 1 c")
-        parse("jnz d 0")
-        parse("jnz a -1")
-        parse("outn a")
-    }
-
-    @Test
-    fun shouldParseMultipleStatements() {
-        parse("inc a dec a cpy c d jnz b -1 outn b")
-    }
-
-    @Test
-    fun shouldNotParseMissingRegister() {
-        assertThrows<IllegalStateException> { parse("inc") }
-    }
-
-    @Test
-    fun shouldNotParseInvalidRegister() {
-        assertThrows<IllegalStateException> { parse("inc e") }
-    }
-
-    @Test
-    fun shouldNotParseCopyToInteger() {
-        assertThrows<IllegalStateException> { parse("cpy a 7") }
+    fun shouldNotParseMalformedStatements() {
+        listOf(
+            "inc",     // Missing register
+            "inc e",   // Invalid register
+            "cpy a 7", // Copy to integer
+        ).forEach { assertThrows<IllegalStateException>(it) { parse(it) } }
     }
 
     /**
