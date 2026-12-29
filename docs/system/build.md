@@ -342,7 +342,7 @@ Two kinds of test set it. A few set the field directly in `@BeforeEach`
 (`DefaultAstOptimizerTests`, `BasicAstOptimizerTests`, `BasicCodeGeneratorOptimizationTests`,
 `BasicCodeGeneratorOptimizationTests`). The ones that matter more set it *indirectly*: `Jcc`
 itself assigns the level from the `-O` flag while parsing arguments, so every integration test that
-compiles with `-O1` — `BasicCompileAndRunOptimizationIT`, `TinyCompileAndRunIT` — leaves the
+compiles with `-O1`, for example through `compileAndRunAtEachLevel`, leaves the
 optimizer enabled behind it. Each of those classes now resets the level in an `@AfterEach`; for the
 integration tests the reset lives once in `AbstractIntegrationTests`, so it also covers any future
 IT that passes an `-O` flag.
@@ -364,6 +364,14 @@ option through `Jcc` rather than by assignment leaks it just the same.
 run deletes an earlier file. A scoped run — `-Dit.test=...` — therefore leaves the reports of every
 class it did not select in place, so a green build without `clean` can sit next to failing reports
 from an earlier run. Take the result from Maven's summary, not from aggregating the report files.
+
+## Syntax tests belong in the visitor test classes
+
+A `*SyntaxVisitorTests` class runs the generated parser and then compares the AST, so a parser test
+with the same input adds nothing. Test valid syntax there. Use a `*ParserTests` class in
+`jcc-basic` or `jcc-assembunny` for input that must be rejected, for error messages and recovery,
+and for valid syntax that no visitor test covers. COL has no visitor test classes. Its
+`ColSyntaxParser*Tests` compare the AST themselves.
 
 ## Integration tests run in parallel
 
