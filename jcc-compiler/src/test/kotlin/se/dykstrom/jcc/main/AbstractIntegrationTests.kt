@@ -50,6 +50,9 @@ abstract class AbstractIntegrationTests {
 
         const val LL = "ll"
 
+        /** The compiled test program. Failsafe runs the ITs in several JVMs at once, so each has its own. */
+        private val OUTPUT_PATH = Path.of("target", "a${ProcessHandle.current().pid()}.out")
+
         /**
          * Creates a temporary file, whose contents will be `source` and with an extension
          * matching `language`. The file will be encoded in UTF-8. The file will be created
@@ -107,7 +110,7 @@ abstract class AbstractIntegrationTests {
 
         fun compileAndAssertSuccess(sourcePath: Path, language: Language, vararg extraArgs: String) {
             val llvmPath = FileUtils.withExtension(sourcePath, LL)
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
             outputPath.toFile().deleteOnExit()
             val args = ArrayList<String>()
             args.addAll(extraArgs)
@@ -138,7 +141,7 @@ abstract class AbstractIntegrationTests {
             val sourcePath = createSourceFile(source, language)
             compileAndAssertSuccess(sourcePath, language, *extraArgs)
 
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
             val inputPath = Files.createTempFile(null, null)
             Files.write(inputPath, input, StandardCharsets.UTF_8)
             val inputFile = inputPath.toFile()
@@ -166,7 +169,7 @@ abstract class AbstractIntegrationTests {
          * end-of-input case a read loop has to get right.
          */
         fun runAndAssertSuccessWithRawInput(input: String, expectedOutput: List<String>) {
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
 
             val inputPath = Files.createTempFile(null, null)
             Files.writeString(inputPath, input, StandardCharsets.UTF_8)
@@ -192,7 +195,7 @@ abstract class AbstractIntegrationTests {
             expectedExitValue: Int = 0,
             programArgs: List<String> = emptyList(),
         ) {
-            val outputPath = Path.of("target", "a.out")
+            val outputPath = OUTPUT_PATH
 
             // Write input to a temporary file
             val inputPath = Files.createTempFile(null, null)
