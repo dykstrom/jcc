@@ -29,79 +29,29 @@ import se.dykstrom.jcc.main.Language.COL
 class ColCompileAndRunAnonymousFunctionsIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldPassAnonymousFunctionAsArgument() {
+    fun shouldUseAnonymousFunctionsAsValues() {
         val source = listOf(
+            // As an argument
             "fun apply(f as (i64, i64) -> i64, x as i64, y as i64) -> i64 := f(x, y)",
             "call println(apply(fun(a as i64, b as i64) -> i64 := a + b, 5, 2))",
             "call println(apply(fun(a as i64, b as i64) := a - b, 5, 2))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "7",
-            "3",
-        ))
-    }
-
-    @Test
-    fun shouldBindAnonymousFunctionToVal() {
-        val source = listOf(
+            // As the value of a val
             "val add := fun(a as i64, b as i64) := a + b",
             "val half as (f64) -> f64 := fun(x as f64) := x / 2.0",
             "call println(add(5, 2))",
             "call println(half(7.0))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "7",
-            "3.500000",
-        ))
-    }
-
-    @Test
-    fun shouldReturnAnonymousFunctionFromFunction() {
-        val source = listOf(
+            // As a return value
             "fun successor() -> (i64) -> i64 := fun(x as i64) := x + 1",
             "val inc := successor()",
             "call println(inc(41))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "42",
-        ))
-    }
-
-    @Test
-    fun shouldCallAnonymousFunctionFromFunctionBody() {
-        val source = listOf(
+            // Bound to a val, passed as an argument and called from a function body
             "fun twice(f as (i64) -> i64, x as i64) -> i64 := f(f(x))",
             "val square := fun(a as i64) := a * a",
-            "call println(twice(square, 3))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "81",
-        ))
-    }
-
-    @Test
-    fun shouldUseSeveralAnonymousFunctions() {
-        val source = listOf(
-            "fun apply(f as (i64) -> i64, x as i64) -> i64 := f(x)",
-            "val inc := fun(a as i64) := a + 1",
             "val dec := fun(a as i64) := a - 1",
-            "call println(apply(inc, apply(dec, 10)))",
-            "call println(apply(fun(a as i64) := a * 3, 7))",
+            "call println(twice(square, 3))",
+            "call println(twice(inc, twice(dec, 10)))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "10",
-            "21",
-        ))
+        compileAndRun(COL, source, listOf("7", "3", "7", "3.500000", "42", "81", "10"))
     }
 
     @Test

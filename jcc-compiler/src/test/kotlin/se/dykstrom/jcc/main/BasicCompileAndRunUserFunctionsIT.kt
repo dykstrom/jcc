@@ -66,66 +66,9 @@ class BasicCompileAndRunUserFunctionsIT : AbstractIntegrationTests() {
 
     @Test
     fun callFunctionsWithSingleAndLong() {
-        val sourcePath = createSourceFile(SINGLE_AND_LONG_FUNCTIONS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), SINGLE_AND_LONG_FUNCTIONS_OUTPUT)
-    }
-
-    @Test
-    fun functionShouldCallOtherFunction() {
-        val source = listOf(
-            """
-            DEF FNone%() = abs(1)
-            DEF FNtwo%(x AS INTEGER) = FNone%() + x
-            DEF FNthree%(y AS INTEGER) = FNtwo%(FNone%() + y)
-
-            PRINT FNthree%(7)
-            PRINT FNthree%(-2)
-            """
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("9", "0"))
-    }
-
-    @Test
-    fun callFunctionWithMoreThanFourArgs() {
-        val source = listOf(
-            """
-            DEF fnfoo%(a as INTEGER, b as INTEGER, c as INTEGER, d as INTEGER, e as INTEGER) = a + b + c + d + e
-
-            PRINT fnfoo%(10000, 2000, 300, 40, 5)
-            PRINT fnfoo%(1, -1, 1, -1, 1)
-            """
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("12345", "1"))
-    }
-
-    @Test
-    fun assignResultOfFunctionCall() {
-        val source = listOf(
-            """
-            DEF FNfoo$(s AS STRING) = lcase$(s) + ucase$(s)
-
-            DIM x AS STRING
-
-            x = FNfoo$("Foo")
-            PRINT x
-            x = FNfoo$("Bar")
-            PRINT x
-            """
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("fooFOO", "barBAR"))
-    }
-
-    companion object {
         // Arguments and results are converted as in an assignment: FNtwice&(2.5) rounds 2.5 to the
         // even 2, FNsum& rounds the DOUBLE 3.5 to 4, and FNnarrow! narrows 0.1# to the SINGLE 0.1!
-        val SINGLE_AND_LONG_FUNCTIONS = listOf(
+        val source = listOf(
             "DEF FNhalf!(x!) = x! / 2",
             "DEF FNtwice&(n&) = n& * 2",
             "DEF FNsum&(a AS SINGLE, b AS LONG) = a + b",
@@ -137,6 +80,30 @@ class BasicCompileAndRunUserFunctionsIT : AbstractIntegrationTests() {
             "PRINT FNsum&(1.5, 2)",
             "PRINT FNnarrow!(0.1#) = 0.1!",
         )
-        val SINGLE_AND_LONG_FUNCTIONS_OUTPUT = listOf("1.500000", "2.500000", "42", "4", "4", "-1")
+        compileAndRunAtEachLevel(BASIC, source, listOf("1.500000", "2.500000", "42", "4", "4", "-1"))
+    }
+
+    @Test
+    fun callFunctionsInExpressions() {
+        val source = listOf(
+            // From other functions
+            "DEF FNone%() = abs(1)",
+            "DEF FNtwo%(x AS INTEGER) = FNone%() + x",
+            "DEF FNthree%(y AS INTEGER) = FNtwo%(FNone%() + y)",
+            "PRINT FNthree%(7)",
+            "PRINT FNthree%(-2)",
+            // With more than four arguments
+            "DEF fnsum%(a as INTEGER, b as INTEGER, c as INTEGER, d as INTEGER, e as INTEGER) = a + b + c + d + e",
+            "PRINT fnsum%(10000, 2000, 300, 40, 5)",
+            "PRINT fnsum%(1, -1, 1, -1, 1)",
+            // In assignments
+            "DEF FNfoo$(s AS STRING) = lcase$(s) + ucase$(s)",
+            "DIM x AS STRING",
+            "x = FNfoo$(\"Foo\")",
+            "PRINT x",
+            "x = FNfoo$(\"Bar\")",
+            "PRINT x",
+        )
+        compileAndRun(BASIC, source, listOf("9", "0", "12345", "1", "fooFOO", "barBAR"))
     }
 }

@@ -185,15 +185,19 @@ class ColCompileAndRunCastIT : AbstractIntegrationTests() {
             "call println(i32(5) + 7)",
             // f32 -> f64
             "call println(f32(3.0) + 8.0)",
+            // A body that only widens to the declared return type compiles and returns the wide value;
+            // without the promoting cast this module would not survive clang at all
+            "fun asI64(x as i32) -> i64 := x",
+            "fun asF64(x as f32) -> f64 := x",
+            "call println(asI64(17i32))",
+            "call println(asF64(1.5f32))",
+            // A cast to the same type is the identity
+            "call println(i64(17))",
+            "call println(f64(1.5))",
+            "call println(i32(i32(3)))",
+            "call println(f32(f32(2.5)))",
         )
-
-        val sourceFile = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourceFile, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            // i32 -> i64
-            "12",
-            // f32 -> f64
-            "11.000000",
-        ))
+        val expected = listOf("12", "11.000000", "17", "1.500000", "17", "1.500000", "3", "2.500000")
+        compileAndRun(COL, source, expected)
     }
 }

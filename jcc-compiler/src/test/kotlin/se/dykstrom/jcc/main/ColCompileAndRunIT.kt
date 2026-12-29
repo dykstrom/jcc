@@ -28,7 +28,7 @@ import se.dykstrom.jcc.main.Language.COL
 class ColCompileAndRunIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldPrintlnLiteral() {
+    fun shouldPrintlnLiterals() {
         val source = listOf(
             "call println(7)",
             "call println(-7)",
@@ -36,25 +36,7 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call println(-5.3)",
             "call println(true)",
             "call println(false)",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "7",
-                "-7",
-                "5.300000",
-                "-5.300000",
-                "true",
-                "false",
-            ),
-        )
-    }
-
-    @Test
-    fun shouldPrintlnLiteralsWithTypeSuffix() {
-        val source = listOf(
+            // With type suffix
             "call println(17i32)",
             "call println(17i64)",
             "call println(-2147483648i32)",
@@ -70,44 +52,22 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call println(5.3f32)",
             "call println(1E9f32)",
             "call println(1E9f64)",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "17",
-                "17",
-                "-2147483648",
-                "10000",
-                "17.000000",
-                "17.000000",
-                "1.500000",
-                "1.500000",
-                "5.300000",
-                "1000000000.000000",
-                "1000000000.000000",
-            ),
-        )
-    }
-
-    @Test
-    fun shouldPassLiteralsWithTypeSuffixToFunctions() {
-        val source = listOf(
+            // As arguments
             "fun sumI32(a as i32, b as i32) -> i32 := a + b",
             "fun sumF32(a as f32, b as f32) -> f32 := a + b",
             "call println(sumI32(17i32, 18i32))",
             "call println(sumF32(1.5f32, 5.3f32))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "35",
-                "6.800000",
-            ),
+        val expected = listOf(
+            "7", "-7", "5.300000", "-5.300000", "true", "false",
+            // With type suffix
+            "17", "17", "-2147483648", "10000",
+            "17.000000", "17.000000", "1.500000", "1.500000",
+            "5.300000", "1000000000.000000", "1000000000.000000",
+            // As arguments
+            "35", "6.800000",
         )
+        compileAndRun(COL, source, expected)
     }
 
     @Test
@@ -201,9 +161,10 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldPrintlnNestedLogicalAnd() {
+    fun shouldPrintlnNestedLogicalExpressions() {
         val source = listOf(
             "call println(foo(3, i32(0)))",
+            "call println(bar(4, i32(0)))",
             "",
             "fun foo(a as i64, dummy as i32) -> i64 :=",
             "  if (a > 0 and true) and (if a < 3 then true else false) then",
@@ -216,25 +177,10 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "      -1",
             "    else",
             "      foo(a - 1, println(30))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "30",
-            "20",
-            "10",
-            "-1"
-        ))
-    }
-
-    @Test
-    fun shouldPrintlnNestedLogicalOr() {
-        val source = listOf(
-            "call println(bar(4, i32(0)))",
             "",
             "fun bar(a as i64, dummy as i32) -> i64 :=",
             "  if a == 0 then",
-            "    -1",
+            "    -2",
             "  else if (a < 2 or  false) or (a > 3 or false) then",
             "    if a == 1 then",
             "      bar(a - 1, println(10))",
@@ -243,17 +189,9 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "  else if a == 3 or a == 3 then",
             "    bar(a - 1, println(30))",
             "  else",
-            "    bar(a - 1, println(20))"
+            "    bar(a - 1, println(20))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "40",
-            "30",
-            "20",
-            "10",
-            "-1"
-        ))
+        compileAndRun(COL, source, listOf("30", "20", "10", "-1", "40", "30", "20", "10", "-2"))
     }
 
     @Test
@@ -398,7 +336,7 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldPrintlnIfExpression() {
+    fun shouldPrintlnIfExpressions() {
         val source = listOf(
             "call println(if true then 7 else 13)",
             "call println(if false then 7 else 13)",
@@ -406,25 +344,7 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call println(if 0 == 1 then 7 else 13)",
             "call println(if floor(3.9) < 4.0 then ceil(3.9) else trunc(3.9))",
             "call println(if true then (if false then 1 else 2) else (if false then 3 else 4))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "7",
-                "13",
-                "7",
-                "13",
-                "4.000000",
-                "2",
-            ),
-        )
-    }
-
-    @Test
-    fun shouldPrintlnNestedIfExpressionInFunction() {
-        val source = listOf(
+            // Nested in a function
             "call println(foo(3, i32(0)))",
             "",
             "fun foo(a as i64, dummy as i32) -> i64 :=",
@@ -441,15 +361,12 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "    else",
             "      foo(a - 1, println(13))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "13",
-            "12",
-            "11",
-            "10",
-            "-1"
-        ))
+        val expected = listOf(
+            "7", "13", "7", "13", "4.000000", "2",
+            // Nested in a function
+            "13", "12", "11", "10", "-1",
+        )
+        compileAndRun(COL, source, expected)
     }
 
     @Test
@@ -483,9 +400,10 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldFoldI32ArithmeticToI32() {
-        // At -O1 the literal operations are folded, which must keep the literal i32 and wrap at 32 bits
+    fun shouldFoldArithmeticInOperandType() {
+        // At -O1 the operations on literals are folded, which must keep the literal i32 or f32
         val source = listOf(
+            // i32 wraps at 32 bits
             "fun quotient() -> i32 := 5i32 div 2i32",
             "fun wrap() -> i32 := 2147483647i32 + 1i32",
             "fun bits() -> i32 := (12i32 & 10i32) | 1i32 ^ 3i32",
@@ -498,21 +416,9 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call println(neg())",
             "call println(times4(5i32))",
             "call println(modOne(7i32))",
-        )
-        val expected = listOf("2", "-2147483648", "10", "-15", "20", "0")
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), expected)
-        compileAndAssertSuccess(sourcePath, COL, "-O1")
-        runAndAssertSuccess(listOf(), expected)
-    }
-
-    @Test
-    fun shouldDivideF32InSinglePrecision() {
-        val source = listOf(
+            // f32 divides in single precision
             "fun div32(a as f32, b as f32) -> f32 := a / b",
             "fun div64(a as f32, b as f64) -> f64 := a / b",
-            // Folded at -O1, which must keep the literal f32
             "fun third() -> f32 := 1.0f32 / 3.0f32",
             "fun sum() -> f32 := 0.1f32 + 0.2f32 * 3.0f32",
             "call println(div32(1.0f32, 4.0f32))",
@@ -520,12 +426,11 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call println(third() == div32(1.0f32, 3.0f32))",
             "call println(sum())",
         )
-        val expected = listOf("0.250000", "0.250000", "true", "0.700000")
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), expected)
-        compileAndAssertSuccess(sourcePath, COL, "-O1")
-        runAndAssertSuccess(listOf(), expected)
+        val expected = listOf(
+            "2", "-2147483648", "10", "-15", "20", "0",
+            "0.250000", "0.250000", "true", "0.700000",
+        )
+        compileAndRunAtEachLevel(COL, source, expected)
     }
 
     @Test
@@ -593,7 +498,7 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldPrintlnVal() {
+    fun shouldUseVals() {
         val source = listOf(
             "val limit as i64 := 10_000",
             "val phi := 1.618",
@@ -601,102 +506,56 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call println(limit)",
             "call println(phi)",
             "call println(yes)",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "10000",
-            "1.618000",
-            "true",
-        ))
-    }
-
-    @Test
-    fun shouldUseValInExpressionsAndArguments() {
-        val source = listOf(
+            // In expressions and arguments
             "val a := 17",
             "val b := a + 1",
             "call println(a + b)",
             "call println(max(a, b))",
             "call println(if a < b then a else b)",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "35",
-            "18",
-            "17",
-        ))
-    }
-
-    @Test
-    fun shouldInitializeValFromFunctionCall() {
-        val source = listOf(
             // Functions are hoisted, so a val initializer may call a function defined later
             "val seventeen := bump(16)",
             "call println(seventeen)",
             "val elapsed := millis() - millis()",
             "call println(elapsed <= 0)",
+            "call println(millis() > 0)",
             "fun bump(n as i64) -> i64 := n + 1",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "17",
-            "true",
-        ))
-    }
-
-    @Test
-    fun shouldCallFunctionTypedVal() {
-        val source = listOf(
+            // The declared type resolves the overloaded function reference
             "fun inc(n as i64) -> i64 := n + 1",
             "fun inc(x as f64) -> f64 := x + 1.0",
-            // The declared type resolves the overloaded function reference
             "val incI as (i64) -> i64 := inc",
             "val incF as (f64) -> f64 := inc",
             "call println(incI(16))",
             "call println(incF(0.5))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "17",
-            "1.500000",
-        ))
+        val expected = listOf(
+            "10000", "1.618000", "true",
+            "35", "18", "17",
+            "17", "true", "true",
+            "17", "1.500000",
+        )
+        compileAndRun(COL, source, expected)
     }
 
     @Test
-    fun shouldSkipWhileBodyWhenConditionIsFalse() {
+    fun shouldRunWhileLoops() {
         val source = listOf(
+            // The body never runs, so only the statement after the loop prints
             "while false do",
             "    call println(999)",
             "end",
             "call println(1)",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        // The body never runs, so only the statement after the loop prints
-        runAndAssertSuccess(listOf(), listOf("1"))
-    }
-
-    @Test
-    fun shouldRunWhileLoopUntilDeadline() {
-        // COL has no mutable state, so a terminating loop needs a side-effecting
-        // condition. millis() advances on every call, so the loop ends once 50 ms
-        // have passed. The body prints nothing (the call result is discarded), so the
-        // output is deterministic: the loop must terminate and the trailing println run.
-        val source = listOf(
+            // COL has no mutable state, so a terminating loop needs a side-effecting
+            // condition. millis() advances on every call, so the loop ends once 50 ms
+            // have passed. The body prints nothing (the call result is discarded), so the
+            // output is deterministic: the loop must terminate and the trailing println run.
             "fun nop(x as i64) -> i64 := x",
             "val start := millis()",
             "while millis() - start < 50 do",
             "    call nop(1)",
             "end",
-            "call println(1)",
+            "call println(2)",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("1"))
+        compileAndRun(COL, source, listOf("1", "2"))
     }
 
     @Test
@@ -719,9 +578,12 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldRepeatRandomSequenceForSameSeed() {
-        // libjcccol has its own generator, so a seed gives the same numbers on every platform
+    fun shouldGenerateRandomNumbers() {
         val source = listOf(
+            // Before any seed is set
+            "fun in_range(x as f64) -> bool := x >= 0.0 and x < 1.0",
+            "call println(in_range(rnd()) and in_range(rnd()))",
+            // libjcccol has its own generator, so a seed gives the same numbers on every platform
             "call println(randomize(42))",
             "call println(rnd())",
             "call println(rnd())",
@@ -731,25 +593,13 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "call randomize(43)",
             "call println(rnd() == 0.08386297105988216)",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("42", "0.083863", "0.378980", "0.680043", "0.083863", "false"))
-    }
-
-    @Test
-    fun shouldKeepUnseededRandomNumbersInRange() {
-        val source = listOf(
-            "fun in_range(x as f64) -> bool := x >= 0.0 and x < 1.0",
-            "call println(in_range(rnd()) and in_range(rnd()))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("true"))
+        val expected = listOf("true", "42", "0.083863", "0.378980", "0.680043", "0.083863", "false")
+        compileAndRun(COL, source, expected)
     }
 
     @Test
     fun shouldRunDeepTailRecursionAtDefaultOptimization() {
-        // Without become this overflows the stack at the default -O0; become guarantees the tail
+        // Without become these overflow the stack at the default -O0; become guarantees the tail
         // call (musttail), turning the recursion into a loop that runs in constant stack
         val source = listOf(
             "fun count(n as i64, acc as i64) -> i64 :=",
@@ -757,37 +607,14 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "fun count(n as i64) -> i64 :=",
             "    become count(n, 0)",
             "call println(count(100000000))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "100000000",
-        ))
-    }
-
-    @Test
-    fun shouldRunMutualTailRecursionAtDepth() {
-        // even/odd tail-call each other; tailcc on COL-internal functions makes the cross-function
-        // musttail valid, and it runs in constant stack at the default -O0
-        val source = listOf(
+            // even/odd tail-call each other; tailcc on COL-internal functions makes the cross-function
+            // musttail valid
             "fun even(n as i64) -> bool := if n == 0 then true else become odd(n - 1)",
             "fun odd(n as i64) -> bool := if n == 0 then false else become even(n - 1)",
             "call println(even(10000000))",
             "call println(odd(10000000))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "true",
-            "false",
-        ))
-    }
-
-    @Test
-    fun shouldRunBecomeInNestedIfExpressions() {
-        // become appears in the branches of nested (else-if) if-expressions; each branch must
-        // terminate with its own musttail + ret, so tail context has to thread through the nesting
-        val source = listOf(
+            // become appears in the branches of nested (else-if) if-expressions; each branch must
+            // terminate with its own musttail + ret, so tail context has to thread through the nesting
             "fun classify(n as i64, acc as i64) -> i64 :=",
             "    if n <= 0 then acc",
             "    else if n mod 2 == 0 then become classify(n - 1, acc + 2)",
@@ -796,15 +623,9 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
             "fun classify(n as i64) -> i64 :=",
             "    become classify(n, 0)",
             "call println(classify(10))",
-            // Deep enough to overflow the stack without guaranteed tail calls
             "call println(classify(100000000))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "19",
-            "183333334",
-        ))
+        compileAndRun(COL, source, listOf("100000000", "true", "false", "19", "183333334"))
     }
 
     @Test

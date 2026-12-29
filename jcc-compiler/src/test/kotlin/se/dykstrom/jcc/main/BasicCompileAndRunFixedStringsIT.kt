@@ -43,47 +43,70 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "f = \"x\" + f : PRINT \"[\"; f; \"]\"",
             "h = f : PRINT \"[\"; h; \"]\"",
             "f = \"\" : PRINT \"[\"; f; \"]\"",
+            // The longest string
+            "DIM l AS STRING * 32767",
+            "l = \"ab\" : v$ = l",
+            "PRINT len(l); \" \"; len(v$); \" \"; len(rtrim$(l))",
         )
-        val expected = listOf("[ab   ]", "[ab ]", "[abcde]", "[abc]", "[abc  ]", "[abc  ]", "[xabc ]", "[x]", "[     ]")
+        val expected = listOf(
+            "[ab   ]", "[ab ]", "[abcde]", "[abc]", "[abc  ]", "[abc  ]", "[xabc ]", "[x]", "[     ]",
+            "32767 32767 2",
+        )
+        assertExactOutput(source, expected)
+    }
+
+    /**
+     * The initial value of a fixed-length string is n NUL bytes, which QuickBASIC prints and moves
+     * like any other bytes. A NUL ends a string in JCC, so it reads as an empty string.
+     */
+    @Test
+    fun shouldEndStringAtNul() {
+        val source = listOf(
+            "DIM f AS STRING * 5",
+            "PRINT \"[\"; f; \"] \"; len(f)",
+            // SWAP
+            "DIM g AS STRING * 3, h AS STRING * 5",
+            "g = \"ab\" : v$ = \"cd\"",
+            "SWAP f, g : PRINT \"[\"; f; \"][\"; g; \"]\"",
+            "SWAP h, v$ : PRINT \"[\"; h; \"][\"; v$; \"]\"",
+            // LSET and RSET
+            "DIM i AS STRING * 5, j AS STRING * 5, s$(1)",
+            "LSET i = \"ab\" : RSET j = \"ab\"",
+            "LSET w$ = \"ab\" : RSET s$(1) = \"ab\"",
+            "PRINT \"[\"; i; \"][\"; j; \"][\"; w$; \"][\"; s$(1); \"]\"",
+            // The bytes after the first NUL of the value are lost
+            "DIM k AS STRING * 8",
+            "LSET k = mkd$(2)",
+            "PRINT \"[\"; k; \"]\"",
+        )
+        val expected = listOf("[] 5", "[ab   ][   ]", "[cd   ][]", "[ab   ][   ab][][]", "[        ]")
         assertExactOutput(source, expected)
     }
 
     @Test
-    fun shouldUseLongestString() {
-        val source = listOf(
-            "DIM f AS STRING * 32767",
-            "f = \"ab\"",
-            "v$ = f",
-            "PRINT len(f); \" \"; len(v$); \" \"; len(rtrim$(f))",
-        )
-        assertExactOutput(source, listOf("32767 32767 2"))
-    }
-
-    /** QuickBASIC prints n NUL bytes for the initial value, but a NUL ends a string in JCC. */
-    @Test
-    fun shouldReadInitialValueAsEmptyString() {
-        val source = listOf(
-            "DIM f AS STRING * 5",
-            "PRINT \"[\"; f; \"]\"",
-            "PRINT len(f)",
-        )
-        assertExactOutput(source, listOf("[]", "5"))
-    }
-
-    @Test
-    fun shouldUseFixedLengthStringInExpressions() {
+    fun shouldUseFixedLengthStringsInExpressions() {
         val source = listOf(
             "DIM f AS STRING * 5, g AS STRING * 3",
             "f = \"ab\" : g = \"ab\"",
             "PRINT len(f); \" \"; len(f + \"x\"); \" \"; len(g + f)",
             "PRINT f = \"ab\"; \" \"; f = \"ab   \"; \" \"; f = g; \" \"; f <> g",
-            "PRINT \"[\"; left$(f, 3); \"]\"",
-            "PRINT \"[\"; ucase$(f); \"]\"",
-            "PRINT \"[\"; rtrim$(f); \"]\"",
+            "PRINT \"[\"; left$(f, 3); \"][\"; ucase$(f); \"][\"; rtrim$(f); \"]\"",
             "PRINT instr(f, \"b\"); \" \"; asc(f)",
             "IF f = \"ab   \" THEN PRINT \"equal\"",
+            // The same with array elements
+            "DIM a(2) AS STRING * 5, b(2) AS STRING * 3",
+            "PRINT len(a(1))",
+            "a(1) = \"ab\" : b(1) = \"ab\"",
+            "PRINT len(a(1)); \" \"; len(a(1) + \"x\"); \" \"; len(b(1) + a(1))",
+            "PRINT a(1) = \"ab\"; \" \"; a(1) = \"ab   \"; \" \"; a(1) = b(1); \" \"; a(1) <> b(1)",
+            "PRINT \"[\"; left$(a(1), 3); \"][\"; ucase$(a(1)); \"][\"; rtrim$(a(1)); \"]\"",
+            "PRINT instr(a(1), \"b\"); \" \"; asc(a(1))",
         )
-        assertExactOutput(source, listOf("5 6 8", "0 -1 0 -1", "[ab ]", "[AB   ]", "[ab]", "2 97", "equal"))
+        val expected = listOf(
+            "5 6 8", "0 -1 0 -1", "[ab ][AB   ][ab]", "2 97", "equal",
+            "5", "5 6 8", "0 -1 0 -1", "[ab ][AB   ][ab]", "2 97",
+        )
+        assertExactOutput(source, expected)
     }
 
     @Test
@@ -134,8 +157,15 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "b(1) = a(1) : f = a(1) : a(0) = b(1) : a(2) = a(2) : b(0) = f",
             "PRINT \"[\"; b(0); \"][\"; b(1); \"][\"; f; \"][\"; a(0); \"][\"; a(2); \"]\"",
             "a(2) = \"x\" + a(2) : PRINT \"[\"; a(2); \"]\"",
+            // A scalar and an array with the same name are different variables
+            "DIM x AS STRING * 5, x(3) AS STRING * 2",
+            "x = \"scalar\" : x(0) = \"array\"",
+            "PRINT \"[\"; x; \"][\"; x(0); \"] \"; len(x); \" \"; len(x(0)); \" \"; ubound(x)",
         )
-        val expected = listOf("[ab  ][][abcd]", "[ab  ][1234][abcd]", "[123][123][1234 ][123 ][abcd]", "[xabc]")
+        val expected = listOf(
+            "[ab  ][][abcd]", "[ab  ][1234][abcd]", "[123][123][1234 ][123 ][abcd]", "[xabc]",
+            "[scala][ar] 5 2 3",
+        )
         assertExactOutput(source, expected)
     }
 
@@ -160,30 +190,6 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
         assertExactOutput(source, listOf("111213212223"))
     }
 
-    @Test
-    fun shouldUseFixedLengthArrayElementsInExpressions() {
-        val source = listOf(
-            "DIM a(2) AS STRING * 5, b(2) AS STRING * 3",
-            "PRINT len(a(1))",
-            "a(1) = \"ab\" : b(1) = \"ab\"",
-            "PRINT len(a(1)); \" \"; len(a(1) + \"x\"); \" \"; len(b(1) + a(1))",
-            "PRINT a(1) = \"ab\"; \" \"; a(1) = \"ab   \"; \" \"; a(1) = b(1); \" \"; a(1) <> b(1)",
-            "PRINT \"[\"; left$(a(1), 3); \"][\"; ucase$(a(1)); \"][\"; rtrim$(a(1)); \"]\"",
-            "PRINT instr(a(1), \"b\"); \" \"; asc(a(1))",
-        )
-        assertExactOutput(source, listOf("5", "5 6 8", "0 -1 0 -1", "[ab ][AB   ][ab]", "2 97"))
-    }
-
-    @Test
-    fun shouldKeepScalarAndArrayWithSameNameApart() {
-        val source = listOf(
-            "DIM x AS STRING * 5, x(3) AS STRING * 2",
-            "x = \"scalar\" : x(0) = \"array\"",
-            "PRINT \"[\"; x; \"][\"; x(0); \"] \"; len(x); \" \"; len(x(0)); \" \"; ubound(x)",
-        )
-        assertExactOutput(source, listOf("[scala][ar] 5 2 3"))
-    }
-
     /** Collects often, so that a copy that is not rooted, or a buffer that is freed, shows up. */
     @Test
     fun shouldNotChangeStoredCopiesOfArrayElements() {
@@ -199,7 +205,6 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "PRINT \"[\"; v$; s$(1); s$(2); a(1); \"]\"",
         )
         val expected = listOf("[old  old  n 100new  ]")
-        assertExactOutput(source, expected)
         assertExactOutput(source, expected, "-initial-gc-threshold", "1")
     }
 
@@ -216,7 +221,6 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "PRINT \"[\"; v$; \"][\"; w$; \"][\"; FNid$(a(1)); \"]\"",
         )
         val expected = listOf("[old  ][old  ][new  ]")
-        assertExactOutput(source, expected)
         assertExactOutput(source, expected, "-initial-gc-threshold", "1")
     }
 
@@ -228,22 +232,18 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "SWAP f, g : PRINT \"[\"; f; \"][\"; g; \"]\"",
             "SWAP f, h : PRINT \"[\"; f; \"][\"; h; \"]\"",
             "SWAP f, f : PRINT \"[\"; f; \"]\"",
-        )
-        val expected = listOf("[xy   ][abc]", "[12   ][xy   ]", "[12   ]")
-        assertExactOutput(source, expected)
-    }
-
-    @Test
-    fun shouldSwapFixedLengthArrayElements() {
-        val source = listOf(
-            "DIM a(2) AS STRING * 4, b(1) AS STRING * 2, f AS STRING * 3",
-            "a(0) = \"abcd\" : a(1) = \"ef\" : b(1) = \"gh\" : f = \"xyz\" : i% = 1",
+            // Array elements
+            "DIM a(2) AS STRING * 4, b(1) AS STRING * 2, s AS STRING * 3",
+            "a(0) = \"abcd\" : a(1) = \"ef\" : b(1) = \"gh\" : s = \"xyz\" : i% = 1",
             "SWAP a(0), a(i%) : PRINT \"[\"; a(0); \"][\"; a(1); \"]\"",
             "SWAP a(1), b(i%) : PRINT \"[\"; a(1); \"][\"; b(1); \"]\"",
-            "SWAP f, a(0) : PRINT \"[\"; f; \"][\"; a(0); \"]\"",
+            "SWAP s, a(0) : PRINT \"[\"; s; \"][\"; a(0); \"]\"",
             "SWAP a(1), a(i%) : PRINT \"[\"; a(1); \"]\"",
         )
-        val expected = listOf("[ef  ][abcd]", "[gh  ][ab]", "[ef ][xyz ]", "[gh  ]")
+        val expected = listOf(
+            "[xy   ][abc]", "[12   ][xy   ]", "[12   ]",
+            "[ef  ][abcd]", "[gh  ][ab]", "[ef ][xyz ]", "[gh  ]",
+        )
         assertExactOutput(source, expected)
     }
 
@@ -264,22 +264,7 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "SWAP f, u$ : PRINT \"[\"; f; \"][\"; u$; \"]\"",
         )
         val expected = listOf("[abcde][ab   ]", "[123][x1 ]", "[ab ][x1 ]", "[abcde][123  ]", "[x1 ][abcde]", "[     ][new  ]")
-        assertExactOutput(source, expected)
         assertExactOutput(source, expected, "-initial-gc-threshold", "1")
-    }
-
-    /** QuickBASIC moves n NUL bytes, but a NUL ends a string in JCC. */
-    @Test
-    fun shouldSwapUnassignedFixedLengthString() {
-        val source = listOf(
-            "DIM f AS STRING * 5, g AS STRING * 3",
-            "g = \"ab\" : v$ = \"cd\"",
-            "SWAP f, g : PRINT \"[\"; f; \"][\"; g; \"]\"",
-            "DIM h AS STRING * 5",
-            "SWAP h, v$ : PRINT \"[\"; h; \"][\"; v$; \"]\"",
-        )
-        val expected = listOf("[ab   ][   ]", "[cd   ][]")
-        assertExactOutput(source, expected)
     }
 
     /** The last LINE INPUT reads at the end of the input. */
@@ -295,7 +280,6 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
         )
         val expected = listOf("[ab   ]", "[abcde]", "[     ]", "? [x y  ][abcde]", "[     ]")
         val input = listOf("ab", "abcdefgh", "", "x y")
-        assertExactOutput(source, expected, input = input)
         assertExactOutput(source, expected, "-initial-gc-threshold", "1", input = input)
     }
 
@@ -356,17 +340,6 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
         assertExactOutput(source, expected)
     }
 
-    @Test
-    fun shouldJustifyUnassignedStrings() {
-        val source = listOf(
-            "DIM f AS STRING * 5, g AS STRING * 5, s$(1)",
-            "LSET f = \"ab\" : RSET g = \"ab\"",
-            "LSET v$ = \"ab\" : RSET s$(1) = \"ab\"",
-            "PRINT \"[\"; f; \"][\"; g; \"][\"; v$; \"][\"; s$(1); \"]\"",
-        )
-        assertExactOutput(source, listOf("[ab   ][   ab][][]"))
-    }
-
     /** Collects often, so that a copy that is not rooted shows up. */
     @Test
     fun shouldNotChangeOtherStringsInPlace() {
@@ -393,39 +366,24 @@ class BasicCompileAndRunFixedStringsIT : AbstractIntegrationTests() {
             "[xxa]",
             "[ 10][ 100][z 10y]",
         )
-        assertExactOutput(source, expected)
         assertExactOutput(source, expected, "-initial-gc-threshold", "1")
     }
 
     @Test
     fun shouldMakeIllegalCallToMidStatement() {
-        val cases = listOf("0", "-1", "6", "7", "2, -1", "n&", "2, n&", "x")
-        val targets = listOf("DIM f AS STRING * 5 : f = \"abcde\"" to "f", "v$ = \"abcde\"" to "v$")
-        targets.forEach { (setup, target) ->
-            cases.forEach { args -> assertIllegalCall("$setup : MID$($target, $args) = \"X\"") }
-        }
-        assertIllegalCall("MID$(v$, 1) = \"X\"")
-        assertIllegalCall("MID$(v$, 1, 0) = \"X\"")
-        assertIllegalCall("v$ = string$(40000, \"a\") : MID$(v$, n&) = \"X\"")
-    }
-
-    private fun assertIllegalCall(line: String) {
-        val sourcePath = createSourceFile(listOf("n& = 32768 : x = 0.5", line, "PRINT \"not reached\""), BASIC)
-        listOf("-O0", "-O1").forEach { level ->
-            compileAndAssertSuccess(sourcePath, BASIC, level)
-            runAndAssertSuccess(listOf(), listOf("Error: Illegal function call: mid$"), 1)
-        }
-    }
-
-    /** A NUL ends a string in JCC, so the bytes after the first NUL of the value are lost. */
-    @Test
-    fun shouldStopAtNulInValue() {
-        val source = listOf(
-            "DIM f AS STRING * 8",
-            "LSET f = mkd$(2)",
-            "PRINT \"[\"; f; \"]\"",
+        val setup = listOf(
+            "n& = 32768 : x = 0.5",
+            "DIM f AS STRING * 5 : f = \"abcde\" : v$ = \"abcde\"",
+            "big$ = string$(40000, \"a\")",
         )
-        assertExactOutput(source, listOf("[        ]"))
+        val arguments = listOf("0", "-1", "6", "7", "2, -1", "n&", "2, n&", "x")
+        val statements = listOf("f", "v$").flatMap { target -> arguments.map { "MID$($target, $it) = \"X\"" } } +
+            listOf(
+                "MID$(empty$, 1) = \"X\"",
+                "MID$(empty$, 1, 0) = \"X\"",
+                "MID$(big$, n&) = \"X\"",
+            )
+        assertIllegalFunctionCalls(setup, statements.map { it to "mid$" })
     }
 
     /**

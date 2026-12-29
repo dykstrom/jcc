@@ -28,109 +28,56 @@ import se.dykstrom.jcc.main.Language.COL
 class ColCompileAndRunStringIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldPrintStringLiteral() {
-        // The empty literal is printed first: assertOutput drops trailing empty lines, so an empty
-        // line last would be invisible to it
+    fun shouldPrintStringLiterals() {
         val source = listOf(
+            // The empty literal is printed first: assertOutput drops trailing empty lines, so an empty
+            // line last would be invisible to it
             """call println("")""",
             """call println("hello")""",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("", "hello"))
-    }
-
-    @Test
-    fun shouldPrintEscapes() {
-        val source = listOf(
+            // Escapes
             """call println("a\tb")""",
             """call println("say \"hi\"")""",
             """call println("back\\slash")""",
             """call println("two\nlines")""",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "a\tb",
-                "say \"hi\"",
-                "back\\slash",
-                "two",
-                "lines",
-            )
-        )
-    }
-
-    @Test
-    fun shouldPassNonAsciiThroughByteExact() {
-        // Source is read as UTF-8 and the literal is emitted as its bytes, so what goes in comes out
-        val source = listOf(
+            // Source is read as UTF-8 and the literal is emitted as its bytes, so what goes in comes out
             """call println("höstlöv")""",
             """call println("\u{1F600} smiley")""",
             """val greeting := "καλημέρα"""",
             """call println(greeting)""",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "höstlöv",
-                "😀 smiley",
-                "καλημέρα",
-            )
+        val expected = listOf(
+            "", "hello",
+            "a\tb", "say \"hi\"", "back\\slash", "two", "lines",
+            "höstlöv", "😀 smiley", "καλημέρα",
         )
+        compileAndRun(COL, source, expected)
     }
 
     @Test
-    fun shouldConcatenateStrings() {
+    fun shouldConcatenateAndCompareStrings() {
         val source = listOf(
             """val hello := "hello"""",
+            """val empty := """"",
             """call println(hello + ", world")""",
             """call println(hello + ", " + hello + "!")""",
-            """val empty := """"",
             """call println(hello + empty)""",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(
-            listOf(),
-            listOf(
-                "hello, world",
-                "hello, hello!",
-                "hello",
-            )
-        )
-    }
-
-    @Test
-    fun shouldCompareStringsByContent() {
-        // strcmp semantics, not pointer identity: two separately built strings with the same
-        // content are equal
-        val source = listOf(
+            // strcmp semantics, not pointer identity: two separately built strings with the same
+            // content are equal
             """val a := "ab"""",
             """val b := "a" + "b"""",
             """call println(a == b)""",
             """call println(a != b)""",
             """call println(a == "ba")""",
             """call println(a != "ba")""",
+            // Both operators in an if-expression
+            """call println(if a == "ab" then a + "!" else hello + "!")""",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("true", "false", "false", "true"))
-    }
-
-    @Test
-    fun shouldConcatenateInIfExpression() {
-        val source = listOf(
-            """val a := "yes"""",
-            """val b := "no"""",
-            """call println(if a == "yes" then a + "!" else b + "!")""",
+        val expected = listOf(
+            "hello, world", "hello, hello!", "hello",
+            "true", "false", "false", "true",
+            "ab!",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("yes!"))
+        compileAndRun(COL, source, expected)
     }
 
     @Test

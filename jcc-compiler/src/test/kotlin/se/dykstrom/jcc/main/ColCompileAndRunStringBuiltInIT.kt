@@ -38,33 +38,22 @@ class ColCompileAndRunStringBuiltInIT : AbstractIntegrationTests() {
 
     @Test
     fun shouldEchoStdinUntilEof() {
-        // The filter idiom the epic exists for. Input ends with a newline here.
-        val sourcePath = createSourceFile(ECHO_FILTER, COL)
+        // The filter idiom the epic exists for
+        val source = listOf(
+            "while not eof() do",
+            "    call println(readln())",
+            "end",
+        )
+        val sourcePath = createSourceFile(source, COL)
         compileAndAssertSuccess(sourcePath, language = COL)
+        // Input that ends with a newline
         runAndAssertSuccess(listOf("first", "second", "third"), listOf("first", "second", "third"))
-    }
-
-    @Test
-    fun shouldEchoFinalLineWithoutTrailingNewline() {
         // A final line with no terminator must still be read, and eof must report end of input
         // immediately afterwards rather than yielding a phantom empty line
-        val sourcePath = createSourceFile(ECHO_FILTER, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
         runAndAssertSuccessWithRawInput("alpha\nbeta", listOf("alpha", "beta"))
-    }
-
-    @Test
-    fun shouldEchoNothingForEmptyInput() {
         // eof is true before the first read, so the loop body never runs
-        val sourcePath = createSourceFile(ECHO_FILTER, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
         runAndAssertSuccessWithRawInput("", listOf())
-    }
-
-    @Test
-    fun shouldPassNonAsciiInputThroughByteExact() {
-        val sourcePath = createSourceFile(ECHO_FILTER, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
+        // Non-ASCII input passes through byte exact
         runAndAssertSuccessWithRawInput("höstlöv\nκαλημέρα\n😀", listOf("höstlöv", "καλημέρα", "😀"))
     }
 
@@ -109,24 +98,13 @@ class ColCompileAndRunStringBuiltInIT : AbstractIntegrationTests() {
             """call println(indexof("hello", ""))""",
             """call println(indexof("hello", "z"))""",
             """call println(indexof("hello", "hello!"))""",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("0", "2", "0", "-1", "-1"))
-    }
-
-    @Test
-    fun shouldComposeIndexofWithSubstr() {
-        // The composition the C header documents: a -1 from indexof fed into substr yields the empty
-        // string rather than the first bytes, which is why a negative start clamps to empty
-        val source = listOf(
+            // The composition the C header documents: a -1 from indexof fed into substr yields the empty
+            // string rather than the first bytes, which is why a negative start clamps to empty
             """val s := "key=value"""",
             """call println(substr(s, indexof(s, "z"), 3))""",
             """call println(substr(s, indexof(s, "=") + 1, len(s)))""",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("", "value"))
+        compileAndRun(COL, source, listOf("0", "2", "0", "-1", "-1", "", "value"))
     }
 
     @Test
@@ -224,42 +202,5 @@ class ColCompileAndRunStringBuiltInIT : AbstractIntegrationTests() {
         val sourcePath = createSourceFile(source, COL)
         compileAndAssertSuccess(sourcePath, language = COL)
         runAndAssertSuccess(listOf("abcdef", "xy", ""), listOf("6:abc", "2:xy", "0:"))
-    }
-
-    @Test
-    fun shouldWidenReturnValueOfUserFunction() {
-        // A body that only widens to the declared return type compiles and returns the wide value;
-        // without the promoting cast this module would not survive clang at all
-        val source = listOf(
-            "fun asI64(x as i32) -> i64 := x",
-            "fun asF64(x as f32) -> f64 := x",
-            "call println(asI64(17i32))",
-            "call println(asF64(1.5f32))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("17", "1.500000"))
-    }
-
-    @Test
-    fun shouldTreatSameTypeCastAsIdentity() {
-        val source = listOf(
-            "call println(i64(17))",
-            "call println(f64(1.5))",
-            "call println(i32(i32(3)))",
-            "call println(f32(f32(2.5)))",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf("17", "1.500000", "3", "2.500000"))
-    }
-
-    companion object {
-        /** `while not eof() do call println(readln()) end` — the epic's filter program. */
-        private val ECHO_FILTER = listOf(
-            "while not eof() do",
-            "    call println(readln())",
-            "end",
-        )
     }
 }

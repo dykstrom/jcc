@@ -28,123 +28,58 @@ import se.dykstrom.jcc.main.Language.COL
 class ColCompileAndRunUserFunctionsIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldCallUserDefinedFunction() {
+    fun shouldCallUserDefinedFunctions() {
         val source = listOf(
-            "fun foo() -> i64 := 23",
-            "call println(foo())",
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "23",
-        ))
-    }
-
-    @Test
-    fun shouldCallUserDefinedFunctionWithArgs() {
-        val source = listOf(
+            "call println(noargs())",
             "call println(foo(-7.0))",
             "call println(bar(5.0, 3.0))",
             "call println(bar(-1.0, 5.0))",
             "call println(tee(-2))",
-            "",
-            "fun foo(a as f64) -> f64 := a * a",
-            "fun bar(a as f64, b as f64) -> f64 := foo(a) + tee(i64(b))",
-            "fun tee(a as i64) -> f64 := -f64(a)"
-        )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "49.000000",
-            "22.000000",
-            "-4.000000",
-            "2.000000",
-        ))
-    }
-
-    @Test
-    fun shouldCallUserDefinedFunctionWithBoolArgsAndReturnValue() {
-        val source = listOf(
             "call println(is_even(8))",
             "call println(is_even(9))",
             "call println(negate(is_even(8)))",
             "",
+            "fun noargs() -> i64 := 23",
+            "fun foo(a as f64) -> f64 := a * a",
+            "fun bar(a as f64, b as f64) -> f64 := foo(a) + tee(i64(b))",
+            "fun tee(a as i64) -> f64 := -f64(a)",
             "fun is_even(a as i64) -> bool := a mod 2 == 0",
             "fun negate(b as bool) -> bool := not b",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "true",
-            "false",
-            "false",
-        ))
-    }
-
-    @Test
-    fun shouldCallUserDefinedFunctionWithUserDefinedFunctionArg() {
-        val source = listOf(
-            "call println(foo(5))",
-            "call println(bar(foo, 8))",
-            "",
-            "fun foo(a as i64) -> i64 := -a",
-            "fun bar(f as (i64) -> i64, v as i64) -> i64 := f(v)",
+        val expected = listOf(
+            "23", "49.000000", "22.000000", "-4.000000", "2.000000",
+            "true", "false", "false",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "-5",
-            "-8",
-        ))
+        compileAndRun(COL, source, expected)
     }
 
     @Test
-    fun shouldCallUserDefinedFunctionWithUserDefinedFunctionArgReturnedFromOtherFunction() {
+    fun shouldPassFunctionsToAndFromFunctions() {
         val source = listOf(
-            "call println(tee(foo, bar(foo), 3))",
-            "",
-            "fun foo(a as i64) -> i64 := a + 1",
-            "fun bar(f as (i64) -> i64) -> (i64) -> i64 := f",
-            "fun tee(x as (i64) -> i64, y as (i64) -> i64, z as i64) -> i64 := x(y(z))",
-        )
-        val sourceFile = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourceFile, language = COL)
-        runAndAssertSuccess(listOf(), listOf("5"))
-    }
-
-    @Test
-    fun shouldPrintFunctionAddress() {
-        val source = listOf(
-            "call println(foo)",
-            "",
-            "fun foo(a as i64) -> i64 := a + 1",
-        )
-        val sourceFile = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourceFile, language = COL)
-        runAndAssertSuccess(listOf(), listOf("0x"))
-    }
-
-    @Test
-    fun shouldCallUserDefinedFunctionWithIntrinsicFunctionArg() {
-        // It is not possible to take a reference to an intrinsic function.
-        // You get a link error similar to this:
-        //
-        //   Undefined symbols for architecture x86_64:
-        //     "_llvm.sqrt.f64", referenced from:
-        //       _main in it_13426877751931495407-b3c268.o
-        //   ld: symbol(s) not found for architecture x86_64
-        //
-        // As a workaround you can create a function whose only purpose is
-        // calling the intrinsic function.
-        val source = listOf(
+            "call println(bar(neg, 8))",
+            "call println(tee(inc, same(inc), 3))",
             "call println(bar(sqrt_, 4.0))",
-            "fun sqrt_(x as f64) -> f64 := sqrt(x)",
+            // Prints the address of the function
+            "call println(inc)",
+            "",
+            "fun neg(a as i64) -> i64 := -a",
+            "fun inc(a as i64) -> i64 := a + 1",
+            "fun bar(f as (i64) -> i64, v as i64) -> i64 := f(v)",
             "fun bar(f as (f64) -> f64, v as f64) -> f64 := f(v)",
+            "fun same(f as (i64) -> i64) -> (i64) -> i64 := f",
+            "fun tee(x as (i64) -> i64, y as (i64) -> i64, z as i64) -> i64 := x(y(z))",
+            // It is not possible to take a reference to an intrinsic function. You get a link error
+            // similar to this:
+            //
+            //   Undefined symbols for architecture x86_64:
+            //     "_llvm.sqrt.f64", referenced from:
+            //       _main in it_13426877751931495407-b3c268.o
+            //   ld: symbol(s) not found for architecture x86_64
+            //
+            // As a workaround you can create a function whose only purpose is calling the intrinsic
+            // function.
+            "fun sqrt_(x as f64) -> f64 := sqrt(x)",
         )
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, language = COL)
-        runAndAssertSuccess(listOf(), listOf(
-            "2.000000",
-        ))
+        compileAndRun(COL, source, listOf("-8", "5", "2.000000", "0x"))
     }
 }

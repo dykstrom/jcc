@@ -29,15 +29,20 @@ import se.dykstrom.jcc.main.Language.BASIC
 class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldMulWithPowerOfTwo() {
+    fun shouldOptimizeAssignments() {
         val source = listOf(
+            // Multiplication with a power of two
             "a% = 7",
             "b% = a% * 4",
             "PRINT b%",
+            // The folded value is rounded
+            "DIM i AS INTEGER",
+            "i = 2.5 + 1",
+            "PRINT i",
         )
         val sourcePath = createSourceFile(source, BASIC)
         compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("28"))
+        runAndAssertSuccess(listOf(), listOf("28", "4"))
     }
 
     @Test
@@ -84,18 +89,19 @@ class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldUseConstantsInArraySizes() {
+    fun shouldUseConstants() {
         val source = listOf(
+            // In array sizes
             "CONST N = 2 * 3, LESS = N < 7",
             "DIM a%(N, N - 1)",
             "a%(N, N - 1) = LESS",
             "PRINT a%(N, N - 1)",
+            // A parameter shadows a constant
+            "CONST X = 5",
+            "DEF FNA(X) = X * 2",
+            "PRINT FNA(3)",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("-1"))
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("-1"))
+        compileAndRunAtEachLevel(BASIC, source, listOf("-1", "6.000000"))
     }
 
     @Test
@@ -113,121 +119,18 @@ class BasicCompileAndRunOptimizationIT : AbstractIntegrationTests() {
     }
 
     @Test
-    fun shouldNotDropFunctionCallInModOne() {
-        // rnd(0.0) repeats the last random number, which is the one from the MOD expression
+    fun shouldOptimizeModOne() {
         val source = listOf(
+            // The function call is not dropped: rnd(0.0) repeats the last random number, which is
+            // the one from the MOD expression
             "DEFDBL f",
             "first = rnd(1.0)",
             "x% = cint(rnd(1.0) * 10) MOD 1",
             "PRINT x%; rnd(0.0) <> first",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("0-1"))
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("0-1"))
-    }
-
-    @Test
-    fun shouldRoundFloatOperandOfModOne() {
-        // MOD rounds a float operand to an integer first, as in QuickBASIC, so f MOD 1 is 0
-        val source = listOf(
-            "DEFDBL f",
+            // MOD rounds a float operand to an integer first, as in QuickBASIC, so f MOD 1 is 0
             "f = 3.5",
             "PRINT f MOD 1; f MOD 3",
         )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC)
-        runAndAssertSuccess(listOf(), listOf("01"))
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("01"))
-    }
-
-    @Test
-    fun shouldOptimizeRoundedAssignment() {
-        val source = listOf(
-            "DIM i AS INTEGER",
-            "i = 2.5 + 1",
-            "PRINT i",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("4"))
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongAssignments() {
-        // The casts of literals to SINGLE and LONG fold at -O1, and must print what -O0 prints
-        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_ASSIGNMENTS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongLiterals() {
-        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_LITERALS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_LITERALS_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongOperators() {
-        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_OPERATORS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_OPERATORS_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongConstants() {
-        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_CONSTANTS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_CONSTANTS_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongBuiltIns() {
-        val sourcePath = createSourceFile(BasicCompileAndRunIT.SINGLE_AND_LONG_BUILT_INS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunIT.SINGLE_AND_LONG_BUILT_INS_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeNumericConditions() {
-        val sourcePath = createSourceFile(BasicCompileAndRunControlStructuresIT.NUMERIC_CONDITIONS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunControlStructuresIT.NUMERIC_CONDITIONS_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongForLoops() {
-        val sourcePath = createSourceFile(BasicCompileAndRunControlStructuresIT.SINGLE_AND_LONG_FOR_LOOPS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunControlStructuresIT.SINGLE_AND_LONG_FOR_LOOPS_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeForLoopsWithoutStep() {
-        val sourcePath = createSourceFile(BasicCompileAndRunControlStructuresIT.FOR_LOOPS_WITHOUT_STEP, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunControlStructuresIT.FOR_LOOPS_WITHOUT_STEP_OUTPUT)
-    }
-
-    @Test
-    fun shouldOptimizeSingleAndLongFunctions() {
-        val sourcePath = createSourceFile(BasicCompileAndRunUserFunctionsIT.SINGLE_AND_LONG_FUNCTIONS, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), BasicCompileAndRunUserFunctionsIT.SINGLE_AND_LONG_FUNCTIONS_OUTPUT)
-    }
-
-    @Test
-    fun shouldNotReplaceParameterThatShadowsConstant() {
-        val source = listOf(
-            "CONST X = 5",
-            "DEF FNA(X) = X * 2",
-            "PRINT FNA(3)",
-        )
-        val sourcePath = createSourceFile(source, BASIC)
-        compileAndAssertSuccess(sourcePath, BASIC, "-O1")
-        runAndAssertSuccess(listOf(), listOf("6.000000"))
+        compileAndRunAtEachLevel(BASIC, source, listOf("0-1", "01"))
     }
 }

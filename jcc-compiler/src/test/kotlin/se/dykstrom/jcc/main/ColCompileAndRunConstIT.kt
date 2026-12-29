@@ -27,20 +27,10 @@ import se.dykstrom.jcc.main.Language.COL
 class ColCompileAndRunConstIT : AbstractIntegrationTests() {
 
     @Test
-    fun shouldUseOpaqueConstInFunction() {
-        val source = listOf(
-            "type Meters as f64",
-            "const LENGTH := Meters(7.3) + Meters(2.2)",
-            "fun twice() -> Meters := LENGTH + LENGTH",
-            "call println(string(twice()))",
-        )
-        compileAndRunAtEachLevel(source, listOf("19.000000"))
-    }
-
-    @Test
     fun shouldUseConstOfEachTypeInFunction() {
         val source = listOf(
             "type Name as string",
+            "type Meters as f64",
             "const A := 17i32",
             "const B := 17",
             "const C := 0.1f32",
@@ -49,6 +39,7 @@ class ColCompileAndRunConstIT : AbstractIntegrationTests() {
             "const F := \"hello\"",
             "const G := Name(\"Bob\")",
             "const W as i64 := 17i32",
+            "const LENGTH := Meters(7.3) + Meters(2.2)",
             "fun a() -> i32 := A",
             "fun b() -> i64 := B",
             "fun c() -> f32 := C",
@@ -57,6 +48,7 @@ class ColCompileAndRunConstIT : AbstractIntegrationTests() {
             "fun f() -> string := F",
             "fun g() -> Name := G",
             "fun w() -> i64 := W",
+            "fun twice() -> Meters := LENGTH + LENGTH",
             "call println(a())",
             "call println(b())",
             "call println(c())",
@@ -65,31 +57,52 @@ class ColCompileAndRunConstIT : AbstractIntegrationTests() {
             "call println(f())",
             "call println(string(g()))",
             "call println(w())",
+            "call println(string(twice()))",
         )
-        compileAndRunAtEachLevel(source, listOf("17", "17", "0.100000", "1.500000", "true", "hello", "Bob", "17"))
+        val expected = listOf("17", "17", "0.100000", "1.500000", "true", "hello", "Bob", "17", "19.000000")
+        compileAndRunAtEachLevel(COL, source, expected)
     }
 
     @Test
-    fun shouldUseConstDeclaredBelow() {
+    fun shouldResolveConstNames() {
         val source = listOf(
+            // A const may be used above its declaration
             "call println(N)",
             "call println(f())",
             "fun f() -> i64 := N + 1",
             "const N := 17",
+            // A parameter shadows a const
+            "fun g(N as i64) -> i64 := N + 1",
+            "call println(g(1))",
         )
-        compileAndRunAtEachLevel(source, listOf("17", "18"))
+        compileAndRunAtEachLevel(COL, source, listOf("17", "18", "2"))
     }
 
     @Test
-    fun shouldDeriveConstFromEarlierConst() {
+    fun shouldEvaluateConstExpressions() {
         val source = listOf(
+            // Consts derived from other consts
             "const A := 17",
             "const B := A * 2 + 1",
             "const C := if B > 30 then \"big\" else \"small\"",
             "call println(B)",
             "call println(C)",
+            // Logical, relational and bitwise operators
+            "const D := A > 10 and not (A == 18) xor false",
+            "const E := 6 & 3 | 8 ^ 1",
+            "const Z := 0.0",
+            "const INF := 1.0 / Z",
+            "fun positive() -> bool := A > 0",
+            "call println(D)",
+            "call println(E)",
+            "call println(INF)",
+            "call println(positive())",
+            // The branch that is not taken is not evaluated
+            "const F := 0",
+            "const G := if F == 0 then 0 else A div F",
+            "call println(G)",
         )
-        compileAndRunAtEachLevel(source, listOf("35", "big"))
+        compileAndRunAtEachLevel(COL, source, listOf("35", "big", "true", "11", "inf", "true", "0"))
     }
 
     @Test
@@ -126,54 +139,7 @@ class ColCompileAndRunConstIT : AbstractIntegrationTests() {
             "call println(O)",
         )
         val expected = List(9) { "true" } + "-2147483648"
-        compileAndRunAtEachLevel(source, expected)
-    }
-
-    @Test
-    fun shouldEvaluateLogicalAndRelationalOperators() {
-        val source = listOf(
-            "const A := 17",
-            "const B := A > 10 and not (A == 18) xor false",
-            "const C := 6 & 3 | 8 ^ 1",
-            "const Z := 0.0",
-            "const INF := 1.0 / Z",
-            "fun positive() -> bool := A > 0",
-            "call println(B)",
-            "call println(C)",
-            "call println(INF)",
-            "call println(positive())",
-        )
-        compileAndRunAtEachLevel(source, listOf("true", "11", "inf", "true"))
-    }
-
-    @Test
-    fun shouldNotEvaluateBranchNotTaken() {
-        val source = listOf(
-            "const A := 17",
-            "const B := 0",
-            "const C := if B == 0 then 0 else A div B",
-            "call println(C)",
-        )
-        compileAndRunAtEachLevel(source, listOf("0"))
-    }
-
-    @Test
-    fun shouldLetParameterShadowConst() {
-        val source = listOf(
-            "const N := 17",
-            "fun f(N as i64) -> i64 := N + 1",
-            "call println(f(1))",
-            "call println(N)",
-        )
-        compileAndRunAtEachLevel(source, listOf("2", "17"))
-    }
-
-    private fun compileAndRunAtEachLevel(source: List<String>, expectedOutput: List<String>) {
-        val sourcePath = createSourceFile(source, COL)
-        compileAndAssertSuccess(sourcePath, COL)
-        runAndAssertSuccess(listOf(), expectedOutput)
-        compileAndAssertSuccess(sourcePath, COL, "-O1")
-        runAndAssertSuccess(listOf(), expectedOutput)
+        compileAndRunAtEachLevel(COL, source, expected)
     }
 
     @Test
@@ -189,10 +155,6 @@ class ColCompileAndRunConstIT : AbstractIntegrationTests() {
             "call println(NEXT > WIDE)",
             "call println(f64(NEXT))",
         )
-        val sourcePath = createSourceFile(source, COL)
-        listOf(arrayOf(), arrayOf("-O1")).forEach { args ->
-            compileAndAssertSuccess(sourcePath, COL, *args)
-            runAndAssertSuccess(listOf(), listOf("727", "863", "true", "9223372036854775808.000000"))
-        }
+        compileAndRunAtEachLevel(COL, source, listOf("727", "863", "true", "9223372036854775808.000000"))
     }
 }
