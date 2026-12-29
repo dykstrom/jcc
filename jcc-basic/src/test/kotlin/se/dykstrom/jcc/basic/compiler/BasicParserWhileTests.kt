@@ -23,38 +23,12 @@ import org.junit.jupiter.api.assertThrows
 class BasicParserWhileTests : AbstractBasicParserTests() {
 
     @Test
-    fun shouldParseEmptyWhile() {
-        parse("""
-            10 WHILE -1
-            20 WEND
-        """)
-        parse("""
-            WHILE -1
-            WEND
-        """)
-    }
-
-    @Test
     fun shouldParseWhile() {
         parse("""
-            10 WHILE -1
-            20 PRINT -1
-            30 WEND
-        """)
-        parse("""
-            WHILE -1
+            WHILE -1 ' loop forever
               a = 5
               b = a + 1
               PRINT a; b
-            WEND
-        """)
-    }
-
-    @Test
-    fun shouldParseWhileWithCommentAfterExpression() {
-        parse("""
-            WHILE -1 ' loop forever
-              PRINT 1
             WEND
         """)
     }

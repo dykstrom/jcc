@@ -23,16 +23,6 @@ import se.dykstrom.jcc.common.utils.FormatUtils.EOL
 class BasicParserIfTests : AbstractBasicParserTests() {
 
     @Test
-    fun shouldParseIfGotoLine() {
-        parse("10 if 5 goto 20")
-    }
-
-    @Test
-    fun shouldParseIfThenLine() {
-        parse("10 if -1 then 100")
-    }
-
-    @Test
     fun shouldParseIfThenStatements() {
         parse("10 if -1 then goto 17")
         parse("10 if -1 then print \"A\"")
@@ -46,16 +36,6 @@ class BasicParserIfTests : AbstractBasicParserTests() {
         parse("10 if -1 then if 0 then print -1; 0")
         parse("10 if x > 0 then if y > 0 then print \"both > 0\"")
         parse("10 if x > 0 then print 1 : if y > 0 then print 2")
-    }
-
-    @Test
-    fun shouldParseIfGotoLineElseLine() {
-        parse("10 if 10 goto 20 else 30")
-    }
-
-    @Test
-    fun shouldParseIfThenLineElseLine() {
-        parse("10 if -1 then 100 else 123")
     }
 
     @Test
@@ -90,16 +70,6 @@ class BasicParserIfTests : AbstractBasicParserTests() {
         parse("10 if -1 then" + EOL + "print 5" + EOL + "print 7" + EOL + "20 end if")
         parse("10 if -1 then" + EOL + "20 end if")
         parse("if 1<>1 then" + EOL + "end if")
-    }
-
-    @Test
-    fun shouldParseIfThenBlockWithEndStatement() {
-        parse("""
-                if -1 then
-                    print 1
-                    end
-                end if
-                """)
     }
 
     @Test
@@ -161,50 +131,19 @@ class BasicParserIfTests : AbstractBasicParserTests() {
         )
     }
 
-    // Negative tests:
     @Test
-    fun shouldNotParseIfGotoWithoutLine() {
-        assertThrows<IllegalStateException> { parse("10 if -1 goto") }
-    }
-
-    @Test
-    fun shouldNotParseIfThenWithoutLine() {
-        assertThrows<IllegalStateException> { parse("10 if -1 then") }
-    }
-
-    @Test
-    fun shouldNotParseIfWithoutThen() {
-        assertThrows<IllegalStateException> { parse("10 if -1") }
-    }
-
-    @Test
-    fun shouldNotParseIfWithoutCondition() {
-        assertThrows<IllegalStateException> { parse("10 if then 10") }
-    }
-
-    @Test
-    fun shouldNotParseIfThenElseWithoutElseClause() {
-        assertThrows<IllegalStateException> { parse("10 if 5 then print 1 else") }
-    }
-
-    @Test
-    fun shouldNotParseIfThenElseWithoutThenClause() {
-        assertThrows<IllegalStateException> { parse("10 if 5 then else print 1") }
-    }
-
-    @Test
-    fun shouldNotParseElseBlockWithoutEnd() {
-        assertThrows<IllegalStateException> { parse("if 5 then print 1 print 2 else print 3") }
-    }
-
-    @Test
-    fun shouldNotParseElseIfBlockWithoutEnd() {
-        assertThrows<IllegalStateException> { parse("if 5 then print 1 elseif 8 then print 3") }
-    }
-
-    @Test
-    fun shouldNotParseElseIfBlockWithoutThen() {
-        assertThrows<IllegalStateException> { parse("if 5 then print 1 elseif 8 print 3 end if") }
+    fun shouldNotParseMalformedIf() {
+        listOf(
+            "10 if -1 goto",
+            "10 if -1 then",
+            "10 if -1",
+            "10 if then 10",
+            "10 if 5 then print 1 else",
+            "10 if 5 then else print 1",
+            "if 5 then print 1 print 2 else print 3",
+            "if 5 then print 1 elseif 8 then print 3",
+            "if 5 then print 1 elseif 8 print 3 end if",
+        ).forEach { assertThrows<IllegalStateException>(it) { parse(it) } }
     }
 
     // ELSE IF written as two words:

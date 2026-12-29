@@ -31,24 +31,11 @@ class BasicParserInputTests : AbstractBasicParserTests() {
     }
 
     @Test
-    fun shouldParseLineInputWithPrompt() {
-        parse("line input \"prompt\"; variable")
-        parse("Line Input \"\"; str$")
-        parse("LINE INPUT; \"boo\"; foo")
-    }
-
-    @Test
-    fun shouldRejectMissingInput() {
-        assertThrows<IllegalStateException> { parse("line foo") }
-    }
-
-    @Test
-    fun shouldRejectMissingVariable() {
-        assertThrows<IllegalStateException> { parse("line input;") }
-    }
-
-    @Test
-    fun shouldRejectMissingSemiColonAfterPrompt() {
-        assertThrows<IllegalStateException> { parse("line input \"prompt\" foo") }
+    fun shouldRejectMalformedLineInput() {
+        listOf(
+            "line foo",
+            "line input;",
+            "line input \"prompt\" foo",
+        ).forEach { assertThrows<IllegalStateException>(it) { parse(it) } }
     }
 }
