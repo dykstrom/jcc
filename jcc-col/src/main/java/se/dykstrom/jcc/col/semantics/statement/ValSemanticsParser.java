@@ -18,6 +18,7 @@
 package se.dykstrom.jcc.col.semantics.statement;
 
 import se.dykstrom.jcc.col.ast.statement.ValDeclarationStatement;
+import se.dykstrom.jcc.col.semantics.ValNames;
 import se.dykstrom.jcc.common.ast.Statement;
 import se.dykstrom.jcc.common.compiler.SemanticsParser;
 import se.dykstrom.jcc.common.compiler.TypeManager;
@@ -31,10 +32,14 @@ public class ValSemanticsParser<T extends TypeManager> extends AbstractDeclarati
         implements StatementSemanticsParser<ValDeclarationStatement> {
 
     private final VariableUsageTracker usageTracker;
+    private final ValNames valNames;
 
-    public ValSemanticsParser(final SemanticsParser<T> semanticsParser, final VariableUsageTracker usageTracker) {
+    public ValSemanticsParser(final SemanticsParser<T> semanticsParser,
+                              final VariableUsageTracker usageTracker,
+                              final ValNames valNames) {
         super(semanticsParser, "value");
         this.usageTracker = usageTracker;
+        this.valNames = valNames;
     }
 
     @Override
@@ -59,10 +64,11 @@ public class ValSemanticsParser<T extends TypeManager> extends AbstractDeclarati
         }
         final var type = (declaredType != null) ? declaredType : getType(expression);
 
-        symbols().addValue(new Identifier(name, type));
+        final var uniqueName = valNames.nextName(name);
+        symbols().addValue(name, new Identifier(uniqueName, type));
         usageTracker.declare(name, declaration);
 
-        return statement.withDeclaration(declaration.withType(type).withExpression(expression));
+        return statement.withDeclaration(declaration.withName(uniqueName).withType(type).withExpression(expression));
     }
 
     private void checkBindOperator(final ValDeclarationStatement statement, final String name) {

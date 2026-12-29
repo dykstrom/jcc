@@ -55,6 +55,10 @@ public class DeclarationAssignment extends AbstractNode {
         return name;
     }
 
+    public DeclarationAssignment withName(final String name) {
+        return new DeclarationAssignment(line(), column(), name, type, expression);
+    }
+
     public Type type() {
         return type;
     }

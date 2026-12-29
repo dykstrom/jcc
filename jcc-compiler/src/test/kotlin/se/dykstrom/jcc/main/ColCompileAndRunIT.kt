@@ -559,6 +559,37 @@ class ColCompileAndRunIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldRunLoopsThatRepeatValNames() {
+        // x is a string, an i64, a function and an i32, one after the other
+        val source = listOf(
+            "fun inc(a as i64) -> i64 := a + 1",
+            "while not eof() do",
+            "    val x := readln()",
+            "    while false do",
+            "        val y := 1.5",
+            "        call println(y)",
+            "    end",
+            "    val y := len(x)",
+            "    call println(x + string(y))",
+            "end",
+            "val start := millis()",
+            "while millis() - start < 10 do",
+            "    val x := 1311768467463790320",
+            "    call inc(x)",
+            "end",
+            "while millis() - start < 20 do",
+            "    val x := inc",
+            "    call x(1)",
+            "end",
+            "val x := 5i32",
+            "call println(x)",
+        )
+        val sourcePath = createSourceFile(source, COL)
+        compileAndAssertSuccess(sourcePath, language = COL)
+        runAndAssertSuccess(listOf("a", "bcd"), listOf("a1", "bcd3", "5"))
+    }
+
+    @Test
     fun shouldSleep() {
         // sleep returns the milliseconds slept, so a function body can call it, and an i32
         // argument widens. Windows can wake a sleeper a fraction of a timer tick early.

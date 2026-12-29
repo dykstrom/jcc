@@ -104,6 +104,29 @@ class ColGarbageCollectionIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun shouldKeepStringValAliveWhenNameIsRepeated() {
+        // The name of the string is repeated for a number. With a threshold of 1, a collection
+        // runs at nearly every allocation, so the string must be rooted to survive the loop body.
+        val source = listOf(
+            "val start := millis()",
+            "while millis() - start < 10 do",
+            """    val s := "item" + string(7)""",
+            """    call len("a" + string(1))""",
+            """    call println(s + "!")""",
+            "end",
+            "val s := 5i32",
+            "call println(s)",
+        )
+        val output = compileAndRunReturningOutput(
+            COL, source, extraArgs = arrayOf("-print-gc", "-initial-gc-threshold", "1")
+        )
+        assertTrue(output.contains("jcc_gc: collect:"), "No collection happened: $output")
+        val lines = output.lines().filter { it.isNotBlank() && !it.contains("jcc_gc:") }
+        assertEquals(setOf("item7!", "5"), lines.toSet(), "Program output corrupt")
+        assertEquals("5", lines.last())
+    }
+
+    @Test
     fun shouldKeepShadowStackFlatAcrossBecomeChain() {
         // Every tail leaf pops its frame, including the non-become value leaf that COL's own
         // function-definition generator emits, so a deep become chain neither grows the shadow

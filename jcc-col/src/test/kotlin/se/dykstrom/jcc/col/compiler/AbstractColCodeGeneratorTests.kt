@@ -26,9 +26,11 @@ import se.dykstrom.jcc.common.ast.AstProgram
 import se.dykstrom.jcc.common.ast.Expression
 import se.dykstrom.jcc.common.ast.FunctionCallExpression
 import se.dykstrom.jcc.common.ast.Statement
+import se.dykstrom.jcc.common.error.CompilationErrorListener
 import se.dykstrom.jcc.common.functions.Function
 import se.dykstrom.jcc.llvm.code.CodeGenerator
 import se.dykstrom.jcc.llvm.code.TargetProgram
+import java.io.ByteArrayInputStream
 import java.nio.file.Path
 
 abstract class AbstractColCodeGeneratorTests {
@@ -51,6 +53,14 @@ abstract class AbstractColCodeGeneratorTests {
 
     fun assembleProgram(codeGenerator: CodeGenerator, statements: List<Statement>): TargetProgram =
         codeGenerator.generate(AstProgram(0, 0, statements).withSourcePath(sourcePath))
+
+    /** Compiles source code, so that the code generator gets the AST that semantic analysis returns. */
+    fun compileSource(text: String): TargetProgram {
+        val errorListener = CompilationErrorListener()
+        val parsedProgram = ColSyntaxParser(errorListener).parse(ByteArrayInputStream(text.toByteArray()))
+        val checkedProgram = ColSemanticsParser(errorListener, symbols, typeManager).parse(parsedProgram)
+        return codeGenerator.generate(checkedProgram.withSourcePath(sourcePath))
+    }
 
     fun assertContains(program: TargetProgram, lines: List<String>) {
         lines.forEach { assertTrue(program.toText().contains(it), "missing line: $it") }

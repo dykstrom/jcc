@@ -213,6 +213,17 @@ class SymbolTableTests {
     }
 
     @Test
+    fun shouldFindValueBySourceName() {
+        val identifier = Identifier(".val.a.1", I64.INSTANCE)
+        symbolTable.addValue(NAME_A, identifier)
+
+        assertTrue { symbolTable.contains(NAME_A) }
+        assertTrue { symbolTable.isConstant(NAME_A) }
+        assertEquals(identifier, symbolTable.getIdentifier(NAME_A))
+        assertFalse { symbolTable.contains(identifier.name()) }
+    }
+
+    @Test
     fun shouldFindConstantInParentTable() {
         // Create a child table
         val childTable = SymbolTable(symbolTable)

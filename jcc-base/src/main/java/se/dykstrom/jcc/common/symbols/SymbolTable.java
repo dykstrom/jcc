@@ -126,7 +126,18 @@ public class SymbolTable {
      * @param identifier Value identifier.
      */
     public void addValue(final Identifier identifier) {
-        symbols.put(identifier.name(), new Info(identifier, null, true));
+        addValue(identifier.name(), identifier);
+    }
+
+    /**
+     * Adds an immutable value that has another name in the source code than in the generated code.
+     * The value is found by its source name, and the identifier found has the generated name.
+     *
+     * @param sourceName The name used in the source code.
+     * @param identifier Value identifier, with the name to use in the generated code.
+     */
+    public void addValue(final String sourceName, final Identifier identifier) {
+        symbols.put(sourceName, new Info(identifier, null, true));
     }
 
     /**

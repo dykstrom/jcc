@@ -17,6 +17,7 @@
 
 package se.dykstrom.jcc.col.compiler
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import se.dykstrom.jcc.common.ast.WhileStatement
 
@@ -121,6 +122,56 @@ class ColSemanticsParserWhileTests : AbstractColSemanticsParserTests() {
             """.trimIndent(),
             "value 'x' is already defined"
         )
+    }
+
+    @Test
+    fun shouldNotParseValShadowingRepeatedVal() {
+        // The second x has a unique name in the generated code, but not in the message
+        parseAndExpectOneError(
+            """
+            while true do
+                val x := 1
+                call println(x)
+            end
+            val x := 2i32
+            while true do
+                val x := 3
+                call println(x)
+            end
+            """.trimIndent(),
+            "value 'x' is already defined, with type i32"
+        )
+    }
+
+    @Test
+    fun shouldUseTypeOfRepeatedVal() {
+        // The second x is a string, so it cannot be added to an integer
+        parseAndExpectOneError(
+            """
+            while true do
+                val x := 1
+                call println(x)
+            end
+            while true do
+                val x := "foo"
+                call println(x + 1)
+            end
+            """.trimIndent(),
+            "cannot add string and i64"
+        )
+    }
+
+    @Test
+    fun shouldWarnAboutUnusedRepeatedValBySourceName() {
+        parse(
+            """
+            while true do
+                val x := 1
+            end
+            val x := 2i32
+            """.trimIndent()
+        )
+        assertEquals(listOf("unused variable: x"), errorListener.warnings.map { it.msg })
     }
 
     @Test

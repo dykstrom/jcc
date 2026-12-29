@@ -70,4 +70,91 @@ internal class ColCodeGeneratorValTests : AbstractColCodeGeneratorTests() {
             "store i64 %1, ptr %_b",
         ))
     }
+
+    @Test
+    fun repeatedValWithNarrowerType() {
+        val result = compileSource(
+            """
+            while eof() do
+                val i := 17
+                call println(i)
+            end
+            while eof() do
+                val i := 5i32
+                call println(i)
+            end
+            """.trimIndent()
+        )
+        assertContains(result, listOf("%_i = alloca i64", "%_.val.i.1 = alloca i32"))
+        assertInOrder(result, listOf(
+            "store i64 17, ptr %_i",
+            "load i64, ptr %_i",
+            "store i32 5, ptr %_.val.i.1",
+            "load i32, ptr %_.val.i.1",
+        ))
+    }
+
+    @Test
+    fun repeatedValWithWiderType() {
+        val result = compileSource(
+            """
+            while eof() do
+                val i := 5i32
+                call println(i)
+            end
+            val i := 17
+            call println(i)
+            """.trimIndent()
+        )
+        assertContains(result, listOf("%_i = alloca i32", "%_.val.i.1 = alloca i64"))
+        assertInOrder(result, listOf(
+            "store i32 5, ptr %_i",
+            "load i32, ptr %_i",
+            "store i64 17, ptr %_.val.i.1",
+            "load i64, ptr %_.val.i.1",
+        ))
+    }
+
+    @Test
+    fun repeatedValInSiblingLoopsInsideLoop() {
+        val result = compileSource(
+            """
+            while eof() do
+                while eof() do
+                    val i := 17
+                    call println(i)
+                end
+                while eof() do
+                    val i := 1.5
+                    call println(i)
+                end
+                val i := true
+                call println(i)
+            end
+            """.trimIndent()
+        )
+        assertContains(result, listOf(
+            "%_i = alloca i64",
+            "%_.val.i.1 = alloca double",
+            "%_.val.i.2 = alloca i1",
+        ))
+    }
+
+    @Test
+    fun repeatedValOfFunctionType() {
+        // The call loads the function pointer from the slot of the second f
+        val result = compileSource(
+            """
+            fun inc(a as i64) -> i64 := a + 1
+            while eof() do
+                val f := 5i32
+                call println(f)
+            end
+            val f := inc
+            call println(f(1))
+            """.trimIndent()
+        )
+        assertContains(result, listOf("%_f = alloca i32", "%_.val.f.1 = alloca ptr"))
+        assertInOrder(result, listOf("ptr %_.val.f.1", "load ptr, ptr %_.val.f.1"))
+    }
 }

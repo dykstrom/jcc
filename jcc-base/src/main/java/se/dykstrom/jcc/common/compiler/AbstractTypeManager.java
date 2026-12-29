@@ -269,11 +269,14 @@ public abstract class AbstractTypeManager implements TypeManager {
     private Optional<Function> getReferenceFunction(final String name,
                                                     final List<Type> actualArgTypes,
                                                     final SymbolTable symbols) {
-        if (symbols.contains(name) &&
-                // A value of an opaque function type is called like a value of its underlying type
-                (Opaque.unwrap(symbols.getIdentifier(name).type()) instanceof Fun funType) &&
-                (funType.getArgTypes().size() == actualArgTypes.size())) {
-            return Optional.of(new ReferenceFunction(name, funType.getArgTypes(), funType.getReturnType()));
+        if (symbols.contains(name)) {
+            final var identifier = symbols.getIdentifier(name);
+            // A value of an opaque function type is called like a value of its underlying type
+            if ((Opaque.unwrap(identifier.type()) instanceof Fun funType) &&
+                    (funType.getArgTypes().size() == actualArgTypes.size())) {
+                // The identifier can have another name than the one used in the source code
+                return Optional.of(new ReferenceFunction(identifier.name(), funType.getArgTypes(), funType.getReturnType()));
+            }
         }
         return Optional.empty();
     }

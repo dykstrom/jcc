@@ -176,4 +176,32 @@ internal class ColCodeGeneratorGcTests : AbstractColCodeGeneratorTests() {
     companion object {
         private const val POP_FRAME = "call void @jcc_gc_pop_frame()"
     }
+
+    @Test
+    fun shouldRootStringValWhoseNameIsRepeated() {
+        val result = compileSource(
+            """
+            while eof() do
+                val s := "foo"
+                call println(s)
+            end
+            while eof() do
+                val s := 5i32
+                call println(s)
+            end
+            while eof() do
+                val s := "bar"
+                call println(s)
+            end
+            """.trimIndent()
+        )
+        for (slot in listOf("%_s", "%_.val.s.2")) {
+            assertInOrder(result, listOf(
+                "$slot = alloca ptr",
+                "store ptr null, ptr $slot",
+                "call void @jcc_gc_add_root(ptr $slot)",
+            ))
+        }
+        assertNotContains(result, listOf("call void @jcc_gc_add_root(ptr %_.val.s.1)"))
+    }
 }

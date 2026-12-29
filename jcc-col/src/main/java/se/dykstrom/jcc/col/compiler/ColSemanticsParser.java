@@ -27,6 +27,7 @@ import se.dykstrom.jcc.col.ast.statement.TypeDefStatement;
 import se.dykstrom.jcc.col.ast.statement.ValDeclarationStatement;
 import se.dykstrom.jcc.col.semantics.BecomeSemanticsUtils;
 import se.dykstrom.jcc.col.semantics.LambdaLifter;
+import se.dykstrom.jcc.col.semantics.ValNames;
 import se.dykstrom.jcc.col.semantics.expression.AnonymousFunctionSemanticsParser;
 import se.dykstrom.jcc.col.semantics.expression.BecomeSemanticsParser;
 import se.dykstrom.jcc.col.semantics.expression.ChainedRelationalSemanticsParser;
@@ -119,6 +120,9 @@ public class ColSemanticsParser extends AbstractSemanticsParser<ColTypeManager> 
     /** Collects the top-level functions synthesized from anonymous functions. */
     private final LambdaLifter lambdaLifter = new LambdaLifter();
 
+    /** Gives every val a unique name for code generation. */
+    private final ValNames valNames = new ValNames();
+
     public ColSemanticsParser(final CompilationErrorListener errorListener,
                               final SymbolTable symbolTable,
                               final ColTypeManager typeManager) {
@@ -134,7 +138,7 @@ public class ColSemanticsParser extends AbstractSemanticsParser<ColTypeManager> 
         // Statements, pass 3
         statementComponentsPass3.put(FunCallStatement.class, new FunCallSemanticsParser<>(this));
         statementComponentsPass3.put(FunctionDefinitionStatement.class, new FunBodySemanticsParser<>(this, usageTracker));
-        statementComponentsPass3.put(ValDeclarationStatement.class, new ValSemanticsParser<>(this, usageTracker));
+        statementComponentsPass3.put(ValDeclarationStatement.class, new ValSemanticsParser<>(this, usageTracker, valNames));
         statementComponentsPass3.put(WhileStatement.class, new WhileSemanticsParser<>(this));
 
         // Expressions
@@ -174,6 +178,7 @@ public class ColSemanticsParser extends AbstractSemanticsParser<ColTypeManager> 
     @Override
     public AstProgram parse(final AstProgram program) throws SemanticsException {
         lambdaLifter.clear();
+        valNames.clear();
         final var statementsAfterPass1 = program.getStatements().stream().map(this::pass1).toList();
         // Consts are parsed in pass 2, after pass 1, so that an initializer can call any conversion
         // function a type defines, and before pass 3, so that every function body and top-level
