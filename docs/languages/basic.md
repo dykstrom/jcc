@@ -397,9 +397,9 @@ and converted to the type of the counter, as an assignment converts them. For an
 counter, a float value is rounded to the nearest integer, and a value exactly halfway rounds
 to the even integer, so `FOR n& = 1.5 TO 4.5` runs from 2 to 4. Without `STEP`, the step is 1.
 
-An end value equal to the largest value of the counter's type, such as 2147483647 for a
-`LONG`, makes the loop run forever, because the counter wraps around to the smallest value.
-QuickBASIC stops with an "Overflow" error instead.
+A loop with an integer counter also ends when the next step would pass the largest or smallest
+value of the counter's type, so `FOR n& = 1 TO 2147483647` ends. The counter has then wrapped
+around, and `n&` holds -2147483648. QuickBASIC stops with an "Overflow" error instead.
 
 With a step of zero or more, the loop runs while the counter is less than or equal to the
 end. With a negative step, it runs while the counter is greater than or equal to the end.

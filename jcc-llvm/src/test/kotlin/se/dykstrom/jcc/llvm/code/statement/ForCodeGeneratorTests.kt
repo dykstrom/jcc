@@ -30,6 +30,7 @@ import se.dykstrom.jcc.common.types.F64
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_F32_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_F64_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_F64_Y
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I128_H
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I32_K
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I64_I
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDENT_I64_J
@@ -41,9 +42,11 @@ import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_I64_M
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_I64_N
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IDE_I64_S
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_5
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_I128_3
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.IL_I32_3
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_F32_X
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_F64_X
+import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I128_H
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I32_K
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_I
 import se.dykstrom.jcc.llvm.LlvmTests.Companion.INE_I64_J
@@ -83,7 +86,8 @@ class ForCodeGeneratorTests {
             "%4 = load i64, ptr %_.for.L0.step",
             "%5 = add i64 %3, %4",
             "store i64 %5, ptr @_i",
-            "br label %L1",
+            "%6 = icmp sge i64 %5, %3",
+            "br i1 %6, label %L1, label %L4",
             "L4:",
         ))
         assertFalse(result.contains("slt"))
@@ -99,8 +103,10 @@ class ForCodeGeneratorTests {
             "store i64 -1, ptr %_.for.L0.step",
             "%2 = icmp sge i64 %0, %1",
             "br i1 %2, label %L2, label %L4",
+            "%5 = add i64 %3, %4",
+            "%6 = icmp slt i64 %5, %3",
+            "br i1 %6, label %L1, label %L4",
         ))
-        assertFalse(result.contains("slt"))
     }
 
     @Test
@@ -138,6 +144,13 @@ class ForCodeGeneratorTests {
             "%6 = icmp sge i64 %1, %2",
             "br i1 %6, label %L2, label %L4",
             "L2:",
+            "L3:",
+            "%9 = add i64 %7, %8",
+            "store i64 %9, ptr @_i",
+            "%10 = icmp slt i64 %8, 0",
+            "%11 = icmp slt i64 %9, %7",
+            "%12 = icmp eq i1 %10, %11",
+            "br i1 %12, label %L1, label %L4",
         ))
     }
 
@@ -228,6 +241,8 @@ class ForCodeGeneratorTests {
             "store double 0.0, ptr @_x",
             "%2 = fcmp ole double %0, %1",
             "%5 = fadd double %3, %4",
+            "store double %5, ptr @_x",
+            "br label %L1",
         ))
     }
 
@@ -243,6 +258,8 @@ class ForCodeGeneratorTests {
             "store float 0.0, ptr @_x",
             "%2 = fcmp ole float %0, %1",
             "%5 = fadd float %3, %4",
+            "store float %5, ptr @_x",
+            "br label %L1",
         ))
     }
 
@@ -281,6 +298,21 @@ class ForCodeGeneratorTests {
             "store i32 1, ptr %_.for.L0.step",
             "%2 = icmp sle i32 %0, %1",
             "%5 = add i32 %3, %4",
+            "%6 = icmp sge i32 %5, %3",
+        ))
+    }
+
+    @Test
+    fun shouldGenerateLoopWithI128Counter() {
+        symbolTable.addGlobal(IDENT_I128_H, "0")
+
+        val result = generate(codeGenerator, ForStatement(INE_I128_H, ONE_I128, IL_I128_3, null, listOf()))
+
+        assertContainsInOrder(result, listOf(
+            "store i128 1, ptr %_.for.L0.step",
+            "%2 = icmp sle i128 %0, %1",
+            "%5 = add i128 %3, %4",
+            "%6 = icmp sge i128 %5, %3",
         ))
     }
 
@@ -298,6 +330,7 @@ class ForCodeGeneratorTests {
         assertContainsInOrder(result, listOf(
             "icmp slt i64 %1, %2",
             "icmp sgt i64 %1, %2",
+            "icmp eq i1 %10, %11",
             "fcmp olt double",
         ))
     }

@@ -57,6 +57,8 @@ class LlvmTests {
 
         val IL_I32_3 = IntegerLiteral(0, 0, "3", I32.INSTANCE)
 
+        val IL_I128_3 = IntegerLiteral(0, 0, "3", I128.INSTANCE)
+
         // Labels
         val LABEL_L0 = FixedLabel("L0")
         val LABEL_L1 = FixedLabel("L1")
@@ -67,6 +69,7 @@ class LlvmTests {
         val IDENT_F32_X = Identifier("x", F32.INSTANCE)
         val IDENT_F64_X = Identifier("x", F64.INSTANCE)
         val IDENT_F64_Y = Identifier("y", F64.INSTANCE)
+        val IDENT_I128_H = Identifier("h", I128.INSTANCE)
         val IDENT_I32_K = Identifier("k", I32.INSTANCE)
         val IDENT_I64_I = Identifier("i", I64.INSTANCE)
         val IDENT_I64_J = Identifier("j", I64.INSTANCE)
@@ -77,6 +80,7 @@ class LlvmTests {
         // Identifier references
         val INE_F32_X = IdentifierNameExpression(0, 0, IDENT_F32_X)
         val INE_F64_X = IdentifierNameExpression(0, 0, IDENT_F64_X)
+        val INE_I128_H = IdentifierNameExpression(0, 0, IDENT_I128_H)
         val INE_I32_K = IdentifierNameExpression(0, 0, IDENT_I32_K)
         val INE_I64_I = IdentifierNameExpression(0, 0, IDENT_I64_I)
         val INE_I64_J = IdentifierNameExpression(0, 0, IDENT_I64_J)

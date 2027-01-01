@@ -26,6 +26,7 @@ import se.dykstrom.jcc.common.symbols.SymbolTable;
 import se.dykstrom.jcc.common.types.Bool;
 import se.dykstrom.jcc.common.types.F32;
 import se.dykstrom.jcc.common.types.F64;
+import se.dykstrom.jcc.common.types.I128;
 import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.I64;
 import se.dykstrom.jcc.common.types.Identifier;
@@ -51,6 +52,7 @@ import static java.util.Objects.requireNonNull;
 import static se.dykstrom.jcc.common.ast.FloatLiteral.FL_F32_1_0;
 import static se.dykstrom.jcc.common.ast.FloatLiteral.FL_F64_1_0;
 import static se.dykstrom.jcc.common.ast.IntegerLiteral.ONE;
+import static se.dykstrom.jcc.common.ast.IntegerLiteral.ONE_I128;
 import static se.dykstrom.jcc.common.ast.IntegerLiteral.ONE_I32;
 import static se.dykstrom.jcc.llvm.LlvmOperator.ADD;
 import static se.dykstrom.jcc.llvm.LlvmOperator.FADD;
@@ -69,6 +71,9 @@ import static se.dykstrom.jcc.llvm.LlvmUtils.typeToOperator;
  * The scope decides where an undefined counter is defined, as in {@link AssignCodeGenerator}.
  * With scope NONE, the counter must already be defined in the symbol table. The expressions
  * must already have the counter's type.
+ * <p>
+ * The loop ends if adding the step to an integer counter wraps around. The counter then
+ * holds the wrapped value.
  */
 public record ForCodeGenerator(LlvmCodeGenerator cg, LoopStack loopStack, Scope scope) implements LlvmStatementCodeGenerator<ForStatement> {
 
@@ -154,7 +159,12 @@ public record ForCodeGenerator(LlvmCodeGenerator cg, LoopStack loopStack, Scope 
         final var opNewCounter = new TempOperand(symbolTable.nextTempName(), type);
         lines.add(new BinaryOperation(opNewCounter, typeToOperator(type, FADD, ADD), opOldCounter, opStepIncrement));
         lines.add(new StoreOperation(opNewCounter, opCounter));
-        lines.add(new BranchOperation(testLabel));
+        if (type.isFloat()) {
+            lines.add(new BranchOperation(testLabel));
+        } else {
+            final var opInRange = compareWithOld(opNewCounter, opOldCounter, opStepIncrement, constantUp, lines, symbolTable);
+            lines.add(new BranchOperation(opInRange, testLabel, afterLabel));
+        }
 
         // After loop
         lines.add(new Comment("END FOR"));
@@ -189,6 +199,25 @@ public record ForCodeGenerator(LlvmCodeGenerator cg, LoopStack loopStack, Scope 
     }
 
     /**
+     * Returns an operand that is true if the counter moved in the direction of the step,
+     * which means that the addition did not wrap around.
+     */
+    private static TempOperand compareWithOld(final LlvmOperand opNew,
+                                              final LlvmOperand opOld,
+                                              final LlvmOperand opStep,
+                                              final Optional<Boolean> constantUp,
+                                              final List<Line> lines,
+                                              final SymbolTable symbolTable) {
+        if (constantUp.isPresent()) {
+            return compare(opNew, opOld, constantUp.get() ? "sge" : "slt", lines, symbolTable);
+        }
+        final var opZero = new LiteralOperand(opStep.type().llvmDefaultValue(), opStep.type());
+        final var opNegative = compare(opStep, opZero, "slt", lines, symbolTable);
+        final var opDecreased = compare(opNew, opOld, "slt", lines, symbolTable);
+        return compare(opNegative, opDecreased, "eq", lines, symbolTable);
+    }
+
+    /**
      * Returns the compare flag that is true while the loop should continue.
      */
     private static String flag(final boolean up, final ForStatement statement, final Type type) {
@@ -219,6 +248,7 @@ public record ForCodeGenerator(LlvmCodeGenerator cg, LoopStack loopStack, Scope 
         return switch (type) {
             case I64 _ -> ONE;
             case I32 _ -> ONE_I32;
+            case I128 _ -> ONE_I128;
             case F32 _ -> FL_F32_1_0;
             case F64 _ -> FL_F64_1_0;
             default -> throw new IllegalArgumentException("unsupported counter type: " + type.getName());

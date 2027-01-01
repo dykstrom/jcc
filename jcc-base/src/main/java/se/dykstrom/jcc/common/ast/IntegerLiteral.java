@@ -17,6 +17,7 @@
 
 package se.dykstrom.jcc.common.ast;
 
+import se.dykstrom.jcc.common.types.I128;
 import se.dykstrom.jcc.common.types.I32;
 import se.dykstrom.jcc.common.types.I64;
 import se.dykstrom.jcc.common.types.Type;
@@ -40,6 +41,9 @@ public class IntegerLiteral extends AbstractLiteralExpression {
     public static final IntegerLiteral ONE = new IntegerLiteral(0, 0, "1", I64.INSTANCE);
     public static final IntegerLiteral TWO = new IntegerLiteral(0, 0, "2", I64.INSTANCE);
     public static final IntegerLiteral M_ONE = new IntegerLiteral(0, 0, "-1", I64.INSTANCE);
+
+    // I128 literals
+    public static final IntegerLiteral ONE_I128 = new IntegerLiteral(0, 0, "1", I128.INSTANCE);
 
     public IntegerLiteral(int line, int column, long value) {
         this(line, column, Long.toString(value), I64.INSTANCE);

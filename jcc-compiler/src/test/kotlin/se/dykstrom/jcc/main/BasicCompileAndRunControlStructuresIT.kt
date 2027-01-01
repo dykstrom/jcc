@@ -293,6 +293,48 @@ class BasicCompileAndRunControlStructuresIT : AbstractIntegrationTests() {
     }
 
     @Test
+    fun forLoopEndsAtLimitOfCounterType() {
+        val source = listOf(
+            "FOR n& = 2147483646 TO 2147483647",
+            "  PRINT n&",
+            "NEXT",
+            // The counter has wrapped around
+            "PRINT n&",
+            "FOR n& = -2147483647 TO -2147483647 - 1 STEP -1",
+            "  PRINT n&",
+            "NEXT",
+            "PRINT \"integer\"",
+            "FOR i% = 9223372036854775806 TO 9223372036854775807",
+            "  PRINT i%",
+            "NEXT",
+            "FOR i% = -9223372036854775807 TO -9223372036854775807 - 1 STEP -1",
+            "  PRINT i%",
+            "NEXT",
+            "PRINT \"step\"",
+            // The next value would pass both the end and the limit
+            "s& = 7",
+            "FOR n& = 2147483630 TO 2147483645 STEP s&",
+            "  PRINT n&",
+            "NEXT",
+            "s& = -7",
+            "FOR n& = -2147483630 TO -2147483645 STEP s&",
+            "  PRINT n&",
+            "NEXT",
+        )
+        val expected = listOf(
+            "2147483646", "2147483647", "-2147483648",
+            "-2147483647", "-2147483648",
+            "integer",
+            "9223372036854775806", "9223372036854775807",
+            "-9223372036854775807", "-9223372036854775808",
+            "step",
+            "2147483630", "2147483637", "2147483644",
+            "-2147483630", "-2147483637", "-2147483644",
+        )
+        compileAndRun(BASIC, source, expected)
+    }
+
+    @Test
     fun nestedAndOneLineForLoops() {
         val source = listOf(
             "FOR i% = 1 TO 2",

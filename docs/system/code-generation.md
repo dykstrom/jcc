@@ -81,6 +81,8 @@ The generated loop evaluates start, end and step once, in that order, and only t
 
 When the step is absent, or the expression optimizer folds it to a literal, the generator picks the comparison at compile time. The generator folds the step itself, so this also works at `-O0`. Otherwise the loop tests the step's sign at run time and branches to one of two comparisons. A step >= 0 continues while the counter is <= end, and a step < 0 while the counter is >= end. When `inclusive` is false, the comparisons are < and > instead.
 
+The step is added before the counter is tested, so the addition can wrap around when the end is near the limit of an integer type. The increment block therefore compares the new counter with the old one, and leaves the loop if the counter moved against the step's direction. With a runtime step, it compares `step < 0` with `new < old`. The `add` must not get the `nsw` flag, because the check depends on defined wrapping. After such an exit, the counter holds the wrapped value. A float counter gets no check.
+
 ## Loop exits
 
 `LoopExitStatement` (`jcc-base`) leaves the innermost enclosing loop of a given kind. The kind is the class of a loop statement, such as `ForStatement.class`. It matches any loop whose class is assignable to it, so an interface that several loop classes implement means "any of these loops". An exit from a `FOR` therefore passes through a `WHILE` nested inside that `FOR`.
